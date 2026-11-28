@@ -10,7 +10,7 @@
 #   • sim_core.wasm  (uploaded as GitHub artefact; no JS glue since #254)
 #   • Committed back to src/wasm/sim-core/ on the main branch
 #
-# emsdk: config/toolchain.json is the one pin (scripts/build-wasm.sh warns on
+# emsdk: config/toolchain.json is the one pin (scripts/build-wasm.sh fails on
 # a mismatch; cpp/README.md's table is generated from it).
 # =============================================================
 
@@ -60,7 +60,7 @@ jobs:
     steps:
       # ── 1. Checkout ─────────────────────────────────────────
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # ── 2. Install emsdk (version from config/toolchain.json) ─
       # The runner image's own Node is enough to read the pin file.
@@ -96,7 +96,7 @@ jobs:
 
       # ── 6a. ABI: export / import tables vs cpp/abi.json, every export called
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -149,7 +149,7 @@ jobs:
 
       # ── 7. Upload artefacts ──────────────────────────────────
       - name: Upload WASM artefacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: sim_core-wasm
           path: |

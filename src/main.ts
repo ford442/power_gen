@@ -30,7 +30,7 @@ import { initFocusLiveRegion } from './focus-live-region';
 import { renderSetpointPanels } from './setpoint-sliders';
 import { initSEGDiagram2D } from './seg-diagram-2d';
 import { initTelemetryExportPanel } from './telemetry/telemetry-export-panel';
-import { initReplayUI } from './telemetry/replay-ui';
+import { initReplayUI, setReplayBarVisible } from './telemetry/replay-ui';
 import { replayPlayer } from './telemetry/replay-player';
 import { initExplainerUI } from './seg-explainer/explainer-ui';
 import { restoreSimulationSeed } from './telemetry/deterministic-rng';
@@ -450,7 +450,7 @@ window.applyReplayFile = (replay) => {
 };
 window.loadReplayFile = (file: File) => replayPlayer.loadFile(file);
 window.showReplayBar = () => {
-  import('./telemetry/replay-ui').then((m) => m.setReplayBarVisible(true));
+  setReplayBarVisible(true);
 };
 window.exportBenchmarkPack = () => {
   const p = window.multiVisualizer?.profiler;

@@ -24,8 +24,12 @@ import { fileURLToPath } from 'node:url';
 export const SW_FILE = 'sw.js';
 const TEMPLATE = fileURLToPath(new URL('../src/classroom/sw-template.js', import.meta.url));
 
-/** Things the build writes that the app never fetches: the worker itself, maps, dotfiles, notes. */
-const SKIP = [/^sw\.js$/, /\.map$/, /(^|\/)\./, /\.md$/i];
+/**
+ * Things the build writes that the app never fetches: the worker itself, maps,
+ * dotfiles, notes — and version.json, which must always come from the network
+ * (a cached copy would report an old build SHA; #278).
+ */
+const SKIP = [/^sw\.js$/, /^version\.json$/, /\.map$/, /(^|\/)\./, /\.md$/i];
 
 /** True when an out-dir-relative URL belongs in the precache. */
 export function isPrecacheable(url) {

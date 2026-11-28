@@ -64,7 +64,7 @@ export function compileFdtdWgsl({ computeSrc, paramsSrc, params, ez, hx, hy, mat
   const consts = wgslConsts(paramsSrc);
   const body = translateFdtdWgsl(computeSrc);
   const constDecls = Object.entries(consts).map(([k, v]) => `const ${k} = ${v};`).join('\n');
-  // eslint-disable-next-line no-new-func -- test-only evaluator of trusted repo source
+  // Test-only evaluator of trusted repo source.
   const factory = new Function('params', 'ez', 'hx', 'hy', 'materials', 'f', 'fround', 'vec2f', 'min', 'max', 'exp',
     `${constDecls}\n${body}\nreturn { updateH, updateE };`);
   const vec2f = (x, y) => ({ x: fround(x), y: fround(y) });

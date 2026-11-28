@@ -11,6 +11,7 @@
     "postinstall": "npm ci --prefix tools/lint --no-audit --no-fund --loglevel=error",
     "dev": "vite",
     "build:site": "vite build",
+    "release:build": "node scripts/release-build.mjs",
     "build_colab": "bash scripts/build-colab.sh",
     "build": "npm run wasm:build && npm run build:site",
     "preview": "vite preview",
@@ -124,7 +125,7 @@
     "pixelmatch": "^7.2.0",
     "pngjs": "^7.0.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.4",
+    "vite": "^8.3.8",
     "webgpu": "^0.6.2"
   },
   "directories": {

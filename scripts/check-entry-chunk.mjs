@@ -24,7 +24,7 @@
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, normalize, relative } from 'node:path';
+import { dirname, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
@@ -91,7 +91,7 @@ async function buildSite() {
 }
 
 const distArg = process.argv.indexOf('--dist');
-const dist = distArg > 0 ? join(process.cwd(), process.argv[distArg + 1]) : await buildSite();
+const dist = distArg > 0 ? resolve(process.cwd(), process.argv[distArg + 1]) : await buildSite();
 const ownsDist = distArg < 0;
 
 try {

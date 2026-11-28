@@ -18,7 +18,7 @@
 #                + report-only image baselines — docs/WEBGPU.md
 #
 # Runs on PRs and pushes (does not deploy Pages).
-# Pages deploy remains in static.yml (typecheck + build:site).
+# Pages deploy is static.yml: it runs only after this workflow passes for the SHA (#278).
 # =============================================================
 
 name: Validate
@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # The runner image's own Node is enough to read the pin file.
       - name: Read toolchain pins
@@ -55,7 +55,7 @@ jobs:
         run: node scripts/toolchain.mjs --github-output
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -115,7 +115,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install toolchain
         run: sudo apt-get update && sudo apt-get install -y g++ make
@@ -139,10 +139,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -170,10 +170,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -199,7 +199,7 @@ jobs:
       # Actual + diff PNGs and report.md / report.json for every view.
       - name: Upload baseline report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: webgpu-baseline-report
           path: test-results/webgpu-baselines/
@@ -208,7 +208,7 @@ jobs:
 
       - name: Upload regenerated baselines
         if: ${{ inputs.update_baselines }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: webgpu-baselines
           path: e2e/baselines/

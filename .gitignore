@@ -5,6 +5,7 @@ yarn-error.log
 
 # Build output
 dist
+dist-maps
 .output
 build/wgsl-check
 
