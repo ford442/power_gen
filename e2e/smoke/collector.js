@@ -119,9 +119,11 @@ export function describeEvents(/** @type {SmokeEvent[]} */ events) {
 
 export class Collector {
   /**
-   * @param {{ flow: string, appHost: string, allowlist: AllowEntry[], retry5xx?: boolean }} opts
+   * @param {{ flow: string, appHost: string, allowlist: AllowEntry[], retry5xx?: boolean, retryStatus?: (url: string) => Promise<number> }} opts
+   *   retryStatus: replaces the out-of-band GET (the self-test uses it to model a 5xx that persists)
    */
-  constructor({ flow, appHost, allowlist, retry5xx = true }) {
+  constructor({ flow, appHost, allowlist, retry5xx = true, retryStatus }) {
+    this.retryStatus = retryStatus;
     this.flow = flow;
     this.appHost = appHost;
     this.allowlist = allowlist;
@@ -189,7 +191,9 @@ export class Collector {
   async retryOnce(/** @type {import('@playwright/test').Page} */ page, /** @type {string} */ url, /** @type {number} */ status, /** @type {string} */ text, /** @type {string} */ label) {
     let retryStatus = 0;
     try {
-      retryStatus = (await page.context().request.get(url, { failOnStatusCode: false, timeout: 30_000 })).status();
+      retryStatus = this.retryStatus
+        ? await this.retryStatus(url)
+        : (await page.context().request.get(url, { failOnStatusCode: false, timeout: 30_000 })).status();
     } catch { /* stays 0 → fatal */ }
     if (retryStatus > 0 && retryStatus < 400) {
       this.events.push({ kind: 'transient-5xx', text: `${text} → retry ${retryStatus}`, url, status, retryStatus, page: label });

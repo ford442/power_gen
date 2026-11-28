@@ -60,9 +60,19 @@ async function injectFault(context) {
   } else if (INJECT === 'missing-asset') {
     await context.route(/\/assets\/.*\.glb(\?.*)?$/, (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'smoke self-test: asset removed' }));
   } else if (INJECT === 'server-error') {
+    // The collector's retry is told the server is still down (see `retryStatus` below).
     await context.route(/\/assets\/.*\.glb(\?.*)?$/, (route) => route.fulfill({ status: 503, contentType: 'text/plain', body: 'smoke self-test: server error' }));
+  } else if (INJECT === 'transient-5xx') {
+    // Each .glb answers 503 once, then really: the retry recovers, the report lists it, the flow passes.
+    const failed = new Set();
+    await context.route(/\/assets\/.*\.glb(\?.*)?$/, (route) => {
+      const u = route.request().url();
+      if (failed.has(u)) return route.continue();
+      failed.add(u);
+      return route.fulfill({ status: 503, contentType: 'text/plain', body: 'smoke self-test: transient server error' });
+    });
   } else if (INJECT) {
-    throw new Error(`SMOKE_INJECT=${INJECT}: unknown (exception | missing-asset | server-error)`);
+    throw new Error(`SMOKE_INJECT=${INJECT}: unknown (exception | missing-asset | server-error | transient-5xx)`);
   }
 }
 
@@ -71,7 +81,8 @@ export const test = base.extend({
     const flow = testInfo.title.split(':')[0].trim();
     const project = testInfo.project.name;
     const started = Date.now();
-    const collector = new Collector({ flow, appHost: new URL(SMOKE_URL).host, allowlist: loadAllowlist() });
+    const collector = new Collector({ flow, appHost: new URL(SMOKE_URL).host, allowlist: loadAllowlist(),
+      ...(INJECT === 'server-error' ? { retryStatus: async () => 503 } : {}) });
     /** @type {string[]} */
     const notes = [];
     /** @type {string[]} */

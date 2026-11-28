@@ -15,7 +15,7 @@
  *   --real-gpu         the webgpu project on the machine's GPU, not SwiftShader
  *                      (records the adapter; the owner's pass, docs/RELEASE.md)
  *   --inject <fault>   self-test: exception | missing-asset | server-error —
- *                      the smoke must go red (docs/RELEASE.md → Proving it fails)
+ *                      the smoke must go red; transient-5xx must stay green but list it (docs/RELEASE.md → Proving it fails)
  *   --wait <seconds>   poll version.json up to this long for the SHA to appear
  *                      (a deploy that is still propagating); default 0
  *   everything after `--` goes to Playwright (-g "share link", --headed, …)

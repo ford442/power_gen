@@ -87,7 +87,10 @@ npm run test:smoke -- --url <url> --sha 0000000                    # wrong expec
 npm run test:smoke -- --url <url> --sha <sha> --inject missing-asset   # a .glb answers 404
 npm run test:smoke -- --url <url> --sha <sha> --inject exception       # an uncaught exception 4 s after load
 npm run test:smoke -- --url <url> --sha <sha> --inject server-error    # a .glb answers 503, also on retry
+npm run test:smoke -- --url <url> --sha <sha> --inject transient-5xx   # 503 once, then fine: stays GREEN, listed as transient
 ```
+
+The two `.glb` injections need a flow that loads a bench (`benches-webgpu`, `benches-webgl2`); the overview alone does not.
 
 Output of these runs is in the State of the App for #279.
 
