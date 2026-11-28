@@ -2,7 +2,7 @@
  * SEG Operator Panel — SCADA / test-bench instrumentation styling
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+/* System font stacks: no third-party font request, and nothing outside the offline precache (#278). */
 
 :root {
   --op-bg: #0a0e12;
@@ -14,8 +14,8 @@
   --op-amber: #ffb020;
   --op-red: #ff4444;
   --op-dim: #5a7a8a;
-  --op-mono: 'Share Tech Mono', 'Courier New', monospace;
-  --op-ui: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --op-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --op-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 /* ── Panel chrome ─────────────────────────────────────────────── */

@@ -13,8 +13,9 @@
 #   3. $HOME/emsdk/emsdk_env.sh if present
 #
 # emsdk version: config/toolchain.json is the one pin (CI's setup-emsdk and
-# cpp/README.md read it too). A different emcc builds, with a warning —
-# the committed binary should come from the pinned one.
+# cpp/README.md read it too). A release build with a different emcc FAILS:
+# the binary's source hash bakes in the *pinned* version, so a binary from
+# another compiler would read as fresh (#278). --debug builds only warn.
 #
 # Prebuilt artefacts live at src/wasm/sim-core/ — Pages/deploy does not need
 # this script. Prefer: npm run build:site
@@ -95,8 +96,13 @@ echo "[build-wasm] emcc: $(emcc --version | head -1)"
 PIN="$(node "$ROOT/scripts/toolchain.mjs" emsdk)"
 HAVE="$(emcc --version | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 if [[ "$HAVE" != "$PIN" ]]; then
-  echo "[build-wasm] warning: emcc $HAVE ≠ pinned $PIN (config/toolchain.json)." >&2
-  echo "[build-wasm]          Install it: emsdk install $PIN && emsdk activate $PIN" >&2
+  if [[ "$MODE" == "debug" ]]; then
+    echo "[build-wasm] warning: emcc $HAVE ≠ pinned $PIN (config/toolchain.json) — debug build only." >&2
+  else
+    echo "[build-wasm] error: emcc $HAVE ≠ pinned $PIN (config/toolchain.json)." >&2
+    echo "[build-wasm]        Install it: emsdk install $PIN && emsdk activate $PIN" >&2
+    exit 1
+  fi
 fi
 mkdir -p "$ROOT/src/wasm/sim-core"
 

@@ -4,6 +4,8 @@
 // (no prototype mixin — see ADR-0016; #244 was a WebGPU boot break from that pattern).
 import type { DebugPanel } from './debug-panel';
 import { labConfig, persistLabConfig, reloadWithLabParam } from './config/lab-config';
+// Static: main.ts already pulls replay-ui into the entry chunk, so a dynamic import split nothing.
+import { showReplayBar } from './telemetry/replay-ui';
 
 export function createPanel(panel: DebugPanel): void {
   // Container
@@ -363,8 +365,7 @@ export function wireWasmControls(panel: DebugPanel): void {
   const choresTimer = setInterval(() => { if (panel.visible) refreshChores(); }, 2000);
   panel._abort.signal.addEventListener('abort', () => clearInterval(choresTimer), { once: true });
 
-  document.getElementById('replayScrubberBtn')?.addEventListener('click', async () => {
-    const { showReplayBar } = await import('./telemetry/replay-ui');
+  document.getElementById('replayScrubberBtn')?.addEventListener('click', () => {
     showReplayBar();
   }, { signal: panel._abort.signal });
 

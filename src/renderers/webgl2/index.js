@@ -18,6 +18,7 @@ import { seedParticles } from '../shared/particle-physics';
 import { getMergedDeviceConfig } from '../../devices/device-registry';
 import { initEnergyCouplingDisclaimer } from '../shared/energy-network';
 import { WebGL2Context } from './webgl2-context.js';
+import { buildInfo } from '../../build-info';
 import { SkyGridRenderer } from './sky-grid-renderer.js';
 import { MeshRenderer } from './mesh-renderer.js';
 import { ParticleRenderer } from './particle-renderer.js';
@@ -166,6 +167,7 @@ export class WebGL2MultiDeviceVisualizer {
       const particleCount = Object.values(this.devices).reduce((s, d) => s + d.particleCount, 0);
       return {
         renderer: RENDERER_WEBGL2,
+        build: buildInfo(),
         fps: this.fps,
         particleCount,
         view: this.currentView,

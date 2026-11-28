@@ -28,6 +28,7 @@ import { FrameBindings } from './frame-bindings.js';
 import { StaticBundles } from './render-bundles.js';
 import { installWebgpuTestHooks } from './test-hooks.js';
 import { gpuErrorLog } from '../webgpu-init/gpu-errors.js';
+import { buildInfo } from '../build-info.js';
 
 type Host = MultiDeviceVisualizer;
 
@@ -61,6 +62,7 @@ export async function initVisualizer(this: Host): Promise<void> {
     installWebgpuTestHooks(this);
     window.getRendererInfo = () => ({
       renderer: 'webgpu',
+      build: buildInfo(),
       frames: this.framesSubmitted ?? 0,
       gpuErrors: { ...gpuErrorLog(), messages: [...gpuErrorLog().messages] },
       fps: (this.profiler as { lastFps?: number; fps?: number } | null)?.fps

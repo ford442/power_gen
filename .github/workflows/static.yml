@@ -1,53 +1,143 @@
-name: Deploy static content to Pages
+# =============================================================
+# static.yml — GitHub Pages: production + preview, from verified commits (#278)
+#
+# One Pages artifact, two builds:
+#   /power_gen/          production — config/release.json `production`, or the
+#                        newest v* tag, or a workflow_dispatch `production_ref`
+#   /power_gen/preview/  the main candidate (or a dispatch `preview_ref`)
+#
+# Nothing deploys unless scripts/release-resolve.mjs finds a successful
+# `Validate` run for *both* SHAs (a build-wasm.yml bot commit counts through
+# its verified parent). So a merge to main moves preview only; production
+# moves on a tag or a dispatch with an explicit ref.
+#
+# Triggers: Validate finishing on a main push; Build WASM finishing on main
+# (its bot commit starts no workflow of its own); a v* tag; manual dispatch.
+#
+# Each ref is built by its own `npm run release:build` (pins, fresh WASM, no
+# warnings, budgets, maps stripped). A ref older than that script (the
+# baseline cc18a47) is built the way it was deployed then, with the maps and
+# .vite/ removed here. The two service workers have separate scopes
+# (/power_gen/ vs /power_gen/preview/) and cache prefixes; they share an
+# origin, so localStorage is shared.
+# =============================================================
+name: Deploy Pages (production + preview)
+
 on:
+  workflow_run:
+    workflows: ["Validate", "Build WASM (sim_core)"]
+    types: [completed]
+    branches: [main]
   push:
-    branches: ["main"]
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      production_ref:
+        description: 'Ref to serve at /power_gen/ (blank: newest v* tag, else config/release.json)'
+        type: string
+        default: ''
+      preview_ref:
+        description: 'Ref to serve at /power_gen/preview/ (blank: main)'
+        type: string
+        default: ''
+
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
+
 concurrency:
   group: "pages"
   cancel-in-progress: false
+
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+  build:
+    # A failed / cancelled upstream run deploys nothing; neither does one for a PR.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    outputs:
+      preview_sha: ${{ steps.resolve.outputs.preview_sha }}
+      production_sha: ${{ steps.resolve.outputs.production_sha }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout (scripts + config)
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: '.nvmrc'
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Build site
+      - name: Resolve verified refs
+        id: resolve
         env:
-          # Explicit subpath for project Pages (ford442.github.io/power_gen/)
-          VITE_BASE_PATH: /power_gen/
-        run: npm run build:site
+          GITHUB_TOKEN: ${{ github.token }}
+          # Validate's run is for one SHA: deploy that one, not a newer HEAD.
+          PREVIEW_REF: ${{ inputs.preview_ref || (github.event.workflow_run.name == 'Validate' && github.event.workflow_run.head_sha) || 'main' }}
+          PRODUCTION_REF: ${{ inputs.production_ref || '' }}
+        run: node scripts/release-resolve.mjs --preview "$PREVIEW_REF" --production "$PRODUCTION_REF"
+
+      - name: Build production and preview
+        env:
+          PROD_SHA: ${{ steps.resolve.outputs.production_sha }}
+          PREVIEW_SHA: ${{ steps.resolve.outputs.preview_sha }}
+          PROD_PATH: ${{ steps.resolve.outputs.production_path }}
+          PREVIEW_PATH: ${{ steps.resolve.outputs.preview_path }}
+        run: |
+          set -euo pipefail
+          build() {  # sha base out
+            local sha="$1" base="$2" out="$3" dir="$RUNNER_TEMP/src-$1"
+            rm -rf "$dir" && git worktree add --detach "$dir" "$sha"
+            ( cd "$dir"
+              npm ci --no-audit --no-fund
+              if node -e 'process.exit(require("./package.json").scripts["release:build"] ? 0 : 1)'; then
+                BUILD_SHA="$sha" npm run release:build -- --base "$base" --out dist
+              else
+                echo "::notice::$sha predates release:build — building it as it was deployed, then stripping maps"
+                VITE_BASE_PATH="$base" npm run build:site
+                mkdir -p dist-maps && (cd dist && find . \( -name '*.map' -o -path './.vite/*' \) -type f -exec cp --parents {} ../dist-maps/ \;)
+                find dist -name '*.map' -delete && rm -rf dist/.vite
+                printf '{"sha":"%s","base":"%s","note":"built before the build stamp existed"}\n' "$sha" "$base" > dist/version.json
+              fi )
+            mkdir -p "$out" && cp -a "$dir/dist/." "$out/"
+            mkdir -p "maps/$(basename "$out")" && cp -a "$dir/dist-maps/." "maps/$(basename "$out")/" 2>/dev/null || true
+          }
+          git fetch --no-tags origin "$PROD_SHA" "$PREVIEW_SHA"
+          build "$PROD_SHA" "$PROD_PATH" site
+          build "$PREVIEW_SHA" "$PREVIEW_PATH" site-preview
+          mv site-preview site/preview
+          echo "### Pages artifact" >> "$GITHUB_STEP_SUMMARY"
+          echo "- production \`$PROD_SHA\` → $PROD_PATH" >> "$GITHUB_STEP_SUMMARY"
+          echo "- preview \`$PREVIEW_SHA\` → $PREVIEW_PATH" >> "$GITHUB_STEP_SUMMARY"
+          if find site -name '*.map' -o -name '.vite' | grep -q .; then echo "build internals in the artifact"; exit 1; fi
+
+      - name: Upload source maps (not deployed)
+        uses: actions/upload-artifact@v5
+        with:
+          name: source-maps
+          path: maps
+          retention-days: 30
+          if-no-files-found: ignore
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
         with:
-          path: 'dist'
+          path: site
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
@@ -61,11 +151,15 @@ jobs:
         if: steps.deployment.outcome == 'failure'
         id: deployment_retry
         uses: actions/deploy-pages@v4
-        continue-on-error: true
 
-      - name: Verify deployment
+      - name: Verify preview version.json
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+          WANT: ${{ needs.build.outputs.preview_sha }}
         run: |
-          if [ "${{ steps.deployment.outcome }}" != "success" ] && [ "${{ steps.deployment_retry.outcome }}" != "success" ]; then
-            echo "Pages deployment failed after retry"
-            exit 1
-          fi
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -fsSL "${PAGE_URL%/}/preview/version.json?t=$(date +%s)" | node -pe 'JSON.parse(require("fs").readFileSync(0)).sha' || true)
+            [ "$got" = "$WANT" ] && { echo "preview serves $got"; exit 0; }
+            echo "preview serves '$got', want $WANT — retry $i"; sleep 20
+          done
+          exit 1

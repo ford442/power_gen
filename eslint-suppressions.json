@@ -14,7 +14,7 @@
       "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
+      "count": 3
     }
   },
   "src/hardware-bridge-protocol.ts": {
@@ -29,7 +29,7 @@
   },
   "src/main.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2

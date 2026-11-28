@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import wgslInclude from './src/shaders/vite-plugin-wgsl-include.js'
 import precache from './scripts/vite-plugin-precache.mjs'
+import buildStamp from './scripts/vite-plugin-build-stamp.mjs'
 import { simCoreSourceHash } from './scripts/sim-core-source-hash.mjs'
 
 // Relative base works on GitHub Pages (/power_gen/) and Contabo (/powergen/)
@@ -11,7 +12,8 @@ export default defineConfig({
   root: 'src',
   base,
   // precache: writes dist/sw.js for offline classroom boots (docs/CLASSROOM.md).
-  plugins: [wgslInclude(), precache()],
+  // buildStamp: dist/version.json + <meta name="build-sha"> (#278); before precache, which skips version.json.
+  plugins: [wgslInclude(), buildStamp(), precache()],
   // Compared with sim_core_source_hash() in the loaded binary (src/wasm/index.ts):
   // a mismatch means the shipped sim_core.wasm predates these C++ sources.
   define: {
@@ -22,7 +24,9 @@ export default defineConfig({
     emptyOutDir: true,
     // Every WebGPU-capable browser supports ES2022.
     target: 'es2022',
-    // Maps are emitted but not referenced from the bundle (no public leak).
+    // Maps are emitted but not referenced from the bundle. `npm run release:build`
+    // moves them (and .vite/) out of the deployed artifact — CI keeps them as a
+    // workflow artifact.
     sourcemap: 'hidden',
     // Emits dist/.vite/manifest.json (bundle-budget baseline).
     manifest: true,

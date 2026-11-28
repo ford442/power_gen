@@ -119,25 +119,44 @@ Vite toolchain packages (`esbuild`, `rollup`, …) come **transitively** from `v
 
 ## Deployment (GitHub Pages)
 
-The live demo is deployed automatically on every push to `main` via [`.github/workflows/static.yml`](.github/workflows/static.yml):
+| URL | Serves |
+|-----|--------|
+| https://ford442.github.io/power_gen/ | **production** — `production` in [`config/release.json`](config/release.json), or the newest `v*` tag |
+| https://ford442.github.io/power_gen/preview/ | **preview** — the newest verified `main` commit |
 
-1. `npm ci`, `npm run typecheck`, `npm run build:site` (Vite → `dist/`)
-2. GitHub Actions uploads `dist/` and publishes to Pages
+`<url>/version.json` (and `<meta name="build-sha">`, `window.getRendererInfo().build`) says which commit a page is.
 
-Non-deploy validation (the whole `npm run validate` suite, plus Playwright) runs on PRs via
-[`.github/workflows/validate.yml`](.github/workflows/validate.yml).
-**Demo URL:** https://ford442.github.io/power_gen/ (repo name is `power_gen`; the old `seg-webgpu-visualizer` path no longer applies.)
+[`.github/workflows/static.yml`](.github/workflows/static.yml) deploys only commits with a **successful
+[`Validate`](.github/workflows/validate.yml) run for the same SHA** (`scripts/release-resolve.mjs`). It runs when
+Validate (or Build WASM) finishes on `main`, on a `v*` tag, or by hand. A merge to `main` moves **preview only**.
+Production moves when you push a `v*` tag, edit `config/release.json`, or run the workflow with `production_ref`.
 
-**One-time setup** (already done for this repo): In GitHub → Settings → Pages, set **Source** to **GitHub Actions**. The workflow uses `configure-pages` with `enablement: true` so future clones can enable Pages from CI.
+### Release build
 
-**Manual redeploy:** Actions → “Deploy static content to Pages” → Run workflow.
+```bash
+nvm use                  # Node 24 (.nvmrc); engines allow >=22.12 for development, the release build needs the pin
+npm ci
+npm run release:build -- --base /power_gen/
+```
+
+It fails (does not warn) on a Node version ≠ `config/toolchain.json`, a stale `sim_core.wasm`, any build warning, or
+`check:bundle-budget` / `check:entry-chunk`; then moves `.map` files and `.vite/` to `dist-maps/` (kept as a CI
+artifact, never deployed). Emscripten and naga (pinned in `config/toolchain.json`) are only needed to rebuild WASM / check shaders;
+`scripts/build-wasm.sh` fails on another emcc.
+
+**Hosting:** HTTPS (or localhost) for WebGPU and the service worker. No COOP/COEP (no `SharedArrayBuffer`).
+`VITE_BASE_PATH` is optional; the default `./` works from any subpath. Pages cannot set headers and serves
+`cache-control: max-age=600`. Production and preview share an origin, so they share `localStorage`; their service
+workers have separate scopes and caches.
+
+**One-time setup** (already done for this repo): In GitHub → Settings → Pages, set **Source** to **GitHub Actions**.
 
 ### Optional Contabo deploy
 
 For the separate `storage.1ink.us` host, build then run `deploy.py` with a token from the environment (never commit tokens):
 
 ```bash
-npm run build:site
+npm run release:build
 export DEPLOY_TOKEN="your_token_from_vps"
 python deploy.py
 ```

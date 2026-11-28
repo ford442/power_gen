@@ -1,0 +1,6 @@
+{
+  "$comment": "What GitHub Pages serves at the production path (#278). static.yml deploys `production` there unless a newer v* tag exists or a workflow_dispatch names a ref; the main candidate goes to `previewPath`. Every ref deployed must have a green Validate run (scripts/release-resolve.mjs).",
+  "production": "cc18a4747c9daa433977084bbf8c380b2711b23b",
+  "productionPath": "/power_gen/",
+  "previewPath": "/power_gen/preview/"
+}
