@@ -46,6 +46,8 @@
     "test:e2e": "playwright test",
     "test:e2e:offline": "playwright test -c playwright.preview.config.js",
     "test:e2e:webgpu": "node scripts/e2e-webgpu.mjs",
+    "test:smoke": "node scripts/smoke.mjs",
+    "release:report": "node scripts/release-report.mjs",
     "e2e:update-baselines": "node scripts/e2e-webgpu.mjs --update-baselines",
     "test:unit": "node --test --test-reporter=spec \"scripts/tests/*.test.mjs\"",
     "test:coverage": "node --enable-source-maps --test --experimental-test-coverage --test-coverage-exclude=\"scripts/**\" \"scripts/tests/*.test.mjs\"",

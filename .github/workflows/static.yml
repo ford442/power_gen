@@ -14,6 +14,13 @@
 # Triggers: Validate finishing on a main push; Build WASM finishing on main
 # (its bot commit starts no workflow of its own); a v* tag; manual dispatch.
 #
+# After the deploy, the release smoke (#279, `npm run test:smoke`) runs against
+# the PREVIEW URL, expecting the preview SHA, and posts the commit status
+# `release-smoke/preview` on that SHA. Promotion to production needs that
+# status green for the production SHA (scripts/lib/promotion-gate.mjs, checked
+# by release-resolve.mjs before anything is built): a red smoke blocks it.
+# Its report and screenshots are the `state-of-the-app` artifact.
+#
 # Each ref is built by its own `npm run release:build` (pins, fresh WASM, no
 # warnings, budgets, maps stripped). A ref older than that script (the
 # baseline cc18a47) is built the way it was deployed then, with the maps and
@@ -134,6 +141,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
@@ -163,3 +172,74 @@ jobs:
             echo "preview serves '$got', want $WANT — retry $i"; sleep 20
           done
           exit 1
+
+  # The release smoke against the deployed preview (#279). Red here = the commit
+  # cannot be promoted: the status below is what release-resolve.mjs reads.
+  smoke:
+    name: Release smoke (preview)
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      statuses: write
+    env:
+      PREVIEW_SHA: ${{ needs.build.outputs.preview_sha }}
+      PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout (smoke + scripts)
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium + xvfb
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y xvfb
+
+      - name: Status pending
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$PREVIEW_SHA" -f state=pending -f context=release-smoke/preview \
+            -f description="smoke running against preview" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      # --wait: Pages can serve the old build for a minute after deploy-pages
+      # returns; the smoke only ever waits for the EXPECTED commit to appear.
+      - name: Release smoke
+        id: smoke
+        run: npm run test:smoke -- --url "${PAGE_URL%/}/preview/" --sha "$PREVIEW_SHA" --wait 300
+
+      - name: State of the App report
+        if: ${{ always() && hashFiles('smoke-results/meta.json') != '' }}
+        run: |
+          npm run release:report -- \
+            --ci-run "Deploy Pages (this run)=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Upload report + screenshots + flow records
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: state-of-the-app
+          path: |
+            smoke-results/STATE_OF_THE_APP.md
+            smoke-results/meta.json
+            smoke-results/playwright.json
+            smoke-results/flows/
+            smoke-results/screenshots/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Status result
+        if: ${{ always() }}
+        run: |
+          state=failure; desc="smoke red — this commit cannot be promoted"
+          if [ "${{ steps.smoke.outcome }}" = "success" ]; then state=success; desc="smoke green on preview"; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$PREVIEW_SHA" -f state="$state" -f context=release-smoke/preview \
+            -f description="$desc" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -13,12 +13,19 @@
  *               config/release.json `production`
  * Both must be verified, or the script exits 1 and nothing deploys.
  *
- * Env: GITHUB_TOKEN, GITHUB_REPOSITORY. Writes preview_sha / production_sha
- * to $GITHUB_OUTPUT when set.
+ * Production has one more gate (#279): a commit that is not already live there
+ * needs a green `release-smoke/preview` status — the smoke that ran against it
+ * on the preview URL (scripts/lib/promotion-gate.mjs). A red or missing smoke
+ * exits 1 and production stays where it is.
+ *
+ * Env: GITHUB_TOKEN, GITHUB_REPOSITORY; PAGES_ORIGIN (default
+ * https://<owner>.github.io) to read what production serves now. Writes
+ * preview_sha / production_sha to $GITHUB_OUTPUT when set.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promotionGate } from './lib/promotion-gate.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = process.env.GITHUB_REPOSITORY;
@@ -73,6 +80,20 @@ for (const [name, ref] of [['preview', previewRef], ['production', productionRef
   console.log(`${name.padEnd(10)} ${ref} = ${s}: ${why ?? 'NOT VERIFIED — no successful Validate run for this SHA'}`);
   if (!why) ok = false;
   out[`${name}_sha`] = s;
+}
+
+// Production: what is live now, and has the smoke blessed the commit that would replace it?
+{
+  const origin = process.env.PAGES_ORIGIN || `https://${repo.split('/')[0]}.github.io`;
+  let live = null;
+  try {
+    const res = await fetch(`${origin}${cfg.productionPath}version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) live = (await res.json()).sha ?? null;
+  } catch { /* unreachable → treated as "unknown", which is gated */ }
+  const statuses = await api(`commits/${out.production_sha}/statuses?per_page=100`).catch(() => []);
+  const gate = promotionGate({ productionSha: out.production_sha, liveProductionSha: live, statuses });
+  console.log(`${'gate'.padEnd(10)} production: ${gate.ok ? 'OK' : 'BLOCKED'} — ${gate.reason}`);
+  if (!gate.ok) ok = false;
 }
 out.production_path = cfg.productionPath;
 out.preview_path = cfg.previewPath;
