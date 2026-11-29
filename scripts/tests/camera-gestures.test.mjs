@@ -254,7 +254,7 @@ describe('4. pan / dolly', () => {
     assert.ok(near(dist(cam), d0 * 0.5, 1e-9), `dolly(0.5) halves the eye–target distance — ${dist(cam)} vs ${d0 / 2}`);
     assert.ok(cam.target.every((v) => v === 0), `dolly keeps the target — ${JSON.stringify(cam.target)}`);
     const dir = cam.position.map((v) => v / dist(cam));
-    assert.ok(near(dir[1], 8 / Math.hypot(8, 18), 1e-9) && near(dir[2], 18 / Math.hypot(8, 18), 1e-9),
+    assert.ok(near(dir[1], 15 / Math.hypot(15, 22), 1e-9) && near(dir[2], 22 / Math.hypot(15, 22), 1e-9),
       `dolly keeps the view direction — ${JSON.stringify(dir)}`);
     for (let i = 0; i < 40; i++) dollyCamera(cam, 0.5);
     assert.ok(near(dist(cam), MIN_DISTANCE, 1e-9), `dolly clamps at the near limit — ${dist(cam)}`);

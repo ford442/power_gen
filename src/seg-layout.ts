@@ -199,7 +199,8 @@ export function computeSEGLayout(presetName: string = SEG_LAYOUT_PRESETS.searl, 
   const outerRadiusM = fullRings[fullRings.length - 1].orbitRadiusM;
   const innerRadiusM = fullRings[0].orbitRadiusM;
 
-  // Camera framing derived from actual outer radius.
+  // Camera framing derived from actual outer radius. Both renderers now apply
+  // it (applySegFraming); WebGL2 used the stock [0, 3, 8] and cropped the rollers (#280 B4).
   const cameraOffset = [
     0,
     outerRadiusM * def.worldScale * 1.6,

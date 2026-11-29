@@ -60,13 +60,13 @@
 }
 
 .led-label {
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   color: var(--sci-text-muted);
   font-family: var(--sci-font-mono);
 }
 
 .led-vf {
-  font-size: 0.5rem;
+  font-size: 0.7rem;
   color: var(--sci-text-secondary);
   font-family: var(--sci-font-mono);
 }
@@ -86,7 +86,7 @@
 }
 
 .led-stat .stat-label {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--sci-text-muted);
   text-transform: uppercase;
 }

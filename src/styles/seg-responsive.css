@@ -1,0 +1,180 @@
+/**
+ * SEG dashboard — responsive shell (#280). Loaded after seg-overlays.css.
+ *
+ * Two layouts, one breakpoint (keep in sync with COMPACT_QUERY in
+ * src/seg-operator-panel.ts):
+ *   wide     — both panels beside the canvas; handles collapse them to nothing.
+ *   compact  — ≤ 900 px wide or ≤ 480 px tall (phones, small tablets, landscape
+ *              phones): the canvas takes the whole row and the panels are
+ *              drawers that start closed. Opening one closes the other.
+ */
+
+:root {
+  --panel-w: 240px;
+  --handle-w: 24px;
+  --header-h: 44px;
+}
+
+body {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* ── Header: one row when it fits, two when it does not ───────────────── */
+#header {
+  height: auto;
+  min-height: var(--header-h);
+  flex-wrap: wrap;
+  row-gap: 2px;
+  /* room for the fixed scientific-panel button (top-right, inside this bar) */
+  padding-right: 56px;
+}
+#header h1 { white-space: nowrap; }
+.header-right { flex-wrap: wrap; justify-content: flex-end; }
+.header-right, .header-right > * { min-width: 0; }
+
+/* ── Panel handles ────────────────────────────────────────────────────── */
+#main { position: relative; }
+#left-panel, #right-panel { transition: width 0.25s ease, padding 0.25s ease, transform 0.25s ease; }
+
+.seg-panel-collapse-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--handle-w);
+  height: 56px;
+  z-index: 40;
+  font-size: 0.9rem;
+  transition: left 0.25s ease, right 0.25s ease;
+}
+#collapse-left  { left: var(--panel-w);  border-radius: 0 4px 4px 0; }
+#collapse-right { right: var(--panel-w); border-radius: 4px 0 0 4px; }
+#main.left-collapsed  #collapse-left  { left: 0; }
+#main.right-collapsed #collapse-right { right: 0; }
+.seg-panel-collapse-btn:focus-visible { outline: 2px solid var(--op-cyan); outline-offset: 1px; }
+
+#main #left-panel,
+#main #right-panel { width: var(--panel-w); }
+
+@media (min-width: 901px) and (min-height: 481px) {
+  #main.left-collapsed  #left-panel  { width: 0; padding: 0; border: none; overflow: hidden; }
+  #main.right-collapsed #right-panel { width: 0; padding: 0; border: none; overflow: hidden; }
+}
+
+/* ── Compact: drawers ─────────────────────────────────────────────────── */
+@media (max-width: 900px), (max-height: 480px) {
+  :root { --panel-w: min(300px, 86vw); --handle-w: 32px; }
+  #header { padding-left: 10px; column-gap: 8px; }
+  #header h1 { font-size: 0.9rem; letter-spacing: 1px; }
+  #lab-mode-switch { order: 2; }
+  .header-right { order: 3; flex: 1 1 auto; gap: 6px 8px; }
+  .header-right .status-badge, #wasm-badge, #hw-twin-badge, #renderer-badge, #replay-badge { padding: 2px 8px; }
+
+  #canvas-wrapper { z-index: 0; }
+  #main #left-panel,
+  #main #right-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 30;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
+  }
+  #main #left-panel  { left: 0;  }
+  #main #right-panel { right: 0; }
+  #main.left-collapsed  #left-panel  { transform: translateX(-100%); visibility: hidden; box-shadow: none; }
+  #main.right-collapsed #right-panel { transform: translateX(100%);  visibility: hidden; box-shadow: none; }
+  .seg-panel-collapse-btn { height: 64px; z-index: 31; }
+
+  /* The hint is for a mouse; the tachometer takes its corner, clear of the bottom notes. */
+  #corner-tr { display: none; }
+  #corner-tl, #corner-bl { display: none; }
+  #tachometer { top: 8px; bottom: auto; left: 44px; right: auto; width: 112px; }
+  body.replay-ui-open #tachometer { bottom: auto; }
+  #lab-disclaimers { max-width: calc(100vw - 16px); }
+  #lab-disclaimers > div { font-size: 0.7rem; padding: 4px 8px; }
+}
+
+@media (max-width: 480px) {
+  #header h1 { flex: 1 1 auto; }
+  #lab-mode-switch { flex: 0 0 auto; }
+  .lab-mode-btn { padding: 6px 10px; }
+}
+
+/* ── Footer: grows instead of clipping the pulse-coil scope (V11) ─────── */
+#footer {
+  height: auto;
+  min-height: 30px;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+#footer > span { min-width: 0; overflow-wrap: anywhere; }
+#footerTelemetry { flex: 1 1 auto; text-align: right; }
+#pulse-coil-scope-wrap { flex: 0 0 100%; margin-left: 0 !important; }
+
+/* ── Panel content that used to split apart or wrap (V7–V9) ──────────── */
+.slider-row label { gap: 6px; }
+.seg-op-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg-op-btn { white-space: nowrap; min-width: 0; padding: 10px 6px; letter-spacing: 0.5px; }
+.seg-op-btn-reset { grid-column: 1 / -1; }
+/* The readout sits under the dial, not on its pivot: the needle used to cross "RPM" (V7). */
+.seg-rpm-gauge-wrap { flex-direction: column; align-items: center; padding-bottom: 4px; }
+.seg-rpm-digital { position: static; transform: none; margin-top: 2px; }
+
+/* ── Touch targets (≥ 24 px) and legible small print (V13) ────────────── */
+input[type="range"] { height: 24px; margin: 0; }
+input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; margin: 0 6px 0 0; accent-color: #0ff; }
+.mode-btn, .layout-btn, .ctrl-btn, .sci-panel-btn, .lab-mode-btn { min-height: 28px; }
+.seg-op-about-toggle { min-height: 28px; }
+
+/* ── Notices (src/lab-notice.ts) ──────────────────────────────────────── */
+#lab-notices {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(560px, calc(100% - 96px));
+  pointer-events: none;
+}
+.lab-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #0ff5;
+  background: rgba(2, 14, 26, 0.94);
+  color: #bfeaf2;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+.lab-notice-warn  { border-color: #fb4; color: #ffe2a8; }
+.lab-notice-error { border-color: #f66; color: #ffc4c4; background: rgba(40, 8, 10, 0.95); }
+.lab-notice-text { flex: 1; min-width: 0; }
+.lab-notice-close {
+  flex: 0 0 auto;
+  width: 24px; height: 24px;
+  border: 0; border-radius: 4px;
+  background: transparent; color: inherit;
+  font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+.lab-notice-close:hover { background: rgba(255, 255, 255, 0.12); }
+.lab-notice-close:focus-visible { outline: 2px solid currentColor; }
+
+/* Controls that sat under 24 px */
+input[type="checkbox"], input[type="radio"] { flex: 0 0 24px; }
+input[type="number"], input[type="text"], select { min-height: 24px; }
+#renderer-badge, #hw-twin-badge, #wasm-badge, .status-badge { min-height: 24px; }
+sub, sup { font-size: 11px; line-height: 0; }
+#telemetryReplayFile { min-height: 24px; font-size: 0.7rem; }
+.hw-title { min-height: 24px; display: flex; align-items: center; }
+
+/* A focused bench's own readouts come first; the SEG-α gauges follow (V6).
+   Before, they sat below the fold at 1280×800 for every bench. */
+#right-panel > #device-readout:not([hidden]) { order: -1; }

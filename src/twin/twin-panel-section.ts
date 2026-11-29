@@ -159,5 +159,5 @@ export const TWIN_SECTION_CSS = `
   .hw-est-mark { position: absolute; top: -2px; width: 2px; height: 10px; background: #fff; }
   .hw-est-slider { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
   .hw-est-slider input { flex: 1; }
-  .hw-est-profile { color: #9ab; font-size: 0.65rem; line-height: 1.35; margin-top: 4px; }
+  .hw-est-profile { color: #9ab; font-size: 0.7rem; line-height: 1.35; margin-top: 4px; }
 `;

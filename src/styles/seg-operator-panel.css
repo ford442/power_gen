@@ -13,7 +13,7 @@
   --op-green: #3dffa0;
   --op-amber: #ffb020;
   --op-red: #ff4444;
-  --op-dim: #5a7a8a;
+  --op-dim: #8aa7b5;
   --op-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   --op-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
@@ -44,7 +44,7 @@
 
 .seg-op-panel .panel-section h3 {
   font-family: var(--op-mono);
-  font-size: 0.58rem;
+  font-size: 0.7rem;
   color: var(--op-dim);
   letter-spacing: 2.5px;
 }
@@ -52,7 +52,7 @@
 /* ── Unit ID header strip ─────────────────────────────────────── */
 .seg-op-unit-id {
   font-family: var(--op-mono);
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   color: var(--op-dim);
   letter-spacing: 1.5px;
   padding: 4px 2px 6px;
@@ -100,7 +100,7 @@
 }
 
 .seg-rpm-digital .rpm-lbl {
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   color: var(--op-dim);
   letter-spacing: 3px;
   margin-top: 2px;
@@ -127,7 +127,7 @@
 
 .seg-led-label {
   font-family: var(--op-mono);
-  font-size: 0.5rem;
+  font-size: 0.7rem;
   color: var(--op-dim);
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -138,7 +138,7 @@
 }
 
 .seg-src-badge {
-  font-size: 0.45rem;
+  font-size: 0.7rem;
   padding: 1px 4px;
   border-radius: 2px;
   border: 1px solid;
@@ -196,7 +196,7 @@
   padding: 10px 4px;
   border-radius: 3px;
   font-family: var(--op-mono);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 400;
   letter-spacing: 1px;
   cursor: pointer;
@@ -280,7 +280,7 @@
   pointer-events: auto;
   display: none;
   font-family: var(--op-mono);
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--op-dim);
 }
 
@@ -298,49 +298,15 @@
 .seg-schematic-title {
   color: var(--op-cyan);
   letter-spacing: 2px;
-  font-size: 0.58rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
 }
 
-/* ── Collapse toggles ─────────────────────────────────────────── */
-.seg-panel-collapse-btn {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 14px;
-  height: 48px;
-  background: rgba(8, 16, 24, 0.95);
-  border: 1px solid var(--op-border);
-  color: var(--op-dim);
-  cursor: pointer;
-  font-size: 0.55rem;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  touch-action: manipulation;
-}
-
-.seg-panel-collapse-btn:hover {
-  color: var(--op-cyan);
-  border-color: var(--op-border-bright);
-}
-
-#collapse-left  { right: -14px; border-radius: 0 3px 3px 0; }
-#collapse-right { left: -14px;  border-radius: 3px 0 0 3px; }
-
-#main.left-collapsed  #left-panel  { width: 0; padding: 0; overflow: hidden; border: none; }
-#main.right-collapsed #right-panel { width: 0; padding: 0; overflow: hidden; border: none; }
-
-#left-panel, #right-panel {
-  position: relative;
-  transition: width 0.25s ease, padding 0.25s ease;
-}
+/* Panel handles + drawers: seg-responsive.css. */
 
 /* ── About / specs drawer ─────────────────────────────────────── */
 .seg-op-about {
-  font-size: 0.62rem;
+  font-size: 0.7rem;
   color: var(--op-dim);
   line-height: 1.55;
   max-height: 0;
@@ -357,7 +323,7 @@
   border: none;
   color: var(--op-cyan);
   font-family: var(--op-mono);
-  font-size: 0.58rem;
+  font-size: 0.7rem;
   cursor: pointer;
   padding: 4px 0;
   letter-spacing: 1px;
@@ -380,18 +346,10 @@
   margin: 0 0 3px 44%;
   color: var(--op-cyan);
   font-family: var(--op-mono);
-  font-size: 0.58rem;
+  font-size: 0.7rem;
 }
 
 /* ── Header status colours ────────────────────────────────────── */
 #status.status-spinup      { color: var(--op-amber); }
 #status.status-operational { color: var(--op-green); }
 #status.status-estop       { color: var(--op-red); }
-
-@media (max-width: 768px) {
-  #left-panel.seg-op-controls,
-  #right-panel.seg-op-instrument {
-    width: 180px;
-  }
-  .seg-rpm-digital .rpm-num { font-size: 1.3rem; }
-}

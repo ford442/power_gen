@@ -160,7 +160,7 @@ export class DebugPanel {
       <div style="color: #888;">Plant step (CPU):</div>
       <div style="color: #0ff;">${(stats.plantMs ?? 0).toFixed(2)} ms main · ${stats.plantBackend === 'worker' ? `worker ${(stats.plantWorkerMs ?? 0).toFixed(2)} ms (+1 frame)` : (stats.plantBackend || 'in-loop')}</div>
       <div style="color: #888;">Post Quality:</div>
-      <div style="color: ${stats.qualityTier === 'critical' || stats.qualityTier === 'low' ? '#ff4' : '#4f4'}; font-size: 10px;">${stats.postQualitySummary || '—'}</div>
+      <div style="color: ${stats.qualityTier === 'critical' || stats.qualityTier === 'low' ? '#ff4' : '#4f4'}; font-size: 11px;">${stats.postQualitySummary || '—'}</div>
 
       <div style="color: #888;">MSAA (ADR-0005 WS2):</div>
       <div style="color: ${stats.msaaActive ? '#4f4' : '#888'};">${stats.msaaActive ? '4x' : '1x (off)'}</div>
@@ -175,7 +175,7 @@ export class DebugPanel {
       <div style="color: ${stats.gpuTier === 'high' ? '#4f4' : (stats.gpuTier === 'medium' ? '#ff4' : '#f44')}; text-transform: uppercase;">${stats.gpuTier}</div>
 
       <div style="color: #888;">Adapter:</div>
-      <div style="color: #8cf; font-size: 10px;">${stats.adapterSummary || '—'}</div>
+      <div style="color: #8cf; font-size: 11px;">${stats.adapterSummary || '—'}</div>
 
       <div style="color: #888;">Frame / CPU:</div>
       <div style="color: #0ff;">${(stats.frameTimeMs || 0).toFixed(1)} / ${(stats.frameCpuMs || 0).toFixed(1)} ms</div>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SEG WebGPU Dashboard</title>
+  <title>SEG Lab — power-generation benches</title>
   <!-- Offline PWA (docs/CLASSROOM.md): manifest + icons live in src/public/ -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -14,13 +14,14 @@
   <link rel="stylesheet" href="styles/seg-operator-chrome.css">
   <link rel="stylesheet" href="styles/seg-layout-presets.css">
   <link rel="stylesheet" href="styles/seg-overlays.css">
+  <link rel="stylesheet" href="styles/seg-responsive.css">
   <link rel="stylesheet" href="scientific-ui.css">
 </head>
 <body>
 
   <!-- ── Header ─────────────────────────────────────────── -->
   <div id="header">
-    <h1>SEG WebGPU Dashboard</h1>
+    <h1>SEG Lab</h1>
     <!-- Showroom / Lab / Twin preset bundle — built by src/lab-mode.ts -->
     <div id="lab-mode-switch"></div>
     <div class="header-right">
@@ -51,10 +52,13 @@
   <!-- ── Main ───────────────────────────────────────────── -->
   <div id="main">
 
+    <!-- Panel handles live outside the panels: a scrolling panel would clip them.
+         On narrow screens the panels are drawers and these are their tabs (seg-responsive.css). -->
+    <button type="button" class="seg-panel-collapse-btn" id="collapse-left" title="Hide controls" aria-label="Hide controls" aria-controls="left-panel" aria-expanded="true">‹</button>
+    <button type="button" class="seg-panel-collapse-btn" id="collapse-right" title="Hide readings" aria-label="Hide readings" aria-controls="right-panel" aria-expanded="true">›</button>
+
     <!-- Left sidebar -->
     <div id="left-panel">
-      <button type="button" class="seg-panel-collapse-btn" id="collapse-left" title="Collapse controls" aria-label="Collapse controls">‹</button>
-
       <!-- Power controls -->
       <div class="panel-section">
         <h3>Unit Control</h3>
@@ -73,11 +77,11 @@
           <input type="range" id="driveControl" min="0" max="100" step="1" value="50" aria-label="Drive setpoint">
         </div>
         <div class="slider-row">
-          <label>Field Excitation <span id="fieldVal">50</span>%</label>
+          <label>Field Excitation <span><span id="fieldVal">50</span>%</span></label>
           <input type="range" id="fieldControl" min="0" max="100" step="1" value="50" aria-label="Magnetic field excitation">
         </div>
         <div class="slider-row">
-          <label>Output Load <span id="loadVal">100</span>Ω</label>
+          <label>Output Load <span><span id="loadVal">100</span> Ω</span></label>
           <input type="range" id="loadControl" min="10" max="1000" step="10" value="100" aria-label="Output load resistance">
         </div>
       </div>
@@ -89,7 +93,7 @@
           <label>Time Dilation <span id="speedVal">1.00×</span></label>
           <input type="range" id="speedControl" min="0" max="100" step="1" value="50" aria-label="Simulation time dilation">
         </div>
-        <label style="display:flex;align-items:center;cursor:pointer;font-size:0.68rem;color:#0aa;margin-top:6px;">
+        <label style="display:flex;align-items:center;cursor:pointer;font-size:0.7rem;color:#0aa;margin-top:6px;">
           <input type="checkbox" id="schematicToggle" style="margin-right:6px;">
           <span>Schematic overlay</span>
         </label>
@@ -107,7 +111,7 @@
         <h3>Coupling</h3>
         <button type="button" class="layout-btn active" data-transformer-leakage="false" onclick="setTransformerLeakage(false)">Ideal (high k)</button>
         <button type="button" class="layout-btn" data-transformer-leakage="true" onclick="setTransformerLeakage(true)">Leakage</button>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Textbook two-winding model — not FEM. k drops under leakage.</div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Textbook two-winding model — not FEM. k drops under leakage.</div>
       </div>
 
       <!-- Hall-effect bench classroom controls -->
@@ -115,14 +119,14 @@
         <h3>Carrier density</h3>
         <button type="button" class="layout-btn active" data-hall-carrier="semiconductor" onclick="setHallCarrierType('semiconductor')">Semiconductor</button>
         <button type="button" class="layout-btn" data-hall-carrier="metal" onclick="setHallCarrierType('metal')">Metal</button>
-        <div id="hallFieldSource" data-coupled="false" style="font-size:0.66rem;color:#8cf;margin-top:6px;line-height:1.4;">B source: local drive control</div>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Lumped V_H = IB/(net) model — not a calibrated metrology instrument. Metal's high carrier density gives a much smaller Hall voltage.</div>
+        <div id="hallFieldSource" data-coupled="false" style="font-size:0.7rem;color:#8cf;margin-top:6px;line-height:1.4;">B source: local drive control</div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Lumped V_H = IB/(net) model — not a calibrated metrology instrument. Metal's high carrier density gives a much smaller Hall voltage.</div>
       </div>
 
       <!-- Lorentz rail-sled classroom controls -->
       <div class="panel-section" id="lorentz-sled-controls" style="display:none;">
         <h3>Lorentz rail sled</h3>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Educational Lorentz-force model (F = I&nbsp;&#8467;&nbsp;&times;&nbsp;B on a sliding armature, with friction and back-EMF) — a low-voltage bench rail motor, <strong>not a railgun design tool</strong>. B is a local bench parameter by default; with <strong>Field coupling</strong> on it follows the MHD channel's simulated B estimate instead — still simulated, not metrology.</div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Educational Lorentz-force model (F = I&nbsp;&#8467;&nbsp;&times;&nbsp;B on a sliding armature, with friction and back-EMF) — a low-voltage bench rail motor, <strong>not a railgun design tool</strong>. B is a local bench parameter by default; with <strong>Field coupling</strong> on it follows the MHD channel's simulated B estimate instead — still simulated, not metrology.</div>
       </div>
 
       <!-- Per-device setpoint sliders: generated from physics/devices.json `setpoints`
@@ -132,15 +136,15 @@
       <!-- Thomson jumping-ring classroom notes -->
       <div class="panel-section" id="jumping-ring-controls" style="display:none;">
         <h3>Jumping ring</h3>
-        <div style="font-size:0.68rem;color:#0aa;line-height:1.4;">The drive slider sets the AC supply; the ring's hover height follows it. The ring is a shorted single turn — its induced current opposes the primary (<strong>Lenz</strong>), the two repel, and the coupling <em>k(h)</em> decays as the ring rises, so the lift decays with it and the ring settles instead of leaving the pole.</div>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Educational Thomson-ring demo (lumped circuit + rigid body) — <strong>not</strong> an induction-furnace or launcher model, and there is no projectile. There is also <strong>no thermal model at all</strong>: a real shorted ring heats and can glow or melt, and nothing here represents that.</div>
+        <div style="font-size:0.7rem;color:#0aa;line-height:1.4;">The drive slider sets the AC supply; the ring's hover height follows it. The ring is a shorted single turn — its induced current opposes the primary (<strong>Lenz</strong>), the two repel, and the coupling <em>k(h)</em> decays as the ring rises, so the lift decays with it and the ring settles instead of leaving the pole.</div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Educational Thomson-ring demo (lumped circuit + rigid body) — <strong>not</strong> an induction-furnace or launcher model, and there is no projectile. There is also <strong>no thermal model at all</strong>: a real shorted ring heats and can glow or melt, and nothing here represents that.</div>
       </div>
 
       <!-- Lenz drop-tube classroom notes (σ slider is a catalog setpoint above) -->
       <div class="panel-section" id="drop-tube-controls" style="display:none;">
         <h3>Lenz drop tube</h3>
-        <div style="font-size:0.68rem;color:#0aa;line-height:1.4;">The drive slider opens the release clamp (0 keeps it shut) and sets how high above the mouth it lets go. Inside the tube the drag is <em>k·v</em>, so the magnet settles at <em>v_t = m·g/k</em> whatever speed it arrived with. The tube is drawn as a stack of rings because that is how the drag is derived: each slice of wall is a shorted ring the falling flux sweeps through.</div>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Point dipole in a thin-walled tube — a textbook idealisation to compare a real drop against, <strong>not</strong> a brake-design tool or a maglev launcher. No FEM, no skin depth, and <strong>no thermal model</strong>: at terminal velocity all of <em>m·g·v</em> heats the wall, and nothing here tracks where it goes.</div>
+        <div style="font-size:0.7rem;color:#0aa;line-height:1.4;">The drive slider opens the release clamp (0 keeps it shut) and sets how high above the mouth it lets go. Inside the tube the drag is <em>k·v</em>, so the magnet settles at <em>v_t = m·g/k</em> whatever speed it arrived with. The tube is drawn as a stack of rings because that is how the drag is derived: each slice of wall is a shorted ring the falling flux sweeps through.</div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Point dipole in a thin-walled tube — a textbook idealisation to compare a real drop against, <strong>not</strong> a brake-design tool or a maglev launcher. No FEM, no skin depth, and <strong>no thermal model</strong>: at terminal velocity all of <em>m·g·v</em> heats the wall, and nothing here tracks where it goes.</div>
       </div>
 
       <!-- Lab field bus (ADR-0011) -->
@@ -150,7 +154,7 @@
           <input type="checkbox" id="fieldCouplingToggle" aria-label="Couple destination B to source device estimates">
           <span>Couple B across devices (Halbach&nbsp;&rarr;&nbsp;Hall, MHD&nbsp;&rarr;&nbsp;sled)</span>
         </label>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Off by default — each bench keeps its own local B. On, the destination B is the source device's <em>simulated</em> estimate, clamped to the destination's catalog range. Hall takes one source at a time: Halbach, or the homopolar disc's magnet while Halbach is switched off. Not Maxwell, not metrology.</div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Off by default — each bench keeps its own local B. On, the destination B is the source device's <em>simulated</em> estimate, clamped to the destination's catalog range. Hall takes one source at a time: Halbach, or the homopolar disc's magnet while Halbach is switched off. Not Maxwell, not metrology.</div>
       </div>
 
       <!-- Lab charge bus (ADR-0013) — its own switch, never implied by field or energy -->
@@ -160,8 +164,8 @@
           <input type="checkbox" id="chargeCouplingToggle" aria-label="Seed the Kelvin dropper from the Van de Graaff sphere voltage">
           <span>Seed Kelvin from the Van de Graaff (VdG&nbsp;&rarr;&nbsp;Kelvin)</span>
         </label>
-        <div id="chargeCouplingSource" data-coupled="false" style="font-size:0.66rem;color:#8cf;margin-top:6px;line-height:1.4;">Kelvin seed: isolated bench (own start-up imbalance)</div>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Off by default — both electrostatic benches keep their own voltages. On, the VdG sphere's potential at the Kelvin inductor (<em>V&middot;r/d</em>, an isolated-sphere estimate at a declared bench distance) biases the dropper's induction, so it charges faster and sparks sooner. Clamped to Kelvin's breakdown. Not a Laplace solve, not calibrated kilovolts.</div>
+        <div id="chargeCouplingSource" data-coupled="false" style="font-size:0.7rem;color:#8cf;margin-top:6px;line-height:1.4;">Kelvin seed: isolated bench (own start-up imbalance)</div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Off by default — both electrostatic benches keep their own voltages. On, the VdG sphere's potential at the Kelvin inductor (<em>V&middot;r/d</em>, an isolated-sphere estimate at a declared bench distance) biases the dropper's induction, so it charges faster and sparks sooner. Clamped to Kelvin's breakdown. Not a Laplace solve, not calibrated kilovolts.</div>
       </div>
 
       <!-- SEG roller/stator layout preset -->
@@ -170,7 +174,7 @@
         <button type="button" class="layout-btn" data-seg-layout="searl" id="btn-layout-searl">Searl 10/25/35</button>
         <button type="button" class="layout-btn" data-seg-layout="roschin" id="btn-layout-roschin">Roschin–Godin 12</button>
         <button type="button" class="layout-btn" data-seg-layout="legacy" id="btn-layout-legacy">Legacy 8/12/16</button>
-        <div id="seg-layout-info" style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;"></div>
+        <div id="seg-layout-info" style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;"></div>
       </div>
 
       <!-- Heron's Fountain build shape -->
@@ -181,7 +185,7 @@
         <button type="button" class="layout-btn" data-heron-layout="tower" id="btn-heron-tower">Tall Tower</button>
         <button type="button" class="layout-btn" data-heron-layout="wide" id="btn-heron-wide">Wide Museum</button>
         <button type="button" class="layout-btn" data-heron-layout="spiral" id="btn-heron-spiral">Spiral Jet</button>
-        <div id="heron-layout-info" style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;"></div>
+        <div id="heron-layout-info" style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;"></div>
       </div>
 
       <!-- Particle count -->
@@ -213,7 +217,7 @@
             <dt>Rollers (Searl)</dt><dd>10 / 25 / 35</dd>
             <dt>NdFeB B<sub>r</sub></dt><dd>1.48 T</dd>
           </dl>
-          <p style="margin:6px 0 0;font-size:0.55rem;color:#5a7a8a;">
+          <p style="margin:6px 0 0;font-size:0.7rem;color:#8aa7b5;">
             <span class="seg-src-badge spec">SPEC</span> = literature reference ·
             <span class="seg-src-badge sim">SIM</span> = live simulation model
           </p>
@@ -225,52 +229,52 @@
         <h3>SEG Learning</h3>
         <!-- Tour buttons are generated from LAB_TOURS (seg-explainer/explainer-ui.ts). -->
         <div class="ctrl-row" id="explainerTourRow" style="flex-wrap:wrap;gap:4px;">
-          <button class="ctrl-btn" id="explainerShareBtn" type="button" style="font-size:0.68rem;">⎘ Lab Link</button>
+          <button class="ctrl-btn" id="explainerShareBtn" type="button" style="font-size:0.7rem;">⎘ Lab Link</button>
         </div>
         <div class="slider-row">
           <label>B-field experiment <span id="explainerBMultVal">×1.0</span></label>
           <input type="range" id="explainerBMult" min="0.5" max="2" step="0.1" value="1" aria-label="B-field multiplier experiment">
         </div>
         <div class="ctrl-row" style="flex-wrap:wrap;gap:4px;margin-top:4px;">
-          <button class="ctrl-btn" id="explainerLayoutSearl" type="button" style="font-size:0.65rem;">Searl 10/25/35</button>
-          <button class="ctrl-btn" id="explainerLayoutRoschin" type="button" style="font-size:0.65rem;">Roschin 12</button>
+          <button class="ctrl-btn" id="explainerLayoutSearl" type="button" style="font-size:0.7rem;">Searl 10/25/35</button>
+          <button class="ctrl-btn" id="explainerLayoutRoschin" type="button" style="font-size:0.7rem;">Roschin 12</button>
         </div>
-        <label style="display:flex;align-items:center;cursor:pointer;font-size:0.68rem;color:#0aa;margin-top:8px;">
+        <label style="display:flex;align-items:center;cursor:pointer;font-size:0.7rem;color:#0aa;margin-top:8px;">
           <input type="checkbox" id="explainerClassroom" style="margin-right:6px;">
           Classroom mode (large labels)
         </label>
-        <label style="display:flex;align-items:center;cursor:pointer;font-size:0.68rem;color:#0aa;margin-top:4px;">
+        <label style="display:flex;align-items:center;cursor:pointer;font-size:0.7rem;color:#0aa;margin-top:4px;">
           <input type="checkbox" id="explainerReducedMotion" style="margin-right:6px;">
           Reduced motion
         </label>
         <dl id="explainerGlossary" class="seg-explainer-glossary"></dl>
-        <div id="explainerStatus" style="font-size:0.62rem;color:#0aa;margin-top:6px;line-height:1.4;">Arrow keys orbit · L labels · D plan view</div>
+        <div id="explainerStatus" style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Arrow keys orbit · L labels · D plan view</div>
       </div>
 
       <!-- Telemetry export -->
       <div class="panel-section">
         <h3>Telemetry Export</h3>
         <div class="slider-row">
-          <label>Sample rate <span id="telemetryHzVal">10</span> Hz</label>
+          <label>Sample rate <span><span id="telemetryHzVal">10</span> Hz</span></label>
           <input type="range" id="telemetrySampleHz" min="1" max="60" step="1" value="10" aria-label="Telemetry sample rate">
         </div>
         <div class="slider-row">
-          <label>RNG seed <input type="number" id="telemetrySeed" placeholder="optional" style="width:72px;margin-left:6px;background:#07101a;border:1px solid #0ff3;color:#0cc;font-size:0.68rem;"></label>
+          <label>RNG seed <input type="number" id="telemetrySeed" placeholder="optional" style="width:72px;margin-left:6px;background:#07101a;border:1px solid #0ff3;color:#0cc;font-size:0.7rem;"></label>
         </div>
         <div class="ctrl-row" style="flex-wrap:wrap;gap:4px;">
-          <button class="ctrl-btn" id="telemetryRecordBtn" type="button" style="font-size:0.68rem;">● Record 10s</button>
-          <button class="ctrl-btn" id="telemetryCsvBtn" type="button" style="font-size:0.68rem;">CSV</button>
-          <button class="ctrl-btn" id="telemetryJsonBtn" type="button" style="font-size:0.68rem;">JSON</button>
+          <button class="ctrl-btn" id="telemetryRecordBtn" type="button" style="font-size:0.7rem;">● Record 10s</button>
+          <button class="ctrl-btn" id="telemetryCsvBtn" type="button" style="font-size:0.7rem;">CSV</button>
+          <button class="ctrl-btn" id="telemetryJsonBtn" type="button" style="font-size:0.7rem;">JSON</button>
         </div>
         <div class="ctrl-row" style="flex-wrap:wrap;gap:4px;margin-top:4px;">
-          <button class="ctrl-btn" id="telemetryOfflineBtn" type="button" style="font-size:0.68rem;">WASM 10s</button>
-          <button class="ctrl-btn" id="telemetryReplayBtn" type="button" style="font-size:0.68rem;">Replay</button>
-          <button class="ctrl-btn" id="telemetryBenchExportBtn" type="button" style="font-size:0.68rem;">Bench</button>
+          <button class="ctrl-btn" id="telemetryOfflineBtn" type="button" style="font-size:0.7rem;">WASM 10s</button>
+          <button class="ctrl-btn" id="telemetryReplayBtn" type="button" style="font-size:0.7rem;">Replay</button>
+          <button class="ctrl-btn" id="telemetryBenchExportBtn" type="button" style="font-size:0.7rem;">Bench</button>
         </div>
-        <label style="display:block;font-size:0.65rem;color:#0aa;margin-top:6px;">
-          Load replay <input type="file" id="telemetryReplayFile" accept=".json,.csv,application/json,text/csv" style="font-size:0.6rem;color:#0aa;">
+        <label style="display:block;font-size:0.7rem;color:#0aa;margin-top:6px;">
+          Load replay <input type="file" id="telemetryReplayFile" accept=".json,.csv,application/json,text/csv" style="font-size:0.7rem;color:#0aa;">
         </label>
-        <div id="telemetryExportStatus" style="font-size:0.65rem;color:#0aa;margin-top:6px;line-height:1.4;">Press START, then Record 10s</div>
+        <div id="telemetryExportStatus" style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Press START, then Record 10s</div>
       </div>
 
       <!-- WASM demo -->
@@ -295,9 +299,9 @@
     <!-- 3D Canvas -->
     <div id="canvas-wrapper">
       <canvas id="gpuCanvas"></canvas>
-      <div class="corner-label" id="corner-tl">SEG WebGPU v2.0</div>
+      <div class="corner-label" id="corner-tl">SEG Lab</div>
       <div class="corner-label" id="corner-tr">Drag orbit · Scroll zoom · L labels · D plan</div>
-      <div class="corner-label" id="corner-bl">Mode: <span id="modeLabel">SEG</span></div>
+      <div class="corner-label" id="corner-bl">View: <span id="modeLabel">Overview</span></div>
       <div id="seg-schematic-overlay" role="dialog" aria-label="SEG cross-section schematic">
         <div class="seg-schematic-title">SEG Cross-Section</div>
         <div class="seg-schematic-svg"></div>
@@ -332,8 +336,6 @@
 
     <!-- Right telemetry panel -->
     <div id="right-panel">
-      <button type="button" class="seg-panel-collapse-btn" id="collapse-right" title="Collapse instrumentation" aria-label="Collapse instrumentation">›</button>
-
       <div class="seg-op-unit-id">UNIT <strong>SEG-α</strong> · TEST BENCH <strong>TB-01</strong></div>
 
       <!-- RPM gauge -->
@@ -410,19 +412,21 @@
   </div>
 
   <!-- ── Footer ─────────────────────────────────────────── -->
-  <div id="energyNetworkDisclaimer" aria-live="polite">
-    Energy pipes: visual only — glow is not measured watts
-  </div>
-  <div id="fieldCouplingDisclaimer" data-mode="local" aria-live="polite">
-    Field coupling: off — Hall and rail-sled B are local bench parameters
-  </div>
-  <div id="chargeCouplingDisclaimer" data-mode="local" aria-live="polite">
-    Charge coupling: off — Kelvin and Van de Graaff keep isolated bench voltages
+  <div id="lab-disclaimers">
+    <div id="energyNetworkDisclaimer" aria-live="polite">
+      Energy pipes: visual only — glow is not measured watts
+    </div>
+    <div id="fieldCouplingDisclaimer" data-mode="local" aria-live="polite">
+      Field coupling: off — Hall and rail-sled B are local bench parameters
+    </div>
+    <div id="chargeCouplingDisclaimer" data-mode="local" aria-live="polite">
+      Charge coupling: off — Kelvin and Van de Graaff keep isolated bench voltages
+    </div>
   </div>
   <div id="footer">
-    <span id="stats">Mode: <span id="modeFooter">SEG</span></span>
-    <span>WebGPU Compute Shader Physics</span>
-    <span>Battery: <span id="batteryFooter">--</span></span>
+    <span id="stats">View: <span id="modeFooter">Multi-Device Overview</span></span>
+    <span id="footerEngine">Starting renderer…</span>
+    <span id="footerTelemetry">Readings: <span id="batteryFooter">--</span></span>
     <span id="pulse-coil-scope-wrap" style="display:none;margin-left:12px;vertical-align:middle;">
       <canvas id="pulse-coil-scope" width="200" height="40" title="Pulse-coil I (orange) / Vcap (cyan)" style="vertical-align:middle;border:1px solid #234;border-radius:2px;"></canvas>
       <span id="pulse-coil-fdtd-note" style="margin-left:8px;font-size:11px;color:#8ab;" title="2D TM_z FDTD slice of the coil cross-section, normalized units. Light is slowed so the wave fits the bench; not a field-strength measurement."></span>

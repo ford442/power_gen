@@ -25,6 +25,7 @@ import { installLabApi } from './config/lab-api';
 import { probeWebGPU, showWebGPUHardFail, showBootWarning, type WebGPUProbeResult } from './renderers/webgpu-probe';
 import { initSEGOperatorPanel } from './seg-operator-panel';
 import { renderModeButtons } from './mode-buttons';
+import { showLabNotice, clearLabNotice } from './lab-notice';
 import { initLabMode, setLabMode, getLabMode } from './lab-mode';
 import { initFocusLiveRegion } from './focus-live-region';
 import { renderSetpointPanels } from './setpoint-sliders';
@@ -62,7 +63,8 @@ import {
   wireHeronLayoutControls,
   syncLayoutPanelsVisibility,
   wireFieldCouplingControls,
-  wireSetpointRepaint
+  wireSetpointRepaint,
+  syncModeChrome
 } from './bench-window-api';
 
 // Agent / e2e hooks
@@ -141,7 +143,17 @@ async function initWasm(): Promise<void> {
 // Renderer bootstrap
 // ─────────────────────────────────────────────────────────────
 
+/** Say so while the renderer starts (#280 S1): the canvas is blank until its first frame. */
 async function bootstrapVisualizer(): Promise<void> {
+  showLabNotice('Starting the 3D view…', 'info', { sticky: true, id: 'renderer-boot' });
+  try {
+    await bootstrapRenderer();
+  } finally {
+    clearLabNotice('renderer-boot');
+  }
+}
+
+async function bootstrapRenderer(): Promise<void> {
   const renderer = resolveRenderer();
   const canvas = document.getElementById('gpuCanvas') as HTMLCanvasElement | null;
   console.log(`[main] Selected renderer: ${renderer}`);
@@ -373,6 +385,7 @@ function bootApp(): void {
     }
 
     document.body.classList.toggle('overview-mode', v?.currentView === 'overview');
+    syncModeChrome(v?.currentView ?? 'overview');
 
     const tickClassroomUi = (): void => {
       const canvas = document.getElementById('pulse-coil-scope') as HTMLCanvasElement | null;

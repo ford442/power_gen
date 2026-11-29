@@ -14,6 +14,9 @@ import {
 } from './telemetry/telemetry-fields';
 import type { DeviceTelemetrySnap, TelemetrySnapshot } from './telemetry/types';
 
+/** Keep in sync with the compact breakpoint in styles/seg-responsive.css. */
+const COMPACT_QUERY = '(max-width: 900px), (max-height: 480px)';
+
 const RPM_GAUGE_MAX = 3200;
 
 export interface SEGOperatorPanelOptions {
@@ -165,7 +168,7 @@ export class SEGOperatorPanel {
       this.els.fieldControl.addEventListener('input', (e) => {
         const v = parseInt((e.target as HTMLInputElement).value, 10);
         s.magneticFieldStrength = v / 100;
-        if (this.els.fieldVal) this.els.fieldVal.textContent = `${v}%`;
+        if (this.els.fieldVal) this.els.fieldVal.textContent = String(v);
       }, { signal: this._abort.signal });
     }
 
@@ -209,25 +212,63 @@ export class SEGOperatorPanel {
       this.els.aboutSection?.classList.toggle('expanded');
     }, { signal: this._abort.signal });
 
-    this.els.collapseLeft?.addEventListener('click', () => {
-      this.els.main?.classList.toggle('left-collapsed');
-      if (this.els.collapseLeft) {
-        this.els.collapseLeft.textContent = this.els.main?.classList.contains('left-collapsed') ? '›' : '‹';
-      }
-    }, { signal: this._abort.signal });
-
-    this.els.collapseRight?.addEventListener('click', () => {
-      this.els.main?.classList.toggle('right-collapsed');
-      if (this.els.collapseRight) {
-        this.els.collapseRight.textContent = this.els.main?.classList.contains('right-collapsed') ? '‹' : '›';
-      }
-    }, { signal: this._abort.signal });
+    this._wirePanelDrawers();
 
     this.els.particleSlider?.addEventListener('input', (e) => {
       const count = parseInt((e.target as HTMLInputElement).value, 10);
       if (this.els.particleVal) this.els.particleVal.textContent = count.toLocaleString();
       this.onParticleCountChange?.(count);
     }, { signal: this._abort.signal });
+  }
+
+  /**
+   * Panel handles. Wide: each handle collapses its panel. Compact (phones,
+   * small tablets, landscape phones — see seg-responsive.css): the panels are
+   * drawers that start closed, and opening one closes the other. Crossing the
+   * breakpoint re-applies the default for the new layout. Escape closes drawers.
+   */
+  private _wirePanelDrawers(): void {
+    const main = this.els.main;
+    if (!main) return;
+    const { signal } = this._abort;
+    const sides = [
+      { cls: 'left-collapsed', btn: this.els.collapseLeft, open: '‹', closed: '›', noun: 'controls' },
+      { cls: 'right-collapsed', btn: this.els.collapseRight, open: '›', closed: '‹', noun: 'readings' }
+    ];
+    const paint = (): void => {
+      for (const side of sides) {
+        const collapsed = main.classList.contains(side.cls);
+        if (!side.btn) continue;
+        side.btn.textContent = collapsed ? side.closed : side.open;
+        side.btn.setAttribute('aria-expanded', String(!collapsed));
+        const label = `${collapsed ? 'Show' : 'Hide'} ${side.noun}`;
+        side.btn.setAttribute('aria-label', label);
+        side.btn.title = label;
+      }
+    };
+    const mq = window.matchMedia(COMPACT_QUERY);
+    const applyDefault = (): void => {
+      for (const side of sides) main.classList.toggle(side.cls, mq.matches);
+      paint();
+    };
+    for (const side of sides) {
+      side.btn?.addEventListener('click', () => {
+        const nowCollapsed = main.classList.toggle(side.cls);
+        if (!nowCollapsed && mq.matches) {
+          for (const other of sides) if (other !== side) main.classList.add(other.cls);
+        }
+        paint();
+      }, { signal });
+    }
+    mq.addEventListener('change', applyDefault, { signal });
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !mq.matches) return;
+      if (sides.some((side) => !main.classList.contains(side.cls))) {
+        for (const side of sides) main.classList.add(side.cls);
+        paint();
+      }
+    }, { signal });
+    applyDefault();
   }
 
   private _wireKeyboard(): void {

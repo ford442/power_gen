@@ -21,13 +21,13 @@ export function mountRecordControl(): HTMLElement | null {
   wrap.id = 'classroomRecord';
   wrap.innerHTML = `
     <div class="ctrl-row" style="flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center;">
-      <span style="font-size:0.65rem;color:#0aa;margin-right:2px;">Video</span>
-      ${PRESETS_S.map((s) => `<button class="ctrl-btn" type="button" data-rec-seconds="${s}" style="font-size:0.68rem;"
+      <span style="font-size:0.7rem;color:#0aa;margin-right:2px;">Video</span>
+      ${PRESETS_S.map((s) => `<button class="ctrl-btn" type="button" data-rec-seconds="${s}" style="font-size:0.7rem;"
         title="Record ${s} s of the lab view, then download it">● ${s}s</button>`).join('')}
     </div>
     <progress max="1" value="0" hidden aria-label="Recording progress"
       style="display:block;width:100%;height:6px;margin-top:4px;"></progress>
-    <div role="status" style="font-size:0.62rem;color:#0aa;margin-top:2px;line-height:1.4;">
+    <div role="status" style="font-size:0.7rem;color:#0aa;margin-top:2px;line-height:1.4;">
       Clips carry “Simulated — not metrology”</div>`;
   host.insertBefore(wrap, anchor);
 

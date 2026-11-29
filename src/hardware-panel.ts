@@ -227,21 +227,21 @@ export class HardwarePanel {
       .hw-dot.on { background: #0f8; box-shadow: 0 0 8px #0f8; }
       .hw-dot.mock { background: #fa0; box-shadow: 0 0 8px #fa0; }
       .hw-dot.err { background: #f44; }
-      .hw-serial-badge { margin-left: auto; color: #678; font-size: 0.65rem; }
-      .hw-fw { color: #678; font-size: 0.65rem; margin: -4px 0 6px 16px; min-height: 1em; }
+      .hw-serial-badge { margin-left: auto; color: #8aa0b4; font-size: 0.7rem; }
+      .hw-fw { color: #8aa0b4; font-size: 0.7rem; margin: -4px 0 6px 16px; min-height: 1em; }
       .hw-btn-row { display: flex; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
       .hw-btn-row .seg-op-btn { flex: 1; min-width: 70px; font-size: 0.7rem; padding: 6px 4px; }
       .hw-btn-row .seg-op-btn[data-unsupported] { opacity: 0.4; text-decoration: line-through; }
       .hw-select { width: 100%; background: #0a1520; color: #0ff; border: 1px solid #0ff5; border-radius: 4px; padding: 4px; margin-top: 4px; }
       .hw-stream { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; color: #9cf; background: #061018; padding: 8px; border-radius: 4px; border: 1px solid #0ff2; }
-      .hw-k { color: #567; margin-right: 4px; }
+      .hw-k { color: #8aa0b4; margin-right: 4px; }
       .hw-bits { font-family: ui-monospace, monospace; letter-spacing: 1px; }
       .hw-shadow { grid-column: 1 / -1; color: #fc6; }
       .hw-coil-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0; }
       .hw-coil-btn { background: #111; border: 1px solid #0ff4; color: #0aa; border-radius: 4px; padding: 6px; cursor: pointer; }
       .hw-coil-btn.on { background: #063; border-color: #0f8; color: #0f8; box-shadow: 0 0 8px #0f84; }
       .hw-error { color: #f66; min-height: 1em; margin-top: 4px; font-size: 0.7rem; }
-      .hw-hint { color: #456; font-size: 0.65rem; margin: 6px 0 0; line-height: 1.3; }
+      .hw-hint { color: #8aa0b4; font-size: 0.7rem; margin: 6px 0 0; line-height: 1.3; }
       ${TWIN_SECTION_CSS}
     `;
     document.head.appendChild(s);

@@ -74,7 +74,7 @@ export class IrLegend {
     root.id = 'ir-legend';
     root.setAttribute('role', 'note');
     root.style.cssText = 'position:absolute;left:12px;top:44px;z-index:5;max-width:320px;background:rgba(2,10,18,0.88);'
-      + 'border:1px solid #0ff3;border-radius:5px;padding:6px 8px;pointer-events:none;font-size:0.62rem;color:#9fb4c8;line-height:1.35';
+      + 'border:1px solid #0ff3;border-radius:5px;padding:6px 8px;pointer-events:none;font-size:0.7rem;color:#9fb4c8;line-height:1.35';
     const bar = document.createElement('div');
     bar.style.cssText = `height:8px;border-radius:2px;background:${irLegendGradient()}`;
     const scale = document.createElement('div');

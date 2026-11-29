@@ -48,7 +48,7 @@
 }
 
 .metric-label {
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   color: var(--sci-text-muted);
   text-transform: uppercase;
 }
@@ -60,7 +60,7 @@
 }
 
 .am15g-ref {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--sci-yellow);
   opacity: 0.8;
 }
@@ -87,7 +87,7 @@
   display: block;
   margin-top: 4px;
   font-family: var(--sci-font-mono);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   color: var(--sci-text-secondary);
   text-align: right;
 }
@@ -102,7 +102,7 @@
 }
 
 .iv-label {
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   color: var(--sci-text-muted);
   text-transform: uppercase;
 }

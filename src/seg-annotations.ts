@@ -166,7 +166,7 @@ export class SEGAnnotations {
       el.style.borderRadius = '3px';
       el.style.transform = 'translate(-50%, -100%)';
       el.innerHTML = hint
-        ? `<strong>${text}</strong><span class="seg-ann-hint" style="display:block;font-size:0.55rem;color:${INK_DIM};margin-top:2px">${hint}</span>`
+        ? `<strong>${text}</strong><span class="seg-ann-hint" style="display:block;font-size:0.7rem;color:${INK_DIM};margin-top:2px">${hint}</span>`
         : `<strong>${text}</strong>`;
     }
   }

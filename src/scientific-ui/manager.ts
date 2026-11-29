@@ -134,6 +134,7 @@ export class ScientificUIManager {
     toggle.className = 'sci-panel-toggle';
     toggle.innerHTML = '⊞';
     toggle.title = 'Show Scientific Panel';
+    toggle.setAttribute('aria-label', 'Show scientific panel');
     toggle.addEventListener('click', () => this.show(), { signal: this._abort.signal });
     document.body.appendChild(toggle);
   }

@@ -9,6 +9,7 @@
  *     (src/embed/, docs/EMBED.md).
  */
 import { startClassroom } from '../embed/classroom';
+import { withLoadingNotice } from '../lab-notice';
 
 /** "Experiments" beside the Analysis button in the Telemetry Export row. */
 function installExperimentsButton(): void {
@@ -21,9 +22,9 @@ function installExperimentsButton(): void {
     className: 'ctrl-btn',
     textContent: 'Experiments',
     title: 'Scripted experiments and sweeps (simulated, not metrology)',
-    onclick: () => { void window.lab?.openExperiment().catch((err: unknown) => console.warn('[experiments] panel failed to load', err)); }
+    onclick: () => { void withLoadingNotice('the experiments panel', async () => window.lab?.openExperiment()); }
   });
-  btn.style.fontSize = '0.68rem';
+  btn.style.fontSize = '0.7rem';
   btn.setAttribute('aria-haspopup', 'dialog');
   row.append(btn);
 }
@@ -39,9 +40,9 @@ function installCircuitButton(): void {
     className: 'ctrl-btn',
     textContent: 'Circuit',
     title: 'Circuit Lab: wire a bench port to R, C, L, diodes and switches (C++ solver; simulated, not metrology)',
-    onclick: () => { void window.lab?.openCircuit().catch((err: unknown) => console.warn('[circuit] wiring view failed to load', err)); }
+    onclick: () => { void withLoadingNotice('the Circuit Lab', async () => window.lab?.openCircuit()); }
   });
-  btn.style.fontSize = '0.68rem';
+  btn.style.fontSize = '0.7rem';
   btn.setAttribute('aria-haspopup', 'dialog');
   row.append(btn);
 }

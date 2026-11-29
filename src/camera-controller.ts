@@ -38,7 +38,7 @@ export class CameraController {
 
   constructor() {
     this.camera = {
-      position: [0, 8, 18],
+      position: [0, 15, 22],
       target: [0, 0, 0],
       fov: 45,
       transitionActive: false,

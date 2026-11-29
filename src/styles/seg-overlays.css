@@ -49,14 +49,14 @@
       min-width: 0;
     }
     .replay-bar-title {
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       letter-spacing: 1.4px;
       text-transform: uppercase;
       color: var(--sci-cyan, #0ff);
       white-space: nowrap;
     }
     #replayFileName {
-      font-size: 0.65rem;
+      font-size: 0.7rem;
       color: #0aa;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -66,12 +66,12 @@
     }
     #replayTime {
       font-family: ui-monospace, monospace;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       color: #0ff;
       white-space: nowrap;
     }
     #replayScrub { flex: 1; min-width: 80px; accent-color: #f0a; }
-    #replayStatus { font-size: 0.62rem; color: #0aa; }
+    #replayStatus { font-size: 0.7rem; color: #0aa; }
     #replayStatus.replay-status-error { color: #f66; }
     #canvas-wrapper.replay-drop-active {
       outline: 2px dashed #f0a;
@@ -117,7 +117,7 @@
     .webgpu-hard-fail-pre {
       max-height: 240px;
       overflow: auto;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       background: #0a0e14;
       border: 1px solid #633;
       padding: 10px;
@@ -165,21 +165,33 @@
     }
     #left-panel > [inert], #lab-mode-switch[inert] { opacity: 0.45; filter: grayscale(0.6); }
 
-    #energyNetworkDisclaimer {
+    /* The three notes stack in one box so wrapped text can never overlap its
+       neighbour (#280); the box sits above the footer and under the drawers. */
+    #lab-disclaimers {
       position: fixed;
-      bottom: 32px;
+      bottom: 38px;
       left: 50%;
       transform: translateX(-50%);
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: center;
+      gap: 4px;
+      width: max-content;
       max-width: min(92vw, 640px);
+      pointer-events: none;
+      z-index: 20;
+    }
+    #energyNetworkDisclaimer {
+      max-width: min(92vw, 640px);
+      width: fit-content;
       padding: 6px 14px;
       border-radius: 6px;
       background: rgba(0, 12, 24, 0.88);
       border: 1px solid #0ff4;
       color: #8ad;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       text-align: center;
       pointer-events: none;
-      z-index: 50;
       display: none;
     }
     body.overview-mode #energyNetworkDisclaimer { display: block; }
@@ -198,20 +210,16 @@
        coupling is on, since it names the B the focused plant is actually
        stepping from. */
     #fieldCouplingDisclaimer {
-      position: fixed;
-      bottom: 64px;
-      left: 50%;
-      transform: translateX(-50%);
       max-width: min(92vw, 640px);
+      width: fit-content;
       padding: 6px 14px;
       border-radius: 6px;
       background: rgba(0, 12, 24, 0.88);
       border: 1px solid #0ff4;
       color: #8ad;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       text-align: center;
       pointer-events: none;
-      z-index: 50;
       display: none;
     }
     body.overview-mode #fieldCouplingDisclaimer,
@@ -227,20 +235,16 @@
     /* Charge bus (ADR-0013) — stacked above the field line, same rules: shown
        in overview, and in any focus view while charge coupling is on. */
     #chargeCouplingDisclaimer {
-      position: fixed;
-      bottom: 96px;
-      left: 50%;
-      transform: translateX(-50%);
       max-width: min(92vw, 640px);
+      width: fit-content;
       padding: 6px 14px;
       border-radius: 6px;
       background: rgba(0, 12, 24, 0.88);
       border: 1px solid #0ff4;
       color: #8ad;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       text-align: center;
       pointer-events: none;
-      z-index: 50;
       display: none;
     }
     body.overview-mode #chargeCouplingDisclaimer,
@@ -260,7 +264,7 @@
       background: rgba(0, 20, 30, 0.85);
       border: 1px solid #345;
       font-size: 0.72rem;
-      color: #678;
+      color: #8aa0b4;
     }
     #hw-twin-badge[data-state="mock"] {
       border-color: #a80;
@@ -293,7 +297,7 @@
       display: flex;
       gap: 12px;
       padding: 8px 10px 4px;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       color: #8ad;
       font-family: var(--sci-font-mono, monospace);
     }
@@ -301,8 +305,8 @@
     .sci-shadow-hint {
       margin: 0;
       padding: 4px 10px 8px;
-      font-size: 0.58rem;
-      color: #567;
+      font-size: 0.7rem;
+      color: #8aa0b4;
       line-height: 1.35;
     }
     .sci-shadow-sparkline { height: 72px; }
@@ -314,7 +318,7 @@
       gap: 4px 10px;
       padding: 8px 10px 4px;
       font-family: var(--sci-font-mono, monospace);
-      font-size: 0.68rem;
+      font-size: 0.7rem;
     }
     .sci-catalog-cell {
       display: flex;
@@ -357,7 +361,14 @@
       border-radius: 10px;
       background: rgba(0, 12, 24, 0.8);
       color: #8ad;
-      font-size: 0.66rem;
+      font-size: 0.7rem;
       letter-spacing: 0.4px;
       pointer-events: none;
     }
+
+    @media (max-width: 480px) {
+      #webgpu-hard-fail { padding: 8px; }
+      .webgpu-hard-fail-card { padding: 16px 14px; overflow-x: hidden; overflow-wrap: anywhere; }
+      .webgpu-hard-fail-actions .ctrl-btn { flex: 1 1 100%; }
+    }
+    .webgpu-hard-fail-actions .ctrl-btn { min-height: 36px; }

@@ -12,7 +12,7 @@
  *   bloom/post, RK4 flux lines, energy-arc meshes, full SEG enhanced PBR.
  */
 
-import { MultiDeviceCamera } from '../../multi-device-camera';
+import { MultiDeviceCamera, applySegFraming } from '../../multi-device-camera';
 import { exposeRenderer, RENDERER_WEBGL2 } from '../renderer-selector';
 import { seedParticles } from '../shared/particle-physics';
 import { getMergedDeviceConfig } from '../../devices/device-registry';
@@ -78,6 +78,7 @@ export class WebGL2MultiDeviceVisualizer {
     this.lightingPreset = getLightingPreset(this.lightingLook);
 
     this.segLayout = computeSEGLayout(this.session.segLayoutPreset, 1.0);
+    applySegFraming(this.segLayout);
 
     this.energyPipes = []; // filled after devices for debug panel total flow
     /** @type {EnergyPipeRenderer | null} */
@@ -327,6 +328,8 @@ export class WebGL2MultiDeviceVisualizer {
     if (!Object.values(SEG_LAYOUT_PRESETS).includes(presetName)) return null;
     this.session.persistSegLayoutPreset(presetName);
     this.segLayout = computeSEGLayout(presetName, 1.0);
+    applySegFraming(this.segLayout);
+    if (this.currentView === 'seg') this.cameraController?.focusOnDevice('seg');
     return this.segLayout;
   }
 

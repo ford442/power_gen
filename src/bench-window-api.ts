@@ -10,6 +10,7 @@
 
 import { showSetpointPanel, paintFocusedSetpoints } from './setpoint-sliders';
 import { telemetryHub } from './telemetry-hub';
+import { deviceLabel } from './telemetry/telemetry-fields';
 import { HERON_LAYOUT_DESCRIPTIONS, getHeronLayout } from './heron-layout';
 import { setTransformerLeakage } from './devices/quanta/transformer.js';
 import { setHallCarrierType } from './devices/quanta/hall-effect.js';
@@ -41,23 +42,31 @@ const MODE_DESCRIPTIONS: Record<string, string> = {
   'drop-tube': 'Quanta Magnetics — Lenz Drop Tube: a strong magnet falls down a copper tube. Every slice of the wall sees the falling flux change, carries a current that opposes the change (Lenz), and pushes back — so the drag grows with speed until it equals the weight, and the magnet falls at a constant terminal velocity v_t = m·g/k. The drive slider opens the release clamp and sets its height; the σ slider swaps copper for aluminium, brass, stainless or plastic. Watch speed, v_t, eddy drag, the eddy loop current, and depth. Educational point-dipole model — not a brake-design tool or a launcher, and no thermal state: the heat the drag puts into the tube is not tracked. JS plant only (algebraic; no WASM SimMode).'
 };
 
+/**
+ * The three places that name the view — canvas corner, footer, mode buttons —
+ * from one source (#280 V4: they used to disagree on a default boot, where the
+ * scene is the overview but "SEG" was highlighted and printed).
+ */
+export function syncModeChrome(view: string): void {
+  const label = view === 'overview' ? 'Multi-Device Overview' : deviceLabel(view);
+  const corner = document.getElementById('modeLabel');
+  if (corner) corner.textContent = view === 'overview' ? 'Overview' : label;
+  const footer = document.getElementById('modeFooter');
+  if (footer) footer.textContent = label;
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.id === `btn-${view}`);
+  });
+}
+
 window.setMode = (mode: string): void => {
   if (window.multiVisualizer) window.multiVisualizer.onModeChange?.(mode);
 
   document.body.classList.toggle('overview-mode', mode === 'overview');
 
-  document.querySelectorAll('.mode-btn').forEach((btn) => btn.classList.remove('active'));
-  const modeBtn = document.getElementById('btn-' + mode);
-  if (modeBtn) modeBtn.classList.add('active');
-
   const info = document.getElementById('info');
   if (info && MODE_DESCRIPTIONS[mode]) info.textContent = MODE_DESCRIPTIONS[mode];
 
-  const modeLabel = mode.toUpperCase();
-  const modeLabelEl = document.getElementById('modeLabel');
-  if (modeLabelEl) modeLabelEl.textContent = modeLabel;
-  const modeFooterEl = document.getElementById('modeFooter');
-  if (modeFooterEl) modeFooterEl.textContent = modeLabel;
+  syncModeChrome(mode);
 
   const xfmrPanel = document.getElementById('transformer-controls');
   if (xfmrPanel) xfmrPanel.style.display = mode === 'transformer' ? 'block' : 'none';

@@ -33,7 +33,7 @@ function renderTourButtons(): void {
     btn.className = 'ctrl-btn';
     btn.id = def.buttonId;
     btn.type = 'button';
-    btn.style.fontSize = '0.68rem';
+    btn.style.fontSize = '0.7rem';
     btn.textContent = def.label;
     buttons.push(btn);
   }

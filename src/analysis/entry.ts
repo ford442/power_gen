@@ -6,6 +6,7 @@
  */
 
 import { addRun, clearRuns, getRun, listRuns } from './run-store';
+import { withLoadingNotice } from '../lab-notice';
 
 let panelModule: Promise<typeof import('./analysis-panel')> | null = null;
 
@@ -29,9 +30,9 @@ export function installAnalysisEntry(): void {
     className: 'ctrl-btn',
     textContent: 'Analysis',
     title: 'Plots, fits and spectra of recorded runs (simulated, not metrology)',
-    onclick: () => open().catch((err: unknown) => console.warn('[analysis] panel failed to load', err))
+    onclick: () => { void withLoadingNotice('the analysis panel', () => open()); }
   });
-  btn.style.fontSize = '0.68rem';
+  btn.style.fontSize = '0.7rem';
   btn.setAttribute('aria-haspopup', 'dialog');
   // Beside Replay / Bench in the Telemetry Export row (it wraps at phone width).
   // Without that row there is no button; window.openAnalysis still works.
