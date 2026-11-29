@@ -14,7 +14,8 @@
 
 import { LAB_TOURS, type LabTourKey, type SEGTourPlayer } from './seg-tour-player';
 import { applySetpoint, readSetpoint, setpointById } from '../setpoint-sliders';
-import { DEVICE_SETPOINTS } from '../../generated/device-catalog';
+import { DEVICE_SETPOINTS, MODE_BUTTON_CHROME } from '../../generated/device-catalog';
+import { showLabNotice } from '../lab-notice';
 import { labConfig, primeShareHash, sanitizeFields, type LabConfig } from '../config/lab-config';
 import { currentShareHash, pageUrlWithoutHash, replacePageHash } from '../config/share-url';
 import { decodeLabHashV1, labHashV1ToConfig, type LabHashState } from '../config/lab-hash-v1';
@@ -58,6 +59,13 @@ function tourForMode(mode?: string | null): SEGTourPlayer | null {
   return (key && w[key]) || window.segTour || null;
 }
 
+/** `overview` or any registered bench (catalog + plugins), on either renderer. */
+function isKnownMode(mode: string, v: Window['multiVisualizer']): boolean {
+  if (mode === 'overview') return true;
+  if (v?.devices && Object.prototype.hasOwnProperty.call(v.devices, mode)) return true;
+  return MODE_BUTTON_CHROME.some((m) => m.id === mode);
+}
+
 /**
  * Apply share fields to the live dashboard. Every field is optional and
  * idempotent: what is already on screen is left alone (no layout rebuild for
@@ -97,6 +105,16 @@ export async function applyLabConfig(c: Partial<LabConfig>): Promise<void> {
 
   if (c.seed != null && getSimulationSeed() !== c.seed) setSimulationSeed(c.seed, false);
 
+  // An unknown bench would leave an empty scene under a footer that names it
+  // (#280 B2): say so and show the overview instead.
+  if (c.mode && !isKnownMode(c.mode, v)) {
+    showLabNotice(
+      `There is no bench called "${c.mode}" — showing the overview. Pick a bench from Simulation Mode on the left.`,
+      'warn',
+      { id: 'unknown-mode' }
+    );
+    c = { ...c, mode: 'overview' };
+  }
   if (c.mode && typeof window.setMode === 'function') {
     window.setMode(c.mode);
   }

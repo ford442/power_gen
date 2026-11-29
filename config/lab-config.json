@@ -620,7 +620,7 @@
       "group": "state",
       "docValues": "device id \\| `overview`",
       "docDefault": "overview",
-      "doc": "Focused bench at boot (any catalog device id, or `overview`)."
+      "doc": "Focused bench at boot (any catalog device id, or `overview`). An unknown id shows the overview and a message."
     },
     {
       "key": "drive",

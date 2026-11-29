@@ -57,6 +57,12 @@ export function setRendererPreference(renderer: RendererName): void {
 export function exposeRenderer(canvas: HTMLCanvasElement | null, renderer: RendererName): void {
   window.currentRenderer = renderer;
   setRendererBadge(renderer === RENDERER_WEBGL2 ? 'webgl2' : null);
+  // The chrome used to say "WebGPU" on both renderers (#280 V3).
+  const gl = renderer === RENDERER_WEBGL2;
+  const engine = document.getElementById('footerEngine');
+  if (engine) engine.textContent = gl ? 'WebGL2 renderer · CPU physics' : 'WebGPU renderer · compute-shader particles';
+  const corner = document.getElementById('corner-tl');
+  if (corner) corner.textContent = gl ? 'SEG Lab · WebGL2' : 'SEG Lab · WebGPU';
   if (canvas) {
     canvas.dataset.renderer = renderer;
     canvas.dataset.webglVersion = renderer === RENDERER_WEBGL2 ? '2' : '';

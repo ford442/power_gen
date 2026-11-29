@@ -220,14 +220,14 @@ export class FieldPanel {
     style.textContent = `
       #field-panel { position: absolute; left: 12px; top: 12px; z-index: 6; max-width: 250px;
         background: rgba(2, 10, 18, 0.88); border: 1px solid #0ff3; border-radius: 5px; padding: 4px 8px;
-        font-size: 0.64rem; color: #9cf; line-height: 1.4; }
+        font-size: 0.7rem; color: #9cf; line-height: 1.4; }
       #field-panel[hidden], #field-panel [hidden] { display: none !important; }
       #field-panel summary { cursor: pointer; letter-spacing: 0.03em; }
       #field-panel .fp-row { margin-top: 3px; display: flex; gap: 6px; align-items: center; }
       #field-panel .fp-dim { color: #6a8a9a; }
       #field-panel .fp-model { max-height: 3.2em; overflow: hidden; }
       #field-panel .fp-note { margin-top: 3px; color: #c9a95a; }
-      #field-panel select, #field-panel button { font-size: 0.62rem; background: #031520; color: #9cf; border: 1px solid #0ff3; }
+      #field-panel select, #field-panel button { font-size: 0.7rem; background: #031520; color: #9cf; border: 1px solid #0ff3; }
       #field-panel input[type=range] { width: 110px; }
       #field-panel canvas { display: block; width: 176px; height: 176px; margin-top: 4px; image-rendering: pixelated;
         border: 1px solid #0ff2; border-radius: 3px; }`;

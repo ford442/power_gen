@@ -114,7 +114,7 @@ function buildRow(sp: DeviceSetpoint): HTMLElement {
   const source = document.createElement('div');
   source.id = `${sp.id}Source`;
   source.dataset.coupled = 'false';
-  source.style.cssText = 'font-size:0.66rem;color:#8cf;margin-top:6px;line-height:1.4;';
+  source.style.cssText = 'font-size:0.7rem;color:#8cf;margin-top:6px;line-height:1.4;';
   row.append(source);
 
   if (sp.releasable) {
@@ -134,7 +134,7 @@ function buildRow(sp: DeviceSetpoint): HTMLElement {
 
   if (sp.note) {
     const note = document.createElement('div');
-    note.style.cssText = 'font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;';
+    note.style.cssText = 'font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;';
     note.textContent = sp.note;
     row.append(note);
   }

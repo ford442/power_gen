@@ -29,6 +29,7 @@ import { StaticBundles } from './render-bundles.js';
 import { installWebgpuTestHooks } from './test-hooks.js';
 import { gpuErrorLog } from '../webgpu-init/gpu-errors.js';
 import { buildInfo } from '../build-info.js';
+import { applySegFraming } from '../multi-device-camera.js';
 
 type Host = MultiDeviceVisualizer;
 
@@ -347,7 +348,7 @@ export async function bootGpuState(this: Host): Promise<void> {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     });
     this.profiler.trackBuffer('seg-layout-uniforms', SEG_LAYOUT_UNIFORM_BYTES, GPUBufferUsage.UNIFORM);
-    this.refreshSEGLayout(1.0);
+    applySegFraming(this.refreshSEGLayout(1.0));
 
     // IBL must be resident before any SEG-enhanced bind group is built.
     await this.setupIblPrefilter();

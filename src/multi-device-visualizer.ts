@@ -1,13 +1,12 @@
 import { MultiDeviceShaders } from './multi-device-shaders.js';
 import './devices/register-plugins';
-import { type MultiDeviceCamera } from './multi-device-camera';
+import { type MultiDeviceCamera, applySegFraming } from './multi-device-camera';
 import { type SimRateController } from './sim-rate-controller';
 import { WebGPUManager, DEPTH_FORMAT } from './webgpu-manager';
 import { parseColorPipelineMode } from './webgpu-init/canvas';
 import { type CameraController } from './camera-controller';
 import { type PerformanceProfiler } from './performance-profiler';
 import { type DebugPanel } from './debug-panel';
-import { DEVICE_CONFIG } from './devices/device-config';
 import { getMergedDeviceConfig } from './devices/device-registry.js';
 import { DeviceInstance } from './device-instance.js';
 import { EnergyPipe } from './energy-pipe';
@@ -347,9 +346,7 @@ export class MultiDeviceVisualizer implements VisualizerLike {
     const quality = this.profiler?.qualityLevel ?? 1.0;
     const layout = this.refreshSEGLayout(quality);
 
-    if (DEVICE_CONFIG.seg && layout.cameraOffset) {
-      DEVICE_CONFIG.seg.cameraOffset = layout.cameraOffset;
-    }
+    applySegFraming(layout);
 
     if (this.currentView === 'seg' && this.cameraController) {
       this.cameraController.focusOnDevice('seg');

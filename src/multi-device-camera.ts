@@ -6,7 +6,22 @@
 import { heronFocusCamera } from './heron-layout';
 import { kelvinFocusCamera } from './kelvin-layout';
 import { getMergedDeviceConfig } from './devices/device-registry';
+import { DEVICE_CONFIG } from './devices/device-config';
 import type { CameraState } from './camera-controller';
+
+/** The aspect the stock `cameraOffset`s were framed for (a landscape canvas). */
+const REFERENCE_ASPECT = 1.6;
+/** Cap, so a very narrow canvas does not fly the camera out of the scene. */
+const MAX_FIT = 2.4;
+
+/**
+ * Write a SEG layout's own framing into the focus-camera config. Both renderers
+ * call this at boot and on a preset change; until they did, WebGL2 (and the
+ * WebGPU first view) framed every layout with the stock offset (#280 B4).
+ */
+export function applySegFraming(layout: { cameraOffset?: number[] } | null | undefined): void {
+  if (layout?.cameraOffset && DEVICE_CONFIG.seg) DEVICE_CONFIG.seg.cameraOffset = layout.cameraOffset;
+}
 
 export interface CameraVisualizerHost {
   currentView: string;
@@ -43,8 +58,11 @@ export class MultiDeviceCamera {
     const fitted = deviceId === 'heron'
       ? heronFocusCamera((this.visualizer as { heronLayoutPreset?: string }).heronLayoutPreset)
       : deviceId === 'kelvin' ? kelvinFocusCamera() : null;
-    const offset = fitted?.cameraOffset ?? config.cameraOffset;
-    if (!devicePos || !offset) return;
+    const baseOffset = fitted?.cameraOffset ?? config.cameraOffset;
+    if (!devicePos || !baseOffset) return;
+    // The offsets are framed for a landscape canvas; on a narrow one (portrait
+    // phone, drawer layout) back off so the whole apparatus still fits across.
+    const offset = this.fitOffset(baseOffset, fitted?.cameraTarget);
     const rotY = config.rotation?.[1] ?? 0;
     const cosY = Math.cos(rotY);
     const sinY = Math.sin(rotY);
@@ -61,7 +79,23 @@ export class MultiDeviceCamera {
     this.visualizer.currentView = 'overview';
     const viewEl = document.getElementById('currentView');
     if (viewEl) viewEl.textContent = 'Overview';
-    this.startCameraTransition([0, 8, 18], [0, 0, 0]);
+    const [x, y, z] = this.fitOffset([0, 15, 22]);
+    this.startCameraTransition([x, y, z], [0, 0, 0]);
+  }
+
+  /** Canvas width / height from layout, not the drawing buffer (which may not be sized yet). */
+  private aspect(): number {
+    const w = this.canvas.clientWidth || this.canvas.width;
+    const h = this.canvas.clientHeight || this.canvas.height;
+    return w > 0 && h > 0 ? w / h : REFERENCE_ASPECT;
+  }
+
+  /** Scale the camera's distance from its target so a narrow canvas still frames the whole bench. */
+  private fitOffset(offset: number[], target?: number[]): number[] {
+    const k = Math.min(MAX_FIT, Math.max(1, REFERENCE_ASPECT / this.aspect()));
+    if (k === 1) return offset;
+    const t = target ?? [0, 0, 0];
+    return [offset[0] * k, t[1] + (offset[1] - t[1]) * k, offset[2] * k];
   }
 
   startCameraTransition(endPos: number[], endTarget: number[]): void {

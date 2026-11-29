@@ -88,10 +88,14 @@
     /* Corner overlays */
     .corner-label {
       position: absolute;
-      font-size: 0.65rem;
-      color: #0ff6;
+      font-size: 0.7rem;
+      color: #7fdede;
       font-family: monospace;
       pointer-events: none;
+      /* sits on the 3D scene, whatever its brightness */
+      background: rgba(0, 8, 16, 0.6);
+      padding: 1px 6px;
+      border-radius: 3px;
     }
     #corner-tl { top: 8px; left: 8px; }
     #corner-tr { top: 8px; right: 8px; text-align: right; }
@@ -109,17 +113,17 @@
       padding: 5px 8px 6px;
       pointer-events: none;
       font-family: monospace;
-      font-size: 0.62rem;
+      font-size: 0.7rem;
       color: #0aa;
       display: flex;
       flex-direction: column;
       gap: 3px;
     }
     #tachometer .tach-title {
-      font-size: 0.58rem;
+      font-size: 0.7rem;
       letter-spacing: 1px;
       text-transform: uppercase;
-      color: #0ff8;
+      color: #8fe8e8;
     }
     #tachometer .tach-track {
       width: 100%;
@@ -169,8 +173,8 @@
       padding: 8px 10px;
     }
     .reading-label {
-      font-size: 0.58rem;
-      color: #0777;
+      font-size: 0.7rem;
+      color: #5fb8b8;
       text-transform: uppercase;
       letter-spacing: 1.8px;
       margin-bottom: 2px;
@@ -187,8 +191,8 @@
 
     /* Right-panel section header / separator */
     .telem-section {
-      font-size: 0.58rem;
-      color: #0ff5;
+      font-size: 0.7rem;
+      color: #66c8c8;
       text-transform: uppercase;
       letter-spacing: 2px;
       padding: 4px 2px 2px;
@@ -217,7 +221,7 @@
       text-shadow: 0 0 12px #0ffa;
     }
     .rpm-unit {
-      font-size: 0.65rem;
+      font-size: 0.7rem;
       color: #0aa;
       text-transform: uppercase;
     }
@@ -247,7 +251,7 @@
       border-top: 1px solid #0ff2;
       flex-shrink: 0;
       height: 30px;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       color: #0aa;
       font-family: monospace;
     }

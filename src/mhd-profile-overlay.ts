@@ -246,7 +246,7 @@ export class MhdProfileOverlay {
           border-radius: 5px; padding: 6px 8px 5px;
           /* A readout, not a control: never eat a camera drag. */
           pointer-events: none;
-          font-size: 0.62rem; color: #9fb4c8; line-height: 1.35;
+          font-size: 0.7rem; color: #9fb4c8; line-height: 1.35;
         }
         #mhd-profile-overlay[hidden] { display: none; }
         .mhd-profile-title { color: #9cf; margin-bottom: 4px; letter-spacing: 0.04em; }

@@ -24,7 +24,7 @@
     }
     .panel-section h3 {
       margin: 0 0 8px 0;
-      font-size: 0.65rem;
+      font-size: 0.7rem;
       color: #0aa;
       text-transform: uppercase;
       letter-spacing: 2px;
@@ -61,7 +61,7 @@
       height: var(--mode-icon-size, 18px);
       border: 1px solid currentColor;
       border-radius: 3px;
-      font-size: 0.65rem;
+      font-size: 0.7rem;
       flex-shrink: 0;
       opacity: 0.75;
     }
@@ -130,7 +130,7 @@
     #particleSlider { accent-color: #f0f; }
     /* SEG explainer / classroom */
     .seg-explainer-glossary {
-      margin: 8px 0 0; font-size: 0.58rem; color: #5a8;
+      margin: 8px 0 0; font-size: 0.7rem; color: #5a8;
       display: grid; grid-template-columns: auto 1fr; gap: 2px 8px;
     }
     .seg-explainer-glossary dt { color: #0aa; }

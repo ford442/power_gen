@@ -111,18 +111,18 @@ export function createPanel(panel: DebugPanel): void {
         <input type="checkbox" id="energyCouplingToggle" style="margin-right: 8px;">
         <span>Coupled power budget (vs visual-only pipes)</span>
       </label>
-      <div id="energyNetworkStatus" style="font-size: 10px; color: #888; margin-bottom: 4px;">Pipes: visual only</div>
+      <div id="energyNetworkStatus" style="font-size: 11px; color: #888; margin-bottom: 4px;">Pipes: visual only</div>
       <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0 6px;">
         <input type="checkbox" id="fieldCouplingDebugToggle" style="margin-right: 8px;">
         <span>Coupled B field (Halbach&rarr;Hall, MHD&rarr;sled)</span>
       </label>
-      <div id="fieldNetworkStatus" style="font-size: 10px; color: #888; margin-bottom: 4px;">Field: local bench values</div>
+      <div id="fieldNetworkStatus" style="font-size: 11px; color: #888; margin-bottom: 4px;">Field: local bench values</div>
       <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0 6px;">
         <input type="checkbox" id="chargeCouplingDebugToggle" style="margin-right: 8px;">
         <span>Coupled charge seed (VdG&rarr;Kelvin)</span>
       </label>
-      <div id="chargeNetworkStatus" style="font-size: 10px; color: #888; margin-bottom: 4px;">Charge: isolated bench voltages</div>
-      <div style="font-size: 10px; color: #666;">Not calibrated metrology — education / demo only. Field and charge coupling propagate a simulated estimate between plants; neither is a Maxwell or Laplace solve.</div>
+      <div id="chargeNetworkStatus" style="font-size: 11px; color: #888; margin-bottom: 4px;">Charge: isolated bench voltages</div>
+      <div style="font-size: 11px; color: #666;">Not calibrated metrology — education / demo only. Field and charge coupling propagate a simulated estimate between plants; neither is a Maxwell or Laplace solve.</div>
     </div>
     <div style="margin-bottom: 10px; padding: 8px; background: rgba(0,40,60,0.5); border-radius: 4px;">
       <div style="color: #8cf; font-weight: bold; margin-bottom: 6px;">C++ WASM Physics</div>
@@ -134,24 +134,24 @@ export function createPanel(panel: DebugPanel): void {
         <input type="checkbox" id="wasmDiffToggle" style="margin-right: 8px;">
         <span>Diff mode: WASM vs GPU particle radius</span>
       </label>
-      <div id="wasmPhysicsStatus" style="font-size: 10px; color: #888; margin-bottom: 6px;">WASM: —</div>
-      <div id="wasmDiffReadout" style="font-size: 10px; color: #8f8; margin-bottom: 6px;"></div>
+      <div id="wasmPhysicsStatus" style="font-size: 11px; color: #888; margin-bottom: 6px;">WASM: —</div>
+      <div id="wasmDiffReadout" style="font-size: 11px; color: #8f8; margin-bottom: 6px;"></div>
       <button id="wasmJsBenchBtn" style="width: 100%; padding: 6px; background: #111; color: #0ff; border: 1px solid #0ff; border-radius: 4px; cursor: pointer; font-size: 11px;">
         Benchmark JS vs WASM
       </button>
-      <div id="wasmBenchResults" style="margin-top: 6px; font-size: 10px; color: #aaa; display: none;"></div>
+      <div id="wasmBenchResults" style="margin-top: 6px; font-size: 11px; color: #aaa; display: none;"></div>
     </div>
     <div style="margin-bottom: 10px; padding: 8px; background: rgba(0,40,60,0.5); border-radius: 4px;">
       <div style="color: #8cf; font-weight: bold; margin-bottom: 6px;">Telemetry Replay</div>
       <button id="replayScrubberBtn" style="width: 100%; padding: 6px; background: #111; color: #f0a; border: 1px solid #f0a; border-radius: 4px; cursor: pointer; font-size: 11px;">
         Show replay scrubber
       </button>
-      <div style="font-size: 10px; color: #666; margin-top: 6px;">Or open with <code>?replay=1</code>. Live plant is paused while a file is loaded.</div>
+      <div style="font-size: 11px; color: #666; margin-top: 6px;">Or open with <code>?replay=1</code>. Live plant is paused while a file is loaded.</div>
     </div>
     <div style="margin-bottom: 10px; padding: 8px; background: rgba(0,40,60,0.5); border-radius: 4px;">
       <div style="color: #8cf; font-weight: bold; margin-bottom: 6px;">gpu-chores meters</div>
-      <div id="gpuChoresStatus" style="font-size: 10px; color: #888;">session — · backend —</div>
-      <div style="font-size: 10px; color: #666; margin-top: 4px;">Exclusive API: chores adopt the boot renderer device. <code>?gpuChores=0</code> forces JS.</div>
+      <div id="gpuChoresStatus" style="font-size: 11px; color: #888;">session — · backend —</div>
+      <div style="font-size: 11px; color: #666; margin-top: 4px;">Exclusive API: chores adopt the boot renderer device. <code>?gpuChores=0</code> forces JS.</div>
     </div>
     <div style="display: flex; gap: 8px; margin-top: 15px;">
       <button id="startBenchmark" style="flex: 1; padding: 8px; background: #0ff; color: #000; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Start Benchmark</button>
@@ -169,7 +169,7 @@ export function createPanel(panel: DebugPanel): void {
     <div style="color: #0ff; margin-bottom: 8px; font-weight: bold;">📊 Validated Physics Data</div>
     <div id="validatedPhysicsData" style="max-height: 200px; overflow-y: auto;"></div>
     <div style="color: #0ff; margin: 12px 0 6px; font-weight: bold;">⚙ Device Physics</div>
-    <div id="devicePhysicsData" style="font-size: 10px; line-height: 1.5; color: #8cf;"></div>
+    <div id="devicePhysicsData" style="font-size: 11px; line-height: 1.5; color: #8cf;"></div>
   `;
   container.appendChild(scientificDiv);
 

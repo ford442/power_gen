@@ -122,10 +122,10 @@ export class SEGDiagram2D {
     btn.title = 'Toggle 2D top-down diagram (D)';
     Object.assign(btn.style, {
       position: 'absolute', top: '30px', right: '8px', zIndex: '6',
-      font: '0.62rem/1 monospace', letterSpacing: '0.5px',
+      font: '0.7rem/1 monospace', letterSpacing: '0.5px',
       color: INK, background: 'rgba(0,8,16,0.78)',
       border: '1px solid rgba(0,255,255,0.3)', borderRadius: '4px',
-      padding: '5px 9px', cursor: 'pointer', textTransform: 'uppercase'
+      padding: '6px 9px', minHeight: '24px', cursor: 'pointer', textTransform: 'uppercase'
     });
     btn.addEventListener('mouseenter', () => {
       btn.style.background = 'rgba(0,212,255,0.18)';

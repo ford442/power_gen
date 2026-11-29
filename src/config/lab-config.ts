@@ -27,6 +27,7 @@ import {
   type LabFieldSpec
 } from '../../generated/lab-config';
 import { DEVICE_SETPOINTS } from '../../generated/device-catalog';
+import { showLabNotice } from '../lab-notice';
 
 export type { LabConfig, LabConfigKey } from '../../generated/lab-config';
 
@@ -347,11 +348,24 @@ export async function initLabConfig(): Promise<LabConfig> {
   const hash = pageHash();
   if (isShareHash(hash) && !hashCache.has(hash)) {
     let fields: Record<string, unknown> = {};
-    try {
-      const { decodeHashFields } = await import('./share-url');
-      fields = await decodeHashFields(hash);
-    } catch (err) {
-      console.warn('[lab-config] could not decode the share link — ignoring it:', err);
+    let broken = hash.includes('#lab2=') && !/#lab2=[zj][A-Za-z0-9_-]+/.test(hash);
+    if (!broken) {
+      try {
+        const { decodeHashFields } = await import('./share-url');
+        fields = await decodeHashFields(hash);
+      } catch (err) {
+        console.warn('[lab-config] could not decode the share link — ignoring it:', err);
+        broken = true;
+      }
+    }
+    // Used to be a console warning only: the page then looked like the link
+    // had worked (#280 S2).
+    if (broken) {
+      showLabNotice(
+        'This share link could not be read (it may be cut off or damaged), so the lab opened with its default settings. Ask for a fresh link.',
+        'warn',
+        { id: 'bad-share-link' }
+      );
     }
     primeShareHash(hash, fields);
   }

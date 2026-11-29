@@ -2,6 +2,7 @@ import { explainerState } from './explainer-state';
 import { glossaryForHighlight, SEG_GLOSSARY } from './seg-glossary';
 import { getMergedDeviceConfig } from '../devices/device-registry';
 import { onFrame } from '../frame-clock';
+import { withLoadingNotice } from '../lab-notice';
 
 interface TourCamera {
   position: number[];
@@ -114,17 +115,15 @@ export class SEGTourPlayer {
   private _whenLoaded(go: () => unknown): Promise<void> {
     const token = { player: this as SEGTourPlayer };
     pendingStart = token;
-    return this.ready().then(
-      () => {
-        if (pendingStart !== token) return;
-        pendingStart = null;
-        go();
-      },
-      (err: unknown) => {
+    return withLoadingNotice('the tour', () => this.ready()).then((player) => {
+      if (!player) {
         if (pendingStart === token) pendingStart = null;
-        console.warn('[tour] script failed to load:', err);
+        return;
       }
-    );
+      if (pendingStart !== token) return;
+      pendingStart = null;
+      go();
+    });
   }
 
   private _buildOverlay(): void {
@@ -144,9 +143,9 @@ export class SEGTourPlayer {
     this._body = document.createElement('div');
     this._body.style.cssText = 'font-size:0.72rem;line-height:1.45;color:#8cd;color:rgba(140,220,255,0.95)';
     this._glossary = document.createElement('div');
-    this._glossary.style.cssText = 'font-size:0.62rem;margin-top:8px;padding:6px 8px;border-left:2px solid #0aa;color:#0aa;display:none';
+    this._glossary.style.cssText = 'font-size:0.7rem;margin-top:8px;padding:6px 8px;border-left:2px solid #0aa;color:#0aa;display:none';
     this._progress = document.createElement('div');
-    this._progress.style.cssText = 'font-size:0.58rem;color:#5a8;margin-top:8px';
+    this._progress.style.cssText = 'font-size:0.7rem;color:#5a8;margin-top:8px';
 
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:6px;margin-top:10px;flex-wrap:wrap';

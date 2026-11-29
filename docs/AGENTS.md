@@ -420,7 +420,7 @@ in `src/`.
 | `embedOrigins` | comma-separated origins | this page's own origin only | — | — | Origins allowed to drive an `?embed=1` lab over `postMessage` (exact `scheme://host[:port]` matches; `*` is refused). The parent page's messages from anywhere else are ignored. |
 | `teacher` | `1` \| `0` | off | — | — | Open the teacher console: broadcast a config / experiment to every student tab of this lab on the same origin (`BroadcastChannel('seg-lab')`) and see a roster — [`EMBED.md`](./EMBED.md). |
 | `experiment` | experiment id | none | — | yes | Open the experiment panel on this reference experiment (`src/experiments/*.experiment.json`) — [`EXPERIMENTS.md`](./EXPERIMENTS.md). |
-| `mode` | device id \| `overview` | overview | — | yes | Focused bench at boot (any catalog device id, or `overview`). |
+| `mode` | device id \| `overview` | overview | — | yes | Focused bench at boot (any catalog device id, or `overview`). An unknown id shows the overview and a message. |
 | `circuit` | example id \| netlist `{ v: 1, e, w, … }` | none | — | yes | Circuit Lab netlist (#256): a bench port wired to drawn R, C, L, diodes, switches and meters, solved by the C++ MNA solver (needs sim_core.wasm). `?circuit=<id>` opens an example (`src/circuit/examples.ts`); share links and `.lab.json` carry the whole netlist — [`CIRCUIT.md`](./CIRCUIT.md). |
 | `twinProfile` | `tp1;…` calibration profile | catalog nominal | — | yes | Hardware twin calibration profile (#257): the fitted rig parameters as deltas on the catalog nominal, their covariance and the fit R², from the Hardware Twin panel's **Calibrate**. The estimator uses it on any machine; a profile for another catalog rig is refused. Simulated, not metrology — [`adr/0019-calibrated-twin.md`](./adr/0019-calibrated-twin.md). |
 
@@ -503,6 +503,24 @@ bench's first catalog telemetry field) once per focus change, ~0.5 s after the
 switch; `#device-readout` is named `"<bench> readout"`.
 
 ---
+
+## Responsive shell and user messages
+
+- **Layouts** (`src/styles/seg-responsive.css`, loaded after `seg-overlays.css`): *wide* has both panels beside
+  the canvas, each collapsible from its handle; *compact* (`≤ 900 px` wide or `≤ 480 px` tall — phones, small
+  tablets, landscape phones) makes them drawers that start closed, one open at a time, Esc closes. The breakpoint
+  string lives twice — `COMPACT_QUERY` in `src/seg-operator-panel.ts` and the `@media` in the CSS — and
+  `scripts/tests/responsive-shell.test.mjs` fails if they drift.
+- **Panel handles** (`#collapse-left` / `#collapse-right`) are children of `#main`, not of the panels: a scrolling
+  panel clips its own children.
+- **Fixed bottom notes** (energy / field / charge disclaimers) stack inside `#lab-disclaimers`; do not give a new
+  one its own `position: fixed`.
+- **Notices** (`src/lab-notice.ts`): `showLabNotice(text, 'info' | 'warn' | 'error', { id, sticky })` for anything the
+  person should know that used to be a console warning (unknown `?mode=`, undecodable `#lab2=`, renderer starting).
+  Say what happened and what the app did instead, in one sentence.
+- **Focus camera** backs off on a narrow canvas (`MultiDeviceCamera.fitOffset`); a SEG layout's own framing is
+  applied by `applySegFraming` on both renderers.
+- **Floors:** body text ≥ 11 px, controls ≥ 24 × 24 px, text contrast ≥ 4.5 : 1 (disabled controls exempt).
 
 ## Key modules (roles, not line counts)
 

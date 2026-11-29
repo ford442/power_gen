@@ -94,10 +94,10 @@ function chromeVsEdgeReason(browser: BrowserBrandSnapshot, err: string | null, h
   const lower = err.toLowerCase();
   if (lower.includes('no adapter') || lower.includes('adapter')) {
     if (browser.brand === 'Edge') {
-      return 'Edge: requestAdapter returned null — often headless VM / no GPU / remote session. Chrome may report the same; check edge://gpu.';
+      return 'Edge found no graphics adapter for WebGPU. This is typical of remote desktops and virtual machines, or when graphics acceleration is off. edge://gpu shows why.';
     }
     if (browser.brand === 'Chrome') {
-      return 'Chrome: requestAdapter returned null — no GPU adapter (common on headless CI). edge://gpu / chrome://gpu for details.';
+      return 'Chrome found no graphics adapter for WebGPU. The GPU may be unsupported or switched off, or this is a remote or virtual session. chrome://gpu shows why.';
     }
     return `requestAdapter failed (${browser.brand}): ${err}`;
   }
@@ -180,7 +180,7 @@ export async function probeWebGPU(): Promise<WebGPUProbeResult> {
         browser,
         'Only a WebGPU compatibility-mode adapter is available. This app needs core WebGPU ' +
         '(storage buffers in vertex shaders, sRGB canvas views, textureLoad on depth). ' +
-        'Try ?renderer=webgl2.'
+        'The simpler WebGL2 view may still work.'
       );
     }
     return fail(browser, 'No adapter');
@@ -380,7 +380,7 @@ export function showWebGPUHardFail(probe: WebGPUProbeResult): void {
   const json = JSON.stringify(probe, null, 2);
   const alt = triedWebGL2
     ? `<button type="button" class="ctrl-btn" data-hard-fail-action="webgpu">Reload with WebGPU</button>`
-    : `<button type="button" class="ctrl-btn" data-hard-fail-action="webgl2">Reload with WebGL2 (?renderer=webgl2)</button>`;
+    : `<button type="button" class="ctrl-btn" data-hard-fail-action="webgl2" title="Reloads with ?renderer=webgl2">Use the simpler WebGL2 view</button>`;
   const altNote = triedWebGL2
     ? 'The WebGL2 renderer failed to start as well.'
     : 'WebGL2 is a reduced-fidelity opt-in; it is never started automatically.';

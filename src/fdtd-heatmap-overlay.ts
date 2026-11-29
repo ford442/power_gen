@@ -270,7 +270,7 @@ export class FdtdHeatmapOverlay {
         border-radius: 5px; padding: 6px 8px 5px;
         /* A readout, not a control: never eat a camera drag. */
         pointer-events: none;
-        font-size: 0.62rem; color: #8ad; line-height: 1.35;
+        font-size: 0.7rem; color: #8ad; line-height: 1.35;
       }
       #fdtd-heatmap-overlay[hidden] { display: none; }
       .fdtd-heatmap-title { color: #9cf; margin-bottom: 4px; letter-spacing: 0.04em; }
