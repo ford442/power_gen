@@ -131,6 +131,9 @@ Vite toolchain packages (`esbuild`, `rollup`, …) come **transitively** from `v
 Validate (or Build WASM) finishes on `main`, on a `v*` tag, or by hand. A merge to `main` moves **preview only**.
 Production moves when you push a `v*` tag, edit `config/release.json`, or run the workflow with `production_ref`.
 
+After each preview deploy the **release smoke** (`npm run test:smoke`, [`docs/RELEASE.md`](docs/RELEASE.md)) runs against the
+preview URL; its green `release-smoke/preview` status on a commit is required before that commit can be promoted to production.
+
 ### Release build
 
 ```bash

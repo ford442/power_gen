@@ -1,0 +1,17 @@
+{
+  "$comment": "The ONE allowlist of the release smoke (#279). Every entry needs a `reason`; one without it makes the smoke refuse to start. Entries match by kind + regex on the message / URL, optionally only inside the named flows. An allowlisted event is not hidden: it is listed in the report with its reason. Third-party hosts: there is no allowlist for them on purpose — the app talks to its own origin only.",
+  "entries": [
+    {
+      "kind": "console-error",
+      "match": "^\\[webgpuProbe\\] FAIL",
+      "flows": ["no-webgpu-card"],
+      "reason": "By design: src/renderers/webgpu-probe.ts logs the failed probe with console.error when no WebGPU adapter exists. The no-WebGPU flow is the one place that is the expected outcome."
+    },
+    {
+      "kind": "console-error",
+      "match": "^\\[boot\\] WebGPU hard-fail",
+      "flows": ["no-webgpu-card"],
+      "reason": "By design: the boot path logs the hard-fail card it is about to show with console.error. Expected in the no-WebGPU flow only."
+    }
+  ]
+}

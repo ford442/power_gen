@@ -170,6 +170,8 @@ npm run test:stacked-prs # stacked-PR guard decision table (CI: .github/workflow
 npm run test:pipelines  # Dawn-in-Node: every production pipeline compiles (Tint + Dawn) × colour mode × depth × MSAA; features / limits audit
 npm run test:gpu-golden # Dawn-in-Node: compute passes vs CPU twins (FDTD, chores reduce, rollers, particles, IBL, cull)
 npm run test:e2e:webgpu # headed Chromium on SwiftShader (xvfb-run added when no display): boot, 16 benches, tiers, device loss, image baselines
+npm run test:smoke -- --url <deployed URL> --sha <commit> # release smoke: production build of a DEPLOYED url, any console / network / GPU event outside e2e/smoke/allowlist.json fails (docs/RELEASE.md; CI: static.yml `smoke`, gates production)
+npm run release:report # State of the App: smoke-results/STATE_OF_THE_APP.md + live screenshots (never writes GO)
 npm run e2e:update-baselines # rewrite e2e/baselines/** (report-only gate; CI: Validate → update_baselines)
 npm run check:toolchain # config/toolchain.json is the only place a tool version is written (codegen:toolchain regenerates the mirrors)
 npm run check:bundle-budget # gzip budgets for the entry / WebGPU / WebGL2 chunks (config/bundle-budget.json)
