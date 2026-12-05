@@ -34,6 +34,8 @@ struct Uniforms {
       const PI: f32 = 3.14159265;
       const MATERIAL_COUNT: u32 = 19u;
       const MAT_ALUMINUM: u32 = 17u;
+      /// Ceiling on `material.emission` for the flat mesh glow (the particle pass is not capped).
+      const MESH_GLOW_MAX: f32 = 0.06;
 
       #include "common/pbr-lighting.wgsl"
       #include "common/pbr-surface.wgsl"
@@ -213,6 +215,12 @@ struct Uniforms {
           baseColor = mix(baseColor, input.copperColor, 0.7);
           metallic = mix(metallic, 0.4, 0.5);
         } else if (mode >= 6) {
+          // Quanta plugin benches: every part packs its own colour (packInstance —
+          // copper winding, steel base, magnet poles…). Without this they all fell
+          // through to the one steel entry of the table and read as a single solid.
+          baseColor = mix(baseColor, input.copperColor, 0.85);
+          baseColor += input.copperColor * input.greenEmissive * 0.85;
+          metallic = mix(metallic, 0.55, 0.5);
           let channelRaw = abs(sin(localPos.x * 5.0 - localPos.z * 8.5 + uniforms.time * 3.6));
           let channelFw = max(fwidth(channelRaw), 0.01);
           let channel = 1.0 - smoothstep(0.26 - channelFw, 0.26 + channelFw, channelRaw);
@@ -285,8 +293,13 @@ struct Uniforms {
         let greenGlow = vec3f(0.0, 1.2, 0.6) * bottomGlow;
         let plasmaRim = vec3f(0.25, 1.0, 0.65) * pow(1.0 - NdotV, 4.0) * (0.25 + overdrive * 1.2);
         
-        // Add material emission
-        color = color + material.glowColor * material.emission * (0.2 + energy * 0.8);
+        // Add material emission. The block is shared with the particle pass, whose
+        // glow wants the full `emission` (device-uniforms.ts defaults it to a cyan 2.0).
+        // Added flat to every fragment of a mesh that is ≥ 0.36 per channel: it floods the
+        // copper / steel / magnet colours and a bench reads as one cyan solid. Capped to a
+        // faint accent so a mesh keeps its own colour; the particles are not capped.
+        let meshGlow = min(material.emission, MESH_GLOW_MAX);
+        color = color + material.glowColor * meshGlow * (0.2 + energy * 0.8);
         
         // Add the green LED underglow
         color = color + greenGlow + plasmaRim;
