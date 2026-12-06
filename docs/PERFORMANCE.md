@@ -118,7 +118,9 @@ without `destroy()` is not a leak, one that is kept is.
 | heap after GC, cycle 5 vs cycle 2 | grows < 10 % |
 | live GPU buffers and textures, cycle 5 vs cycle 2 | the same number |
 
-Cycle 1 is allowed to be larger: lazy chunks, pipelines and caches fill once. `--mode soak` runs the
+Cycle 1 is allowed to be larger: lazy chunks, pipelines and caches fill once. On a heap this small the
+engine's own tier-up can also add more than 10 % between cycles 2 and 5 (see the WebGPU row under
+[Measured](#measured-with-this-change)); `--cycles 12` shows whether the tail is flat. `--mode soak` runs the
 plant (`#startBtn`) for `--soak-minutes` (30), moving the camera across the benches, with one forced
 GC and a heap sample every `--soak-sample-seconds` (60): **no console / page / GPU error and no
 error-boundary entry, and a flat heap** — after the first 20 % (warm-up), the last quarter's mean is
@@ -261,6 +263,33 @@ files; it now shares the HTTP cache with the page.
 | | heap after GC, cycle 1 → 5 | cycle 2 → 5 | live GPU objects, cycle 2 → 5 |
 |--|--|--|--|
 | webgl2 | 6.0 → 6.2 MB | +2.9 % | buffers 23 → 23, VAOs 13 → 13, programs 8 → 8, textures 0 → 0 |
+| webgpu (SwiftShader) | 7.0 → 8.5 MB | **+16.6 % — over the 10 % limit** | buffers 332 → 332, textures 8 → 8 |
+
+**The WebGPU row fails the strict rule, and it is not a leak.** What was measured, so the owner can
+tell the same thing on a real GPU from a different one:
+
+- `--cycles 12` on the same build: heap after GC 7.0, 7.3, 7.5, 8.3, 8.9 MB (cycles 1–5), then
+  8.2, 8.3, 8.4, 8.3, 8.3, 8.5, 8.5 (cycles 6–12) — flat from the sixth cycle on, with DOM nodes
+  back at 2733 and listeners at 224–226. The 10 % rule on a 7 MB base is 0.7 MB, and the
+  warm-up is about 1.2 MB.
+- A heap-snapshot diff between cycle 2 and cycle 5 (+0.83 MB) is almost entirely the engine's own
+  tier-up — machine code (+416 kB), bytecode and metadata (+123 kB), feedback vectors, the
+  `Code` objects — and the browser's performance-timeline entries (layout-shift, long-animation-
+  frame and DOM-rect records). No application constructor is among the top growers.
+- Live GPU buffers (303 in cycle 1, 332 in every cycle after it) and textures (8) are identical
+  from cycle 2 on — nothing is created per visit.
+
+The gate in CI is `--project webgl2` (`validate.yml` → `perf`), which passes. The WebGPU rule is
+**an owner action**: `test:perf --project webgpu --real-gpu --mode memory --cycles 12` on the named
+GPU. If a real GPU also shows a flat tail with a few-hundred-kB warm-up on a heap this small, the
+honest fix is to compare cycle 2 with a *later* cycle, not to raise the limit — decide that
+with the numbers in hand, not here.
+
+**30-minute soak** (`--mode soak --soak-minutes 30`, `webgl2` headless, plant running, camera moved
+across the benches, forced GC every minute): **no console, page, GPU or error-boundary event; the
+heap after GC went 4.6 MB at the start → 6.9 MB by minute 4 and then stayed between 6.5 and
+7.8 MB until minute 30 (last quarter vs the first post-warm-up quarter: +3.1 %)**; 843 RPM at the
+end. One machine, a software rasteriser — a real GPU's soak is still the owner's.
 
 ## What this cannot show from here
 
@@ -268,9 +297,9 @@ Owner actions, in the order the release gate (`docs/RELEASE.md`) wants them:
 
 1. **A named real GPU at 1920×1080**: overview ≥ 45 FPS and a stated floor per bench —
    `test:perf --project webgpu --real-gpu --mode views --write-floors`.
-2. **The 30-minute soak on that GPU** (`--mode soak`). A 30-minute soak on the headless WebGL2
-   path was run during development; its numbers are in the PR description, not here, because they
-   describe one machine.
+2. **The 30-minute soak on that GPU** (`--mode soak`), and the 12-cycle memory run
+   (`--mode memory --cycles 12`). The 30-minute soak on the headless WebGL2 path is in
+   the Measured section above; it describes one machine and a software rasteriser.
 3. **The deployed preview**: `version.json` SHA equal to the commit, `test:smoke` and `test:perf`
    against the preview URL, live screenshots (overview, a focused bench, the debug panel with FPS
    via `?gpuTiming=1`, each error-boundary state), and the State of the App comment with the GO /

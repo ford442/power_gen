@@ -1075,11 +1075,20 @@ test.describe('Lab field coupling', () => {
       window.setMode('hall');
     });
 
+    // `active` only says the link exists. `appliedT` is the destination's *effective* field and
+    // follows the commanded one through the plant's own dynamics, in real time since the first
+    // frame stopped carrying the whole page-load as one step (#281, clampFrameDelta) — so wait
+    // until it has settled onto what the assertions below compare it with.
     await waitForEval(page,
       () => {
-        const links = window.multiVisualizer?.fieldNetwork?.getSnapshot?.()?.links ?? {};
-        return links['halbach-viz->hall']?.active === true
-          && links['mhd->lorentz-sled']?.active === true;
+        const v = window.multiVisualizer;
+        const links = v?.fieldNetwork?.getSnapshot?.()?.links ?? {};
+        const hall = links['halbach-viz->hall'];
+        const sled = links['mhd->lorentz-sled'];
+        const coupled = (v?.devices ?? {}).hall?.physicsState?.hallFieldCoupledT
+          ?? (v?.devices ?? {}).hall?.physics?.hallFieldCoupledT;
+        return hall?.active === true && sled?.active === true
+          && Number.isFinite(coupled) && Math.abs(hall.appliedT - coupled) < 1e-6;
       },
       { timeout: 15_000 }
     );
