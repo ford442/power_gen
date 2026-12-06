@@ -10,6 +10,21 @@
  * Optional load hints (qualityLevel, frameTimeMs, gpuTimeMs) reduce substeps
  * when the frame is already expensive so 5–20× speed doesn't thrash mid-tier GPUs.
  */
+/**
+ * The longest wall-clock gap one frame may hand the plant, in seconds (#281).
+ * `requestAnimationFrame` stops in a background tab; the first frame after a
+ * 10-minute absence — or the very first frame, whose "previous" time is 0 —
+ * used to carry that whole gap as one step (a 600 s plant step at the default
+ * 1× speed). Past this the simulation runs slower than the wall clock instead
+ * of jumping: the plant resumes where it was.
+ */
+export const MAX_FRAME_DT = 0.25;
+
+/** A frame delta (seconds) made safe for the plant: finite, never negative, never over {@link MAX_FRAME_DT}. */
+export function clampFrameDelta(dt: number): number {
+  return Number.isFinite(dt) ? Math.min(Math.max(dt, 0), MAX_FRAME_DT) : 0;
+}
+
 export interface SimRateLoad {
   qualityLevel?: number;
   frameTimeMs?: number;
@@ -65,6 +80,7 @@ export class SimRateController {
    */
   tick(wallDt: number, speedMult: number, load: SimRateLoad = {}): number[] {
     this._speedMult = speedMult;
+    wallDt = clampFrameDelta(wallDt);
     const maxSub = this._effectiveMaxSubsteps(load);
 
     if (speedMult <= 3) {

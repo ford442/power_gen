@@ -9,6 +9,158 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="theme-color" content="#050a0f">
+  <!-- Error boundary (#281). Inline and classic on purpose: it must already be listening when the
+       entry chunk, a lazy chunk or the WASM fetch fails — including when main.ts never runs.
+       One visible message with a Reload button instead of a silent blank canvas. Unit-tested
+       from this very text (scripts/tests/error-boundary.test.mjs), e2e in e2e/edge-cases.spec.js. -->
+  <script id="error-boundary">
+  (() => {
+    if (window.segErrorBoundary) return;
+    const GRACE_MS = 8000;      // an error before the first renderer + still nothing after this = "did not start"
+    const MAX_ENTRIES = 6;
+    const COPY = {
+      chunk: ['Part of the lab could not be loaded', 'A file this page needs did not download. If a newer version was published while this tab was open, the old files are gone; otherwise the connection dropped. Reload to fetch the current version.'],
+      stale: ['The lab was updated', 'A newer version was published while this tab was open, so some files it needs have moved. Reload to get it.'],
+      offline: ['You appear to be offline', 'This part of the lab is not saved on this device yet. Reconnect, then reload.'],
+      error: ['Something went wrong', 'The lab hit an unexpected error. It may keep working; if the view looks stuck or wrong, reload to restart it.'],
+      boot: ['The lab did not start', 'Something went wrong while starting up, so the 3D view could not appear. Reload to try again. If it keeps happening, include the details below in a bug report.']
+    };
+    // What a failed dynamic import says, in Chrome / Firefox / Safari: the same event as vite:preloadError.
+    const CHUNK_RE = /dynamically imported module|Importing a module script failed|Unable to preload CSS|Failed to load http/i;
+    const seen = new Map();   // key -> entry
+    let root = null;
+    let timer = 0;
+    let fatal = false;
+
+    const running = () => !!window.currentRenderer;
+    // The renderer's own cards (WebGPU hard-fail, device lost) already say what happened.
+    const otherCard = () => !!(document.getElementById('webgpu-hard-fail') || document.getElementById('webgpu-device-lost'));
+    const text = (v) => { try { return String((v && v.message) || v); } catch { return 'unknown error'; } };
+
+    function benign(kind, msg, file, err) {
+      if (/ResizeObserver loop/i.test(msg)) return true;                              // harmless browser notice
+      if (/^(chrome|moz|safari|safari-web)-extension:/i.test(file || '')) return true; // an extension, not us
+      if (kind === 'error' && msg === 'Script error.' && !file) return true;          // cross-origin; the app loads none
+      return !!err && (err.name === 'AbortError');                                    // a cancelled fetch / animation
+    }
+
+    async function newerBuildLive() {
+      const mine = document.querySelector('meta[name="build-sha"]');
+      const sha = mine && mine.content;
+      if (!sha || sha === 'unknown') return false;
+      const res = await fetch(new URL('version.json', document.baseURI).href, { cache: 'no-store' });
+      return res.ok && (await res.json()).sha !== sha;
+    }
+
+    function el(tag, css, txt) {
+      const e = document.createElement(tag);
+      if (css) e.style.cssText = css;
+      if (txt !== undefined) e.textContent = txt;
+      return e;
+    }
+
+    function render() {
+      const mount = document.body || document.documentElement;
+      const list = [...seen.values()];
+      const head = list[0];
+      const [title, body] = COPY[head.kind === 'chunk' ? head.copy : (fatal ? 'boot' : 'error')];
+      if (!root) {
+        root = el('div', '');
+        root.id = 'app-error';
+        root.setAttribute('role', 'alert');
+        mount.appendChild(root);
+      }
+      root.dataset.kind = head.kind;
+      root.dataset.fatal = fatal ? '1' : '0';
+      root.textContent = '';
+      const font = 'font-family:system-ui,Segoe UI,sans-serif;color:#e8f4ff;';
+      root.style.cssText = fatal
+        ? `position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.86);padding:24px;${font}`
+        : `position:fixed;left:12px;right:12px;top:56px;margin:0 auto;max-width:640px;z-index:100001;background:rgba(6,16,26,0.97);border:1px solid #f90;border-radius:8px;padding:12px 14px;box-shadow:0 4px 24px #000a;${font}`;
+      const card = el('div', fatal ? 'max-width:460px;text-align:center' : '');
+      const h = el(fatal ? 'h2' : 'div', fatal ? 'margin:0 0 12px;font-size:1.25rem;color:#0ff' : 'font-weight:600;color:#fc6;margin:0 0 4px', title);
+      const p = el('p', 'margin:0 0 12px;font-size:0.9rem;opacity:0.92;line-height:1.4', body);
+      const row = el('div', fatal ? 'display:flex;gap:10px;justify-content:center' : 'display:flex;gap:10px;align-items:center;flex-wrap:wrap');
+      const btn = (label, cb, id) => {
+        const b = el('button', 'cursor:pointer;padding:8px 16px;border:1px solid #0ff;background:#062a33;color:#0ff;border-radius:6px;font-size:0.9rem', label);
+        b.type = 'button';
+        if (id) b.id = id;
+        b.addEventListener('click', cb);
+        return b;
+      };
+      const reload = btn('Reload', () => location.reload(), 'app-error-reload');
+      row.append(reload);
+      if (!fatal) row.append(btn('Dismiss', () => api.dismiss(), 'app-error-dismiss'));
+      const det = el('details', 'margin-top:10px;text-align:left;font-size:0.75rem;opacity:0.8');
+      det.append(el('summary', 'cursor:pointer', list.length > 1 ? `Details (${list.length})` : 'Details'));
+      const pre = el('pre', 'white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto;margin:6px 0 0',
+        list.map((e) => `${e.count > 1 ? `[×${e.count}] ` : ''}${e.detail}`).join('\n\n').slice(0, 4000));
+      det.append(pre);
+      card.append(h, p, row, det);
+      root.append(card);
+      if (fatal) reload.focus();
+    }
+
+    function upgradeIfStuck() {
+      timer = 0;
+      if (running() || otherCard() || !seen.size || fatal) return;
+      fatal = true;
+      render();
+    }
+
+    /** kind: 'chunk' (a file did not load) | 'error' (uncaught exception / rejection). opts.fatal: nothing can run. */
+    function report(kind, err, opts) {
+      const msg = text(err);
+      if (kind === 'error' && CHUNK_RE.test(msg)) kind = 'chunk';
+      if (benign(kind, msg, (opts && opts.file) || '', err)) return;
+      const key = kind === 'chunk' ? 'chunk' : `${msg}`.slice(0, 160);
+      const detail = `${msg}${err && err.stack ? `\n${String(err.stack).split('\n').slice(0, 8).join('\n')}` : ''}`;
+      const prior = seen.get(key);
+      if (prior) {
+        prior.count += 1;
+        if (kind === 'chunk' && !prior.detail.includes(msg)) prior.detail += `\n${detail}`;
+        return;
+      }
+      if (seen.size >= MAX_ENTRIES) return;
+      const entry = { kind, key, count: 1, detail, copy: kind === 'chunk' ? 'chunk' : 'error' };
+      seen.set(key, entry);
+      if (opts && opts.fatal && !otherCard()) fatal = true;
+      if (!running() && !timer && !fatal) timer = setTimeout(upgradeIfStuck, GRACE_MS);
+      render();
+      if (kind === 'chunk') {
+        // Say which of the two it is: a redeploy moved the files, or the network is gone.
+        newerBuildLive().then((newer) => { if (newer) entry.copy = 'stale'; else if (navigator.onLine === false) entry.copy = 'offline'; render(); }, () => { if (navigator.onLine === false) { entry.copy = 'offline'; render(); } });
+      }
+    }
+
+    const api = {
+      report,
+      /** What the user was told, for tests and bug reports. */
+      get entries() { return [...seen.values()].map((e) => ({ kind: e.kind, copy: e.copy, count: e.count, detail: e.detail })); },
+      get fatal() { return fatal; },
+      dismiss() { if (root) root.remove(); root = null; fatal = false; }
+    };
+    window.segErrorBoundary = api;
+
+    // Capture phase: a failed <script>/<link> does not bubble. Only the files the page needs count.
+    window.addEventListener('error', (e) => {
+      const t = e.target;
+      if (t && t !== window && t.nodeType === 1) {
+        const tag = t.tagName;
+        const url = t.src || t.href || '';
+        const isEntry = tag === 'SCRIPT' && t.type === 'module';
+        if (isEntry || (tag === 'LINK' && /^(modulepreload|stylesheet)$/.test(t.rel))) {
+          report('chunk', new Error(`Failed to load ${url}`), { fatal: isEntry && !running(), file: url });
+        }
+        return;
+      }
+      report('error', e.error || e.message, { file: e.filename });
+    }, true);
+    window.addEventListener('unhandledrejection', (e) => report('error', e.reason));
+    // Vite fires this when a lazy chunk (or its CSS) fails to load. Not prevented: the caller's own catch still runs.
+    window.addEventListener('vite:preloadError', (e) => report('chunk', e.payload));
+  })();
+  </script>
   <link rel="stylesheet" href="styles/seg-operator-panel.css">
   <link rel="stylesheet" href="styles/seg-dashboard-layout.css">
   <link rel="stylesheet" href="styles/seg-operator-chrome.css">

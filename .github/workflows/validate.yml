@@ -14,6 +14,8 @@
 #                + site build + bundle budget
 #   native-san   C++ under ASan / UBSan
 #   e2e          Playwright, WebGL2 renderer (headless)
+#   perf         npm run test:perf on a production build: transfer + first frame vs the baseline,
+#                5 memory cycles (docs/PERFORMANCE.md)
 #   webgpu-e2e   Playwright, WebGPU renderer (headed Chromium on SwiftShader)
 #                + report-only image baselines — docs/WEBGPU.md
 #
@@ -160,6 +162,57 @@ jobs:
       # fresh build:site, its own port (docs/CLASSROOM.md).
       - name: E2E offline PWA (precache, offline reload, prompt-based update)
         run: npm run test:e2e:offline
+
+  # Bounded load cost, no leaks (#281, docs/PERFORMANCE.md): a production build served
+  # locally and measured by `npm run test:perf` — cold / warm transfer and first frame gated at
+  # baseline + 10 %, then 5 cycles through every bench with heap and live GPU objects checked.
+  # Transfer is the same on any server (gzip-equivalent), so the committed baseline holds here.
+  # First-frame time is gated only for a machine class that has a baseline
+  # (config/perf-baseline.json); the report says when this runner has none yet.
+  perf:
+    name: Performance (WebGL2, production build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build site (no WASM rebuild)
+        run: npm run build:site
+
+      - name: Serve the build
+        run: |
+          npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:4173/version.json > /dev/null && exit 0; sleep 1; done
+          cat preview.log; exit 1
+
+      - name: test:perf (load, memory) — gated
+        run: npm run test:perf -- --url http://localhost:4173/ --mode load,memory --runs 5 --check --out perf-results
+
+      - name: Report in the job summary
+        if: ${{ always() && hashFiles('perf-results/PERF.md') != '' }}
+        run: cat perf-results/PERF.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload perf results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: perf-results
+          path: perf-results/
+          if-no-files-found: warn
+          retention-days: 30
 
   # The primary renderer in a real browser. Headless Chromium gets no WebGPU
   # adapter on a GPU-less runner; headed under a virtual display with

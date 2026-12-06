@@ -37,6 +37,10 @@ export function attachDeviceHooks(device: GPUDevice, h: DeviceHookHandlers): voi
     } else {
       showDeviceLostUI({ reason, message });
     }
+  }).catch((e: unknown) => {
+    // The handler above must never leave the page without its card.
+    console.error('[WebGPU] device.lost handling failed:', e);
+    showDeviceLostUI({ reason: 'unknown', message: 'The GPU device was lost.' });
   });
 
   device.addEventListener('uncapturederror', (event) => {

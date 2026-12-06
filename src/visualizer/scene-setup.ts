@@ -8,6 +8,7 @@ import type { MultiDeviceVisualizer } from '../multi-device-visualizer.js';
 import { bindHostMethods } from './bind-host-methods.js';
 import { scenePostBufferMethods } from './scene-post-buffers.js';
 import { postTargetMethods } from './post-targets.js';
+import { requestCanvasSync } from './canvas-sync';
 
 // Re-exported for compatibility — other modules (e.g. render-loop.ts) import
 // these from './scene-setup.js'; the values themselves live in
@@ -216,7 +217,7 @@ export const sceneSetupMethods: ThisType<Host> & {
       this._canvasResizeObserver.disconnect();
     }
     this._canvasResizeObserver = new ResizeObserver(() => {
-      this._syncCanvasSize();
+      requestCanvasSync(this);
     });
     this._canvasResizeObserver.observe(target);
     // Exact device pixels for the backing store (canvasPixelSize prefers
@@ -224,7 +225,7 @@ export const sceneSetupMethods: ThisType<Host> & {
     // monitor — which the layout observer above does not see.
     this._canvasDprObserver?.disconnect();
     this._canvasDprObserver = WebGPUManager.observeDevicePixelSize(this.canvas, () => {
-      this._syncCanvasSize();
+      requestCanvasSync(this);
     });
   },
 

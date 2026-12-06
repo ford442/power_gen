@@ -10,6 +10,12 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PORT = 4183;
 
+/** Local escape hatch, not for CI (same switches as playwright.smoke.config.js): a browser the pin does not match, root. */
+const launchOptions = {
+  args: process.env.SMOKE_NO_SANDBOX === '1' ? ['--no-sandbox'] : [],
+  ...(process.env.SMOKE_CHROMIUM ? { executablePath: process.env.SMOKE_CHROMIUM } : {})
+};
+
 export default defineConfig({
   testDir: 'e2e',
   testMatch: /.*\.preview\.js$/,
@@ -24,6 +30,7 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     viewport: { width: 800, height: 500 },
     serviceWorkers: 'allow',
+    launchOptions,
     trace: 'on-first-retry',
     actionTimeout: 60_000,
     navigationTimeout: 120_000,

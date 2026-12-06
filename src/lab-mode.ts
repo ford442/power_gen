@@ -229,8 +229,18 @@ function setBodyState(plan: LabModePlan): void {
   d.hwPanel = plan.twinPanelCollapsed ? 'collapsed' : 'expanded';
 }
 
+/**
+ * The current mode wants the lab sonification muted. `LabAudio` is a lazy chunk (main.ts), so the
+ * mode may be applied before the audio exists: the audio reads this when it is built.
+ */
+let audioMuteWanted = false;
+export function labModeWantsAudioMuted(): boolean {
+  return audioMuteWanted;
+}
+
 function applyPlan(plan: LabModePlan, previous: LabMode | null): void {
   setBodyState(plan);
+  audioMuteWanted = plan.muteAudio;
   const v = window.multiVisualizer;
 
   if (plan.look && v?.lightingLook !== plan.look) window.setLightingLook?.(plan.look);

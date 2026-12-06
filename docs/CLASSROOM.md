@@ -22,16 +22,38 @@ flags `offline` (alias `sw`) and `recordControl`, both on by default
 written the bundle *and* copied `src/public/`, and writes `dist/sw.js` with that
 exact list: `index.html`, every hashed chunk and stylesheet (including lazy chunks
 and the plant / replay / offline-WASM workers), `wasm/sim_core.{js,wasm}`, every
-GLB under `assets/`, the manifest and icons — about 1.6 MB. Skipped: `sw.js`
+GLB under `assets/`, the manifest and icons — about 2.6 MB. Skipped: `sw.js`
 itself, source maps, dotfiles and `*.md`. The cache name is
 `seg-lab:<deploy path>:<version>`, where the version hashes every URL **and its
 bytes** (`sim_core.wasm` and the GLBs keep their names across releases, so names
 alone would miss a rebuilt plant).
 
+**The list has two tiers (#281).** The **core shell** is `index.html` plus the
+entry chunk's static import closure, read from Vite's manifest
+(`coreFromManifest` in `scripts/vite-plugin-precache.mjs`): what a boot cannot run
+without. Everything else is **optional**: lazy chunks, workers, WASM, GLBs.
+
+- *Core installs atomically.* Every core file is fetched (three tries each) and put
+  in the cache; if any fails, the new cache is deleted and the install fails — so
+  the worker never activates with half a shell, and the browser retries the whole
+  install on the next check.
+- *Optional files cannot fail the install.* They are fetched best-effort after the
+  core (a pool of six, one try each). A missing one is simply not cached; the
+  fetch handler fills it from the network the first time it is asked for (a 200 is
+  stored, a 503 is not). So an outage on one GLB at deploy time costs that GLB its
+  offline copy, never the lab its worker.
+- *No double downloads.* Hashed files (`assets/name-HASH.ext`, immutable by
+  name) are fetched with the browser's default cache mode, so a file the page just
+  loaded is a cache hit, not a second transfer. Un-hashed files that keep their
+  name across releases (`sim_core.wasm`, GLBs, the manifest) use `no-cache`:
+  revalidated, never `reload` (which would bypass the cache and re-download).
+  `npm run test:perf` records the first visit with the worker and fails when any
+  URL is fetched in full twice ([`PERFORMANCE.md`](./PERFORMANCE.md)).
+
 **How it serves.**
 
-- Precached URLs: cache-first. Anything else: the network, untouched (nothing is
-  cached at runtime).
+- Precached URLs: cache-first. Any other GET that answers 200 is stored on the
+  way through (see above), so the cache converges on what the lab used.
 - A navigation to the deploy root or `index.html`, **with any query string**,
   gets the cached `index.html` — so `?renderer=webgl2`, `?wasmPhysics=1`,
   `#lab=…` and friends all boot offline.
@@ -72,10 +94,18 @@ false })`) skips registration and unregisters an existing worker for this deploy
 path. For a broken deploy that cannot load far enough to run that, ship a
 `sw.js` that calls `self.registration.unregister()`.
 
-**Known limits.** A stale tab whose lazy chunk was deleted by a newer deploy
-(another tab applied the update) can fail to load that chunk — reload it.
-Storage eviction under disk pressure drops the cache like any site data; the app
-then simply needs the network again.
+**A tab that outlives a deploy.** The old worker's cache is deleted only when the
+new worker activates, which needs the page's **Reload**; until then an open tab
+keeps loading its lazy chunks from the cache it was built with, so it survives a
+redeploy that removed them (`e2e/edge-cases.preview.js`). A tab *without* a worker
+(first visit, `?offline=0`, a browser that cleared it) whose lazy chunk was deleted
+gets the error boundary's banner — "The lab was updated … Reload" — not a dead
+button ([`PERFORMANCE.md`](./PERFORMANCE.md#error-boundary)).
+
+**Known limits.** Storage eviction under disk pressure drops the cache like any
+site data; the app then simply needs the network again. A browser's own "no
+internet" page is what an **offline first visit** shows: nothing of the lab has
+been fetched yet, so there is no worker to answer.
 
 ## Touch camera
 
@@ -157,10 +187,10 @@ WebCodecs / muxers are out of scope.
 
 | Command | Covers |
 |---------|--------|
-| `npm run test:classroom` | Precache list + plugin, the generated worker in a sandbox (install / fetch routing / activate / skip-waiting), icons + manifest, recorder helpers, lazy-chunk structure |
+| `npm run test:classroom` | Precache list + plugin (core / optional tiers), the generated worker in a sandbox (atomic core install, optional best-effort, fill-on-miss, cache modes, activate / skip-waiting), icons + manifest, recorder helpers, lazy-chunk structure |
 | `npm run test:camera-gestures` | Gesture tracker, pan / dolly, double-tap pick, touch router, mouse path unchanged |
 | `npm run test:e2e` (`e2e/classroom.spec.js`) | Touch double-tap focus ↔ overview, orbit, pinch, pan; `recordBench(2)`; Record control at 390 px + download; with `?audio=1` started by a gesture, the 10 s preset saves a file whose container declares an audio track (`A_OPUS` / `A_VORBIS`) and the control says "with audio" |
-| `npm run test:e2e:offline` (`e2e/offline.preview.js`, `playwright.preview.config.js`) | Against `vite preview` of a fresh build: precache = list, installability, offline reload boots WebGL2; a redeploy waits behind the toast until Reload. CI: `validate.yml` e2e job |
+| `npm run test:e2e:offline` (`e2e/*.preview.js`, `playwright.preview.config.js`) | Against `vite preview` of a fresh build: precache = list, installability, offline reload boots WebGL2; a redeploy waits behind the toast until Reload; and the failure cases of `e2e/edge-cases.preview.js` (a failed optional asset does not fail the install, an open tab survives a redeploy — [`PERFORMANCE.md`](./PERFORMANCE.md#edge-cases)). CI: `validate.yml` e2e job |
 
 Not verified here: real touch hardware, WebGPU canvas capture (the VM has no
 GPU; `drawImage` of a WebGPU canvas is specified and works in Chrome), Safari's

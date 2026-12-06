@@ -31,7 +31,8 @@ npm run dev          # http://localhost:5173/  (https: false; localhost is fine 
 | No GPU / agents | `http://localhost:5173/?renderer=webgl2` (required — default WebGPU hard-fails without GPU) |
 | WASM plant | `?wasmPhysics=1` |
 | Mock hardware | `?mockHardware=1` (add `&mockParamError=0.2` for a ±20 % rig to **Calibrate** against — ADR-0019) |
-| Lab audio | `?audio=1` (silent until your first click/keypress; header badge mutes) |
+| Lab audio | `?audio=1` (silent until your first click/keypress; header badge mutes; the audio code is a lazy chunk fetched only with the flag) |
+| Performance panel | **Ctrl+Shift+D** or `window.openDebugPanel()` (WebGPU; add `?gpuTiming=1` for GPU time) — built on first open |
 | IR view | `?thermal=1` — every bench in false colour by temperature; only Peltier, pulse-coil and drop-tube have a thermal model (docs/FLUIDS.md → IR view) |
 | Circuit Lab | `?circuit=transformer-bridge-rc` (with `&mode=transformer`); examples in `src/circuit/examples.ts`, docs/CIRCUIT.md |
 | Showroom / Lab / Twin | `?labMode=showroom\|lab\|twin` (header buttons; remembered). Explicit flags win: kiosk `?labMode=showroom&look=drama&audio=1`, class `?labMode=lab&class=1`, bench `?labMode=twin` |
@@ -173,6 +174,8 @@ npm run test:e2e:webgpu # headed Chromium on SwiftShader (xvfb-run added when no
 npm run test:smoke -- --url <deployed URL> --sha <commit> # release smoke: production build of a DEPLOYED url, any console / network / GPU event outside e2e/smoke/allowlist.json fails (docs/RELEASE.md; CI: static.yml `smoke`, gates production)
 npm run release:report # State of the App: smoke-results/STATE_OF_THE_APP.md + live screenshots (never writes GO)
 npm run e2e:update-baselines # rewrite e2e/baselines/** (report-only gate; CI: Validate → update_baselines)
+npm run test:perf -- --url <served production build> --check # load transfer + first frame vs config/perf-baseline.json, per-view FPS, 5 memory cycles (heap + live GPU objects); --mode soak, --project webgpu --real-gpu (docs/PERFORMANCE.md; CI: validate.yml `perf`)
+npm run test:edge-cases # clamped frame delta after a backgrounded tab, hostile numeric flags, blocked / full localStorage, resize bursts, the error boundary (browser cases: test:e2e:offline)
 npm run check:toolchain # config/toolchain.json is the only place a tool version is written (codegen:toolchain regenerates the mirrors)
 npm run check:bundle-budget # gzip budgets for the entry / WebGPU / WebGL2 chunks (config/bundle-budget.json)
 ```
@@ -214,3 +217,6 @@ ADR-0016 has the why.
 - Import `wgsl-include.js` into browser code (Node/CI only; Vite expands `#include`).
 - Import `webgpu` (Dawn-in-Node), `pixelmatch` or `pngjs` under `src/` — test-only (ADR-0020; `lint` fails it).
 - Write a tool version outside `config/toolchain.json` (`check:toolchain` fails it).
+- Write `import { type Foo } from './x'` — with `verbatimModuleSyntax` it stays as a side-effect import and keeps `./x` in the chunk graph. Use `import type { Foo } from './x'`.
+- Raise a `config/bundle-budget.json` limit to make room: move boot-optional code behind a dynamic `import()` (docs/PERFORMANCE.md → Bundle budgets).
+- Swallow a promise with `void` / a lint suppression on a boot, share-link or hardware path: end it in `.catch(err => reportAppError(...))` (`src/app-error.ts`).

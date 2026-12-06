@@ -11,6 +11,7 @@
 
 /** @typedef {import('./index.js').WebGL2MultiDeviceVisualizer} WebGL2MultiDeviceVisualizer */
 
+import { clampFrameDelta } from '../../sim-rate-controller';
 import { getHeronLayout } from '../../heron-layout';
 import { buildMagLevMesh } from '../../devices/quanta/magnetic-levitation';
 import { buildHomopolarMesh } from '../../devices/quanta/homopolar-generator';
@@ -226,7 +227,8 @@ export function renderFrame(viz, timestamp) {
     requestAnimationFrame((t) => viz.render(t));
     return;
   }
-  const rawDelta = (timestamp - viz.lastFrameTime) / 1000;
+  // A background tab pauses rAF; the first frame back must not carry the whole absence (#281).
+  const rawDelta = clampFrameDelta((timestamp - viz.lastFrameTime) / 1000);
   viz.lastFrameTime = timestamp;
   const deltaTime = viz.debug.effectiveDelta(rawDelta || 0.016);
 
