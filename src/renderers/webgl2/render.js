@@ -23,6 +23,7 @@ import { buildHallMesh } from '../../devices/quanta/hall-effect';
 import { buildLorentzSledMesh, LORENTZ } from '../../devices/quanta/lorentz-sled';
 import { buildJumpingRingMesh, RING } from '../../devices/quanta/jumping-ring';
 import { dropTubeMeshFromState } from '../../devices/quanta/drop-tube';
+import { homeSolarMeshFromState } from '../../devices/quanta/home-solar';
 import { advancePeltierAir, buildPeltierMesh, peltierMeshTemps } from '../../devices/core/peltier-mesh';
 
 const NO_PELTIER_AIR = [0, 0];
@@ -194,6 +195,10 @@ export function stepSimulation(viz, deltaTime, speed) {
         dropTubeVMps: device.physics.dropTubeVMps,
         dropTubeEddyIA: device.physics.dropTubeEddyIA,
         dropTubeEddyTrailIA: device.physics.dropTubeEddyTrailIA,
+        homeSolarPvW: device.physics.homeSolarPvW,
+        homeSolarBatteryW: device.physics.homeSolarBatteryW,
+        homeSolarLoadW: device.physics.homeSolarLoadW,
+        homeSolarGridW: device.physics.homeSolarGridW,
         simClock: viz.simClock,
         speedMult: speed
       });
@@ -411,6 +416,10 @@ if (device.id === 'seg') {
   } else if (drawMeshes && device.id === 'drop-tube') {
   meshRenderer.drawPluginDevice(
     viewProj, pos, dropTubeMeshFromState(device.physics).cylinders(), renderOpts
+  );
+  } else if (drawMeshes && device.id === 'home-solar') {
+  meshRenderer.drawPluginDevice(
+    viewProj, pos, homeSolarMeshFromState(device.physics, viz.simClock ?? 0).cylinders(), renderOpts
   );
   }
 

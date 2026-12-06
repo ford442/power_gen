@@ -327,6 +327,41 @@ export interface DropTubePhysicsExtension {
   dropTubeTimerS?: number;
 }
 
+/**
+ * Home solar + battery (devices/quanta/home-solar.ts) — residential PV,
+ * inverter, LFP pack, household load and grid. JS-only energy balance.
+ */
+export interface HomeSolarPhysicsExtension {
+  /** Simulated time of day, h (0..24). */
+  homeSolarHour?: number;
+  /** Battery state of charge, 0..1. */
+  homeSolarSoc?: number;
+  /** Pinned household load, W (catalog setpoint); null = the daily profile. */
+  homeSolarLoadSetpointW?: number | null;
+  /** Sky clarity in effect, 0..1 (drive slider). */
+  homeSolarClarity?: number;
+  /** Plane-of-array irradiance, W/m². */
+  homeSolarIrradianceWm2?: number;
+  /** PV output after the inverter, W. */
+  homeSolarPvW?: number;
+  /** Household demand, W. */
+  homeSolarLoadW?: number;
+  /** Battery power at the bus, W (+ charging, − discharging). */
+  homeSolarBatteryW?: number;
+  /** Grid power, W (+ import, − export). */
+  homeSolarGridW?: number;
+  /** Pack terminal voltage, V. */
+  homeSolarBatteryV?: number;
+  /** Pack current, A (+ charging). */
+  homeSolarBatteryA?: number;
+  /** PV AC output / irradiance on the array area, 0..1. */
+  homeSolarEfficiency?: number;
+  /** AC energy produced since midnight, kWh. */
+  homeSolarYieldKwh?: number;
+  /** Clear-sky × clarity forecast for the whole day, kWh. */
+  homeSolarForecastKwh?: number;
+}
+
 /** Full per-device physics plant state (built-in + plugin extensions). */
 export type DevicePhysicsState = BaseDevicePhysicsState &
   Partial<MaglevPhysicsExtension> &
@@ -339,7 +374,8 @@ export type DevicePhysicsState = BaseDevicePhysicsState &
   Partial<VdgPhysicsExtension> &
   Partial<HallPhysicsExtension> &
   Partial<LorentzSledPhysicsExtension> &
-  Partial<DropTubePhysicsExtension>;
+  Partial<DropTubePhysicsExtension> &
+  Partial<HomeSolarPhysicsExtension>;
 
 export interface CreateDevicePhysicsOpts {
   heronLayout?: HeronLayout;

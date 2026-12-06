@@ -707,6 +707,35 @@ or induction-heating sources are used or intended.
 - No energy pipe and no nameplate: the bench's only source is gravity. No field
   or charge coupling either — nothing upstream sets its B
 
+## home-solar
+
+**Home Solar + Battery** — `?` → *Home Solar* in the device list (`shaderMode` 17, `wasmMode: null`).
+
+A residential system at house scale: a 6 kW south-facing array at 30° tilt, a
+hybrid inverter / MPPT, a 13.5 kWh LFP battery (16 s, ≈ 51.2 V), a household
+load and the grid. The `solar` bench is the LED → cell → battery photon chain
+on a bench; this is the same chain over a (compressed, 2-minute) day.
+
+| Piece | Model |
+|-------|-------|
+| Sun | Symmetric day (06:00 → 18:00, 60° noon elevation); beam 1000·sin(el)^0.15 W/m² × sky clarity (drive slider, 0.12 … 1); plane-of-array cos(incidence) + 12 % isotropic diffuse |
+| Panels | P = P_stc·G/1000·(1 + γ(T_cell − 25)), γ = −0.4 %/K, T_cell = T_amb + G/800·(NOCT − 20) |
+| Inverter | Flat 96 % |
+| Battery | OCV(SoC) piecewise-linear LFP (3.00 / 3.25 / 3.33 / 3.45 V per cell), 20 mΩ, one-way η = `ledSolar.chargeEfficiency`, 5 kW limit, SoC 10 … 100 % |
+| Load | Base 350 W + morning / midday / evening peaks; **House load** setpoint pins it (Auto releases) |
+| Grid | Slack: PV + grid = load + battery at every step |
+
+**Drawn:** tilted rows of cells that brighten with PV output, an 8-cell battery
+bank lit left → right to SoC (the last lit cell pulses while charging or
+discharging), the inverter's status light, the house's window (load), and a
+grid pole whose cap is red importing / green exporting. Amber pipes are DC,
+cyan AC; their glow and the packet particles (`posHomeSolar` /
+`homeSolarPacketPosition`) follow each flow's size and direction.
+
+**Not modelled:** shading, soiling, string mismatch, inverter clipping or
+part-load curves, real weather, latitude or season, pack temperature, ageing.
+An energy-balance teaching model, not a sizing tool. Tests: `npm run test:home-solar`.
+
 ## Roadmap (candidate devices)
 
 | Device | Status | Notes |

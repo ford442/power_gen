@@ -82,6 +82,7 @@ export { createJumpingRingPhysicsState, stepJumpingRingPhysics } from './src/dev
 export { createPulseCoilPhysicsState, stepPulseCoilPhysics } from './src/devices/quanta/pulse-coil.ts';
 export { createHalbachVizPhysicsState, stepHalbachVizPhysics } from './src/devices/quanta/halbach-viz.ts';
 export { createDropTubePhysicsState, stepDropTubePhysics } from './src/devices/quanta/drop-tube.ts';
+export { createHomeSolarPhysicsState, stepHomeSolarPhysics } from './src/devices/quanta/home-solar.ts';
 export { createDevicePhysicsState, stepDevicePhysics } from './src/renderers/shared/device-physics.ts';
 export { DEVICE_CATALOG } from './generated/device-catalog.ts';
 export * from './src/session/plant-snapshot.ts';
@@ -116,6 +117,7 @@ const PLANTS = {
   'lorentz-sled': plugin('createLorentzSledPhysicsState', 'stepLorentzSledPhysics'),
   'jumping-ring': plugin('createJumpingRingPhysicsState', 'stepJumpingRingPhysics'),
   'drop-tube': plugin('createDropTubePhysicsState', 'stepDropTubePhysics'),
+  'home-solar': plugin('createHomeSolarPhysicsState', 'stepHomeSolarPhysics'),
 };
 
 /**

@@ -44,7 +44,7 @@ export interface DeviceStateLayout {
 export const PLANT_STATE_PREFIX = { time: 0, drive: 1, length: 2 } as const;
 
 /** FNV-1a of every state block — `PLANT_STATE_LAYOUT_HASH` in generated/plant-state.h. */
-export const PLANT_STATE_LAYOUT_HASH = 0x16681daf;
+export const PLANT_STATE_LAYOUT_HASH = 0x58ab9b55;
 
 /**
  * `plantStateVersion` in physics/devices.json: bumped by hand when a plant's
@@ -56,7 +56,7 @@ export const PLANT_STATE_LAYOUT_HASH = 0x16681daf;
 export const PLANT_STATE_VERSION = 2;
 
 /** First 12 hex of sha256(physics/devices.json) — which catalog wrote a snapshot. */
-export const DEVICE_CATALOG_HASH = '1b0aeb557c42';
+export const DEVICE_CATALOG_HASH = '253da0d61d1e';
 
 export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = {
   'seg': {
@@ -301,6 +301,27 @@ export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = 
       { key: "dropTubeDragN", cpp: null, type: 'number', offset: -1 },
       { key: "dropTubeEddyIA", cpp: null, type: 'number', offset: -1 },
       { key: "dropTubeEddyTrailIA", cpp: null, type: 'number', offset: -1 },
+      { key: "energyLevel", cpp: null, type: 'number', offset: -1 }
+    ]
+  },
+  'home-solar': {
+    wasmMode: null,
+    cppSize: 0,
+    fields: [
+      { key: "homeSolarHour", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarSoc", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarLoadSetpointW", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "homeSolarClarity", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarIrradianceWm2", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarPvW", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarLoadW", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarBatteryW", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarGridW", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarBatteryV", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarBatteryA", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarEfficiency", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarYieldKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarForecastKwh", cpp: null, type: 'number', offset: -1 },
       { key: "energyLevel", cpp: null, type: 'number', offset: -1 }
     ]
   }

@@ -100,6 +100,15 @@ export interface DeviceTelemetrySnap {
   dropTubeDragN: number;
   dropTubeEddyIA: number;
   dropTubeDepthM: number;
+  homeSolarPvW: number;
+  homeSolarSoc: number;
+  homeSolarBatteryV: number;
+  homeSolarBatteryA: number;
+  homeSolarLoadW: number;
+  homeSolarGridW: number;
+  homeSolarEfficiency: number;
+  homeSolarYieldKwh: number;
+  homeSolarForecastKwh: number;
   /** Lab bus accounting (EnergyNetwork, W) — simulated, not metrology. */
   powerInW: number;
   powerOutW: number;

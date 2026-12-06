@@ -299,6 +299,13 @@
         <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Point dipole in a thin-walled tube — a textbook idealisation to compare a real drop against, <strong>not</strong> a brake-design tool or a maglev launcher. No FEM, no skin depth, and <strong>no thermal model</strong>: at terminal velocity all of <em>m·g·v</em> heats the wall, and nothing here tracks where it goes.</div>
       </div>
 
+      <!-- Home solar notes (House load slider is a catalog setpoint above) -->
+      <div class="panel-section" id="home-solar-controls" style="display:none;">
+        <h3>Home solar + battery</h3>
+        <div style="font-size:0.68rem;color:#0aa;line-height:1.4;">A day passes in two minutes. The drive slider sets sky clarity (overcast … clear). Amber pipes are DC (array → inverter ↔ battery), cyan are AC (inverter → house ↔ grid); packets move the way the energy flows. The battery column fills with state of charge and its top cell pulses while it charges or discharges; the grid cap is red importing, green exporting.</div>
+        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Energy-balance model — clear-sky sun, NOCT panel temperature, flat inverter efficiency, a lumped LFP pack (OCV(SoC) + one resistance). <strong>No</strong> shading, weather, season, inverter clipping, pack temperature or ageing: not a sizing tool.</div>
+      </div>
+
       <!-- Lab field bus (ADR-0011) -->
       <div class="panel-section" id="field-coupling-section">
         <h3>Lab field coupling</h3>

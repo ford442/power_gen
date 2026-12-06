@@ -311,6 +311,27 @@ export const DEVICE_CATALOG = [
     } as Record<string, TelemetryFieldMeta>,
     fidelity: "JS-only algebraic eddy drag (point dipole, thin-walled tube): v_t = m·g/k, exact exponential step",
   },
+  {
+    id: 'home-solar',
+    label: "Home Solar + Battery",
+    category: 'quanta',
+    chrome: { emoji: "🏠", label: "Home Solar", sort: 16 } as DeviceChrome | undefined,
+    shaderMode: 17,
+    wasmMode: null as number | null,
+    telemetryKeys: ['homeSolarPvW', 'homeSolarSoc', 'homeSolarBatteryV', 'homeSolarBatteryA', 'homeSolarLoadW', 'homeSolarGridW', 'homeSolarEfficiency', 'homeSolarYieldKwh', 'homeSolarForecastKwh'] as const,
+    telemetry: {
+      "homeSolarPvW": { label: "P_pv", unit: "W", digits: 0 },
+      "homeSolarSoc": { label: "SoC", unit: "%", digits: 0, scale: 100 },
+      "homeSolarBatteryV": { label: "V_batt", unit: "V", digits: 1 },
+      "homeSolarBatteryA": { label: "I_batt", unit: "A", digits: 1 },
+      "homeSolarLoadW": { label: "P_load", unit: "W", digits: 0 },
+      "homeSolarGridW": { label: "P_grid", unit: "W", digits: 0 },
+      "homeSolarEfficiency": { label: "η_sys", unit: "%", digits: 1, scale: 100 },
+      "homeSolarYieldKwh": { label: "E_today", unit: "kWh", digits: 2 },
+      "homeSolarForecastKwh": { label: "E_day est.", unit: "kWh", digits: 1 },
+    } as Record<string, TelemetryFieldMeta>,
+    fidelity: "JS-only energy balance: clear-sky sun × clarity, NOCT panel temperature, flat inverter η, lumped LFP pack (OCV(SoC) + R); a compressed 2-minute day",
+  },
 ] as const;
 
 /** Mode-button chrome for devices that have one, in display order. */
@@ -331,6 +352,7 @@ export const MODE_BUTTON_CHROME: readonly { id: string; emoji: string; label: st
   { id: 'lorentz-sled', emoji: "🛤️", label: "Lorentz Rail Sled", sort: 13 },
   { id: 'jumping-ring', emoji: "💍", label: "Jumping Ring", sort: 14 },
   { id: 'drop-tube', emoji: "⏬", label: "Drop Tube", sort: 15 },
+  { id: 'home-solar', emoji: "🏠", label: "Home Solar", sort: 16 },
 ];
 
 /**
@@ -367,6 +389,7 @@ export const DEVICE_SETPOINTS: readonly DeviceSetpoint[] = [
   { deviceId: 'halbach-viz', id: 'halbachSegments', label: "Segments N", min: 4, max: 24, step: 1, unit: "", digits: 0, stateKey: 'halbachSegmentSetpoint', liveKey: 'halbachSegmentCount', releasable: true, note: "Pins N; the drive slider otherwise sweeps it, and still sets the magnetisation angle." },
   { deviceId: 'lorentz-sled', id: 'lorentzField', label: "Transverse field", min: 0, max: 1.2, step: 0.05, unit: "T", digits: 2, stateKey: 'lorentzFieldLocalT', api: 'setLorentzFieldT' },
   { deviceId: 'drop-tube', id: 'dropTubeSigma', label: "Tube conductivity σ", min: 0, max: 60, step: 0.1, unit: "MS/m", digits: 1, stateKey: 'dropTubeSigmaSetpointMSm', liveKey: 'dropTubeSigmaMSm', releasable: true, note: "Copper 59.6 · aluminium 37.7 · brass ≈ 16 · stainless ≈ 1.4 · plastic 0. Drag ∝ σ, so v_t ∝ 1/σ; at 0 there is no terminal velocity and the magnet free-falls. Auto returns to copper." },
+  { deviceId: 'home-solar', id: 'homeSolarLoad', label: "House load", min: 0, max: 6000, step: 50, unit: "W", digits: 0, stateKey: 'homeSolarLoadSetpointW', liveKey: 'homeSolarLoadW', releasable: true, note: "Pins the household demand; Auto follows a daily profile (base load + morning and evening peaks). The drive slider sets sky clarity (overcast … clear)." },
 ];
 
 /** One catalog telemetry key bound to its device, CSV column and display schema. */
@@ -459,6 +482,15 @@ export const DEVICE_TELEMETRY_FIELDS: readonly DeviceTelemetryField[] = [
   { deviceId: 'drop-tube', key: 'dropTubeDragN', column: 'drop_tube_drag_n', label: "F_drag", unit: "N", digits: 3 },
   { deviceId: 'drop-tube', key: 'dropTubeEddyIA', column: 'drop_tube_eddy_ia', label: "I_eddy", unit: "A", digits: 1 },
   { deviceId: 'drop-tube', key: 'dropTubeDepthM', column: 'drop_tube_depth_m', label: "depth", unit: "m", digits: 3 },
+  { deviceId: 'home-solar', key: 'homeSolarPvW', column: 'home_solar_pv_w', label: "P_pv", unit: "W", digits: 0 },
+  { deviceId: 'home-solar', key: 'homeSolarSoc', column: 'home_solar_soc', label: "SoC", unit: "%", digits: 0, scale: 100 },
+  { deviceId: 'home-solar', key: 'homeSolarBatteryV', column: 'home_solar_battery_v', label: "V_batt", unit: "V", digits: 1 },
+  { deviceId: 'home-solar', key: 'homeSolarBatteryA', column: 'home_solar_battery_a', label: "I_batt", unit: "A", digits: 1 },
+  { deviceId: 'home-solar', key: 'homeSolarLoadW', column: 'home_solar_load_w', label: "P_load", unit: "W", digits: 0 },
+  { deviceId: 'home-solar', key: 'homeSolarGridW', column: 'home_solar_grid_w', label: "P_grid", unit: "W", digits: 0 },
+  { deviceId: 'home-solar', key: 'homeSolarEfficiency', column: 'home_solar_efficiency', label: "η_sys", unit: "%", digits: 1, scale: 100 },
+  { deviceId: 'home-solar', key: 'homeSolarYieldKwh', column: 'home_solar_yield_kwh', label: "E_today", unit: "kWh", digits: 2 },
+  { deviceId: 'home-solar', key: 'homeSolarForecastKwh', column: 'home_solar_forecast_kwh', label: "E_day est.", unit: "kWh", digits: 1 },
 ];
 
 const FIELDS_BY_DEVICE: Record<string, DeviceTelemetryField[]> = {};
@@ -505,7 +537,7 @@ export const SIM_MODE_COUNT = 13;
 
 export const RESERVED_WASM_MODES = [] as const;
 
-export const NEXT_SHADER_MODE = 17;
+export const NEXT_SHADER_MODE = 18;
 
 /** Identity fields for DevicePlugin registration (modeIndex = shaderMode). */
 export function catalogIdentity(id: string): {
