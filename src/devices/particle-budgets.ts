@@ -54,7 +54,9 @@ export const DEVICE_PARTICLE_BUDGETS: Record<string, TierBudget> = {
   // overview particle total more than it has to.
   'drop-tube': { high: 2400, medium: 1500, low: 900, critical: 450 },
   // Packets along four pipes; a sparse stream reads as flow.
-  'home-solar': { high: 3000, medium: 2000, low: 1100, critical: 550 }
+  'home-solar': { high: 3000, medium: 2000, low: 1100, critical: 550 },
+  // Packets on four short pipes around one vehicle; fewer than home-solar's longer runs.
+  'e-scooter': { high: 2400, medium: 1600, low: 900, critical: 450 }
 };
 
 /** Core / legacy ids that use DEFAULT_CORE when not listed above. */

@@ -433,6 +433,57 @@ fn posHomeSolar(phase: f32, t: f32, idx: u32) -> vec3f {
   return mix(a, b, u) + vec3f(0.0, 0.25 + wob, 0.0);
 }
 
+/// Mode 18 — e-scooter: energy packets on four pipes (deck solar → controller,
+/// generator → controller, controller ↔ battery, controller ↔ hub motor).
+///   physics0  deck solar, 0..1
+///   physics1  extra generator: integer part = SCOOTER_GENERATORS index, fraction = flow
+///   physics2  battery, −1..1 (+ charging)
+///   physics3  hub, −1..1 (+ motoring; − regen: packets peel off the rear tyre,
+///             spiral into the hub, then run to the controller)
+/// Idle pipes park at the controller. Points mirror SCOOTER_PIPES in
+/// devices/quanta/e-scooter-paths.ts (scooterPacketPosition).
+fn posScooter(phase: f32, t: f32, idx: u32) -> vec3f {
+  let pipe = idx % 4u;
+  let solar = vec3f(0.0, 7.4, 3.2);
+  let controller = vec3f(7.0, 1.2, 3.2);
+  let battery = vec3f(-4.0, 1.2, 3.2);
+  let motor = vec3f(-16.0, 5.0, 3.2);
+  var f = uniforms.physics0;
+  var a = solar;
+  var b = controller;
+  if (pipe == 1u) {
+    let gi = clamp(floor(uniforms.physics1), 0.0, 5.0);
+    f = uniforms.physics1 - floor(uniforms.physics1);
+    a = controller;
+    if (gi == 1.0) { a = vec3f(12.0, 33.0, 3.2); }
+    else if (gi == 2.0) { a = vec3f(16.5, 22.0, 3.2); }
+    else if (gi == 3.0) { a = vec3f(-23.0, 2.0, 3.2); }
+    else if (gi == 4.0) { a = vec3f(2.0, 9.6, 3.2); }
+    else if (gi == 5.0) { a = vec3f(-15.0, 12.0, 3.2); }
+  } else if (pipe == 2u) {
+    f = uniforms.physics2; a = controller; b = battery;
+  } else if (pipe == 3u) {
+    f = uniforms.physics3; a = controller; b = motor;
+  }
+  if (abs(f) < 0.01) {
+    return controller;
+  }
+  var u = fract(phase + t * (0.2 + 0.8 * abs(f)));
+  let wob = 0.1 * sin(f32(idx) * 1.7 + t * 3.0);
+  if (pipe == 3u && f < 0.0) {
+    if (u < 0.35) {
+      let k = u / 0.35;
+      let ang = f32(idx) * 2.39996 - t * 2.0;
+      let r = 5.0 * (1.0 - k);
+      return b + vec3f(r * cos(ang), r * sin(ang), 0.0);
+    }
+    u = 1.0 - (u - 0.35) / 0.65;
+  } else if (f < 0.0) {
+    u = 1.0 - u;
+  }
+  return mix(a, b, u) + vec3f(0.0, wob, 0.0);
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let idx = id.x;
@@ -482,6 +533,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     newPos = posDropTube(phase, t, idx);
   } else if (m == MODE_HOME_SOLAR) {
     newPos = posHomeSolar(phase, t, idx);
+  } else if (m == MODE_E_SCOOTER) {
+    newPos = posScooter(phase, t, idx);
   } else {
     newPos = posMagLev(phase, t, idx);
   }

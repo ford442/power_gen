@@ -332,6 +332,31 @@ export const DEVICE_CATALOG = [
     } as Record<string, TelemetryFieldMeta>,
     fidelity: "JS-only energy balance: clear-sky sun × clarity, NOCT panel temperature, flat inverter η, lumped LFP pack (OCV(SoC) + R); a compressed 2-minute day",
   },
+  {
+    id: 'e-scooter',
+    label: "E-Scooter Energy System",
+    category: 'quanta',
+    chrome: { emoji: "🛴", label: "E-Scooter", sort: 17 } as DeviceChrome | undefined,
+    shaderMode: 18,
+    wasmMode: null as number | null,
+    telemetryKeys: ['scooterSpeedKmh', 'scooterSoc', 'scooterBatteryV', 'scooterBatteryA', 'scooterBatteryTempC', 'scooterMotorW', 'scooterRegenW', 'scooterSolarW', 'scooterAuxW', 'scooterBrakeHeatW', 'scooterRecoveredWh', 'scooterWhPerKm', 'scooterRegenEff'] as const,
+    telemetry: {
+      "scooterSpeedKmh": { label: "v", unit: "km/h", digits: 1 },
+      "scooterSoc": { label: "SoC", unit: "%", digits: 2, scale: 100 },
+      "scooterBatteryV": { label: "V_batt", unit: "V", digits: 1 },
+      "scooterBatteryA": { label: "I_batt", unit: "A", digits: 1 },
+      "scooterBatteryTempC": { label: "T_pack", unit: "°C", digits: 1 },
+      "scooterMotorW": { label: "P_hub", unit: "W", digits: 0 },
+      "scooterRegenW": { label: "P_regen", unit: "W", digits: 0 },
+      "scooterSolarW": { label: "P_solar", unit: "W", digits: 1 },
+      "scooterAuxW": { label: "P_gen", unit: "W", digits: 0 },
+      "scooterBrakeHeatW": { label: "P_friction", unit: "W", digits: 0 },
+      "scooterRecoveredWh": { label: "E_regen", unit: "Wh", digits: 2 },
+      "scooterWhPerKm": { label: "Wh/km", unit: "Wh/km", digits: 1 },
+      "scooterRegenEff": { label: "η_regen", unit: "%", digits: 0, scale: 100 },
+    } as Record<string, TelemetryFieldMeta>,
+    fidelity: "JS-only, real time: point-mass vehicle, BLDC hub as a DC equivalent with limited regen and a friction brake, lumped NMC pack and temperatures, deck solar + one extra generator",
+  },
 ] as const;
 
 /** Mode-button chrome for devices that have one, in display order. */
@@ -353,6 +378,7 @@ export const MODE_BUTTON_CHROME: readonly { id: string; emoji: string; label: st
   { id: 'jumping-ring', emoji: "💍", label: "Jumping Ring", sort: 14 },
   { id: 'drop-tube', emoji: "⏬", label: "Drop Tube", sort: 15 },
   { id: 'home-solar', emoji: "🏠", label: "Home Solar", sort: 16 },
+  { id: 'e-scooter', emoji: "🛴", label: "E-Scooter", sort: 17 },
 ];
 
 /**
@@ -390,6 +416,9 @@ export const DEVICE_SETPOINTS: readonly DeviceSetpoint[] = [
   { deviceId: 'lorentz-sled', id: 'lorentzField', label: "Transverse field", min: 0, max: 1.2, step: 0.05, unit: "T", digits: 2, stateKey: 'lorentzFieldLocalT', api: 'setLorentzFieldT' },
   { deviceId: 'drop-tube', id: 'dropTubeSigma', label: "Tube conductivity σ", min: 0, max: 60, step: 0.1, unit: "MS/m", digits: 1, stateKey: 'dropTubeSigmaSetpointMSm', liveKey: 'dropTubeSigmaMSm', releasable: true, note: "Copper 59.6 · aluminium 37.7 · brass ≈ 16 · stainless ≈ 1.4 · plastic 0. Drag ∝ σ, so v_t ∝ 1/σ; at 0 there is no terminal velocity and the magnet free-falls. Auto returns to copper." },
   { deviceId: 'home-solar', id: 'homeSolarLoad', label: "House load", min: 0, max: 6000, step: 50, unit: "W", digits: 0, stateKey: 'homeSolarLoadSetpointW', liveKey: 'homeSolarLoadW', releasable: true, note: "Pins the household demand; Auto follows a daily profile (base load + morning and evening peaks). The drive slider sets sky clarity (overcast … clear)." },
+  { deviceId: 'e-scooter', id: 'scooterRider', label: "Rider throttle / brake", min: -1, max: 1, step: 0.05, unit: "", digits: 2, stateKey: 'scooterRiderSetpoint', liveKey: 'scooterRiderCmd', releasable: true, note: "+ throttle, − brake (hub regen first, friction disc for the rest), flat road. Auto: a 60 s ride loop at up to drive × 25 km/h." },
+  { deviceId: 'e-scooter', id: 'scooterSun', label: "Sun on the panels", min: 0, max: 1100, step: 10, unit: "W/m²", digits: 0, stateKey: 'scooterSunSetpointWm2', liveKey: 'scooterIrradianceWm2', releasable: true, note: "Irradiance on the deck panel (and canopy if fitted). Auto: 800 W/m²." },
+  { deviceId: 'e-scooter', id: 'scooterGenerator', label: "Extra generator", min: 0, max: 5, step: 1, unit: "", digits: 0, stateKey: 'scooterGeneratorSetpoint', liveKey: 'scooterGeneratorIndex', releasable: true, note: "0 none · 1 solar canopy · 2 stem turbine (net loss) · 3 regen wheel (braking only) · 4 human crank · 5 petrol range extender. Auto: 0." },
 ];
 
 /** One catalog telemetry key bound to its device, CSV column and display schema. */
@@ -491,6 +520,19 @@ export const DEVICE_TELEMETRY_FIELDS: readonly DeviceTelemetryField[] = [
   { deviceId: 'home-solar', key: 'homeSolarEfficiency', column: 'home_solar_efficiency', label: "η_sys", unit: "%", digits: 1, scale: 100 },
   { deviceId: 'home-solar', key: 'homeSolarYieldKwh', column: 'home_solar_yield_kwh', label: "E_today", unit: "kWh", digits: 2 },
   { deviceId: 'home-solar', key: 'homeSolarForecastKwh', column: 'home_solar_forecast_kwh', label: "E_day est.", unit: "kWh", digits: 1 },
+  { deviceId: 'e-scooter', key: 'scooterSpeedKmh', column: 'scooter_speed_kmh', label: "v", unit: "km/h", digits: 1 },
+  { deviceId: 'e-scooter', key: 'scooterSoc', column: 'scooter_soc', label: "SoC", unit: "%", digits: 2, scale: 100 },
+  { deviceId: 'e-scooter', key: 'scooterBatteryV', column: 'scooter_battery_v', label: "V_batt", unit: "V", digits: 1 },
+  { deviceId: 'e-scooter', key: 'scooterBatteryA', column: 'scooter_battery_a', label: "I_batt", unit: "A", digits: 1 },
+  { deviceId: 'e-scooter', key: 'scooterBatteryTempC', column: 'scooter_battery_temp_c', label: "T_pack", unit: "°C", digits: 1 },
+  { deviceId: 'e-scooter', key: 'scooterMotorW', column: 'scooter_motor_w', label: "P_hub", unit: "W", digits: 0 },
+  { deviceId: 'e-scooter', key: 'scooterRegenW', column: 'scooter_regen_w', label: "P_regen", unit: "W", digits: 0 },
+  { deviceId: 'e-scooter', key: 'scooterSolarW', column: 'scooter_solar_w', label: "P_solar", unit: "W", digits: 1 },
+  { deviceId: 'e-scooter', key: 'scooterAuxW', column: 'scooter_aux_w', label: "P_gen", unit: "W", digits: 0 },
+  { deviceId: 'e-scooter', key: 'scooterBrakeHeatW', column: 'scooter_brake_heat_w', label: "P_friction", unit: "W", digits: 0 },
+  { deviceId: 'e-scooter', key: 'scooterRecoveredWh', column: 'scooter_recovered_wh', label: "E_regen", unit: "Wh", digits: 2 },
+  { deviceId: 'e-scooter', key: 'scooterWhPerKm', column: 'scooter_wh_per_km', label: "Wh/km", unit: "Wh/km", digits: 1 },
+  { deviceId: 'e-scooter', key: 'scooterRegenEff', column: 'scooter_regen_eff', label: "η_regen", unit: "%", digits: 0, scale: 100 },
 ];
 
 const FIELDS_BY_DEVICE: Record<string, DeviceTelemetryField[]> = {};
@@ -537,7 +579,7 @@ export const SIM_MODE_COUNT = 13;
 
 export const RESERVED_WASM_MODES = [] as const;
 
-export const NEXT_SHADER_MODE = 18;
+export const NEXT_SHADER_MODE = 19;
 
 /** Identity fields for DevicePlugin registration (modeIndex = shaderMode). */
 export function catalogIdentity(id: string): {

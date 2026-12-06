@@ -44,7 +44,7 @@ export interface DeviceStateLayout {
 export const PLANT_STATE_PREFIX = { time: 0, drive: 1, length: 2 } as const;
 
 /** FNV-1a of every state block — `PLANT_STATE_LAYOUT_HASH` in generated/plant-state.h. */
-export const PLANT_STATE_LAYOUT_HASH = 0x58ab9b55;
+export const PLANT_STATE_LAYOUT_HASH = 0x1f64c602;
 
 /**
  * `plantStateVersion` in physics/devices.json: bumped by hand when a plant's
@@ -56,7 +56,7 @@ export const PLANT_STATE_LAYOUT_HASH = 0x58ab9b55;
 export const PLANT_STATE_VERSION = 2;
 
 /** First 12 hex of sha256(physics/devices.json) — which catalog wrote a snapshot. */
-export const DEVICE_CATALOG_HASH = '253da0d61d1e';
+export const DEVICE_CATALOG_HASH = 'a856713f7c9d';
 
 export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = {
   'seg': {
@@ -322,6 +322,46 @@ export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = 
       { key: "homeSolarEfficiency", cpp: null, type: 'number', offset: -1 },
       { key: "homeSolarYieldKwh", cpp: null, type: 'number', offset: -1 },
       { key: "homeSolarForecastKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "energyLevel", cpp: null, type: 'number', offset: -1 }
+    ]
+  },
+  'e-scooter': {
+    wasmMode: null,
+    cppSize: 0,
+    fields: [
+      { key: "scooterSpeedMps", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterSoc", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterCycleS", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterRiderSetpoint", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterSunSetpointWm2", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterGeneratorSetpoint", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterBatteryTempC", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterMotorTempC", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterDiscTempC", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterDistanceM", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterNetWh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterRecoveredWh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterBrakeJ", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterIceOn", cpp: null, type: 'bool', offset: -1 },
+      { key: "scooterFuelG", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterSpeedKmh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterRiderCmd", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterGradePct", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterIrradianceWm2", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterGeneratorIndex", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterBatteryV", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterBatteryA", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterBatteryW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterMotorA", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterMotorW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterRegenW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterSolarW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterAuxW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterAuxDragW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterBrakeHeatW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterFrictionN", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterWhPerKm", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterRegenEff", cpp: null, type: 'number', offset: -1 },
       { key: "energyLevel", cpp: null, type: 'number', offset: -1 }
     ]
   }

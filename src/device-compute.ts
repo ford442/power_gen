@@ -11,6 +11,7 @@ import { HALL } from './devices/quanta/hall-effect';
 import { RING } from './devices/quanta/jumping-ring';
 import { dropTubeParticleUniforms } from './devices/quanta/drop-tube';
 import { homeSolarParticleUniforms } from './devices/quanta/home-solar';
+import { scooterParticleUniforms } from './devices/quanta/e-scooter-paths';
 import { advanceMhdTravel } from './devices/core/mhd-parcels';
 import { KELVIN_CONSTANTS } from '../generated/physics-constants';
 import { advancePeltierAir } from './devices/core/peltier-mesh';
@@ -146,6 +147,8 @@ class DeviceComputeManager {
         [p0, p1, p2, p3] = dropTubeParticleUniforms(physicsState);
       } else if (physicsState.deviceId === 'home-solar') {
         [p0, p1, p2, p3] = homeSolarParticleUniforms(physicsState);
+      } else if (physicsState.deviceId === 'e-scooter') {
+        [p0, p1, p2, p3] = scooterParticleUniforms(physicsState);
       }
     }
 

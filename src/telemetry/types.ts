@@ -109,6 +109,19 @@ export interface DeviceTelemetrySnap {
   homeSolarEfficiency: number;
   homeSolarYieldKwh: number;
   homeSolarForecastKwh: number;
+  scooterSpeedKmh: number;
+  scooterSoc: number;
+  scooterBatteryV: number;
+  scooterBatteryA: number;
+  scooterBatteryTempC: number;
+  scooterMotorW: number;
+  scooterRegenW: number;
+  scooterSolarW: number;
+  scooterAuxW: number;
+  scooterBrakeHeatW: number;
+  scooterRecoveredWh: number;
+  scooterWhPerKm: number;
+  scooterRegenEff: number;
   /** Lab bus accounting (EnergyNetwork, W) — simulated, not metrology. */
   powerInW: number;
   powerOutW: number;

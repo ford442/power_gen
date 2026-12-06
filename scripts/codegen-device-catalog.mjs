@@ -655,6 +655,7 @@ function pluginSourceForId(id) {
     'jumping-ring': 'jumping-ring.ts',
     'drop-tube': 'drop-tube.ts',
     'home-solar': 'home-solar.ts',
+    'e-scooter': 'e-scooter.ts',
   };
   if (quantaMap[id]) {
     return join(ROOT, 'src', 'devices', 'quanta', quantaMap[id]);

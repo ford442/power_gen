@@ -37,13 +37,14 @@ invent a plant by silently reclaiming pulse-coil's shader slot 7.
 | `jumping-ring` | 15 | 12 (`SIM_MODE_JUMPING_RING`) | `ringHeightM` (m), `ringCurrentA` (A), `ringPrimaryIA` (A), `ringForceN` (N), `ringCouplingK` | WASM coupled L–M(h) ODE (adaptive Dormand–Prince 5(4)) with ring mass/gravity (?wasmPhysics=1); JS fallback mirrors it |
 | `drop-tube` | 16 | none (`wasmMode: null`) | `dropTubeVMps` (m/s), `dropTubeTerminalVMps` (m/s), `dropTubeDragN` (N), `dropTubeEddyIA` (A), `dropTubeDepthM` (m) | JS-only algebraic eddy drag (point dipole, thin-walled tube): v_t = m·g/k, exact exponential step |
 | `home-solar` | 17 | none (`wasmMode: null`) | `homeSolarPvW` (W), `homeSolarSoc` (%), `homeSolarBatteryV` (V), `homeSolarBatteryA` (A), `homeSolarLoadW` (W), `homeSolarGridW` (W), `homeSolarEfficiency` (%), `homeSolarYieldKwh` (kWh), `homeSolarForecastKwh` (kWh) | JS-only energy balance: clear-sky sun × clarity, NOCT panel temperature, flat inverter η, lumped LFP pack (OCV(SoC) + R); a compressed 2-minute day |
+| `e-scooter` | 18 | none (`wasmMode: null`) | `scooterSpeedKmh` (km/h), `scooterSoc` (%), `scooterBatteryV` (V), `scooterBatteryA` (A), `scooterBatteryTempC` (°C), `scooterMotorW` (W), `scooterRegenW` (W), `scooterSolarW` (W), `scooterAuxW` (W), `scooterBrakeHeatW` (W), `scooterRecoveredWh` (Wh), `scooterWhPerKm` (Wh/km), `scooterRegenEff` (%) | JS-only, real time: point-mass vehicle, BLDC hub as a DC equivalent with limited regen and a friction brake, lumped NMC pack and temperatures, deck solar + one extra generator |
 
 ## Snapshot state
 
 Each device's `state` block lists what a plant snapshot saves (see
 [`SNAPSHOTS.md`](SNAPSHOTS.md)). The C++ vector is `[_time, _drive, …]`
 followed by the block's `cpp` fields; layout hash
-`0x58ab9b55` (`PLANT_STATE_LAYOUT_HASH`).
+`0x1f64c602` (`PLANT_STATE_LAYOUT_HASH`).
 
 | Device `id` | TS keys | C++ `plantStateSize` | Keys shared with C++ |
 |---|---|---|---|
@@ -64,6 +65,7 @@ followed by the block's `cpp` fields; layout hash
 | `jumping-ring` | 10 | 12 floats | 9 |
 | `drop-tube` | 13 | — | — |
 | `home-solar` | 15 | — | — |
+| `e-scooter` | 34 | — | — |
 
 ## Circuit Lab ports
 
