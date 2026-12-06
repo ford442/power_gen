@@ -89,6 +89,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const closure = entryClosure(manifest, readFile);
     console.log(`  entry closure: ${closure.chunks} chunks, ${kb(closure.bytes).trim()} kB (${kb(closure.gzip).trim()} kB gzip) before main.ts runs`);
 
+    // #281: a chunk should keep 5 % of its budget free. A note, not a failure: the budget is the gate.
+    for (const r of rows.filter((x) => x.ok && !x.problem && x.gzip > x.max * 0.95)) {
+      console.log(`  note: ${r.name} is at ${(100 * r.gzip / r.max).toFixed(1)} % of its budget — under the 5 % headroom docs/PERFORMANCE.md asks for`);
+    }
+
     const bad = rows.filter((r) => !r.ok);
     if (bad.length) {
       for (const r of bad.filter((b) => !b.problem)) {

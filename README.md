@@ -133,6 +133,8 @@ Production moves when you push a `v*` tag, edit `config/release.json`, or run th
 
 After each preview deploy the **release smoke** (`npm run test:smoke`, [`docs/RELEASE.md`](docs/RELEASE.md)) runs against the
 preview URL; its green `release-smoke/preview` status on a commit is required before that commit can be promoted to production.
+Load cost, frame rate, memory and the failure cases are measured by `npm run test:perf` and described in
+[`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) (CI: the `perf` job in `validate.yml`).
 
 ### Release build
 

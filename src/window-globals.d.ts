@@ -9,7 +9,7 @@ import type { SEGOperatorPanel } from './seg-operator-panel';
 import type { MultiDeviceCamera } from './multi-device-camera';
 import type { FdtdHeatmapOverlay } from './fdtd-heatmap-overlay';
 import type { MhdProfileOverlay } from './mhd-profile-overlay';
-import type { LabAudio } from './audio/lab-audio';
+import type { LabAudioHook } from './audio/lab-audio-off';
 import type {
   ChargeCouplingReading as ChargeNetworkWindowLink,
   ChargeNetworkSnapshot as ChargeNetworkWindowSnapshot
@@ -112,6 +112,8 @@ export interface MultiVisualizerWindowRef {
   fluidPreset?: 'high' | 'off' | null;
   /** Hardware twin bridge, once the panel has attached one. */
   hardwareBridge?: { isConnected: boolean; coast: () => void } | null;
+  /** The performance panel, once opened (debug-panel-entry.ts creates it on first use). */
+  debugPanel?: { show(): void; hide(): void; toggle(): void; visible: boolean } | null;
   profiler?: {
     benchmarkSamples?: unknown[];
     endBenchmark?: () => unknown;
@@ -260,6 +262,13 @@ declare global {
     telemetryHub: TelemetryHub;
     multiVisualizer?: MultiVisualizerWindowRef;
     currentRenderer?: string | null;
+    /** Inline error boundary in index.html (#281): what the user is told when something fails. */
+    segErrorBoundary?: {
+      report(kind: 'chunk' | 'error', err: unknown, opts?: { fatal?: boolean; file?: string }): void;
+      readonly entries: { kind: 'chunk' | 'error'; copy: string; count: number; detail: string }[];
+      readonly fatal: boolean;
+      dismiss(): void;
+    };
     /** Boot probe result (WebGPU required path). See renderers/webgpu-probe.ts. */
     /** Field-volume debug hook (ADR-0017): info, GPU probe readback, panel state. */
     fieldVolume?: import('./visualizer/field-volume-drive').FieldVolumeDebug;
@@ -379,7 +388,7 @@ declare global {
       };
     };
     exportBenchmarkPack?: () => unknown;
-    startSEGTour?: () => void;
+    startSEGTour?: () => Promise<void> | void;
     startVdgTour?: () => void;
     shareLabLink?: () => Promise<unknown>;
     /** LabConfig console / agent / embed API (src/config/lab-api.ts). */
@@ -427,7 +436,7 @@ declare global {
     heronLiquidNote?: import('./heron-liquid-note').HeronLiquidNote;
 
     /** Lab sonification singleton (audio/lab-audio.ts); only live under `?audio=1`. */
-    labAudio?: LabAudio;
+    labAudio?: LabAudioHook;
 
     /** Showroom / Lab / Twin preset bundle (lab-mode.ts); null until one is chosen. */
     setLabMode?: (mode: 'showroom' | 'lab' | 'twin') => void;
@@ -449,6 +458,8 @@ declare global {
   interface Window {
     /** Open the analysis panel (lazy chunk); ids: [main run, overlay run]. */
     openAnalysis?: (runIds?: string[]) => Promise<void>;
+    /** Toggle the WebGPU performance panel (FPS, frame / GPU time, resources; Ctrl+Shift+D). No-op on WebGL2. */
+    openDebugPanel?: () => Promise<void>;
     /** Run store for experiment runners, console and e2e (src/analysis/run-store.ts). */
     analysisRuns?: {
       addRun: typeof import('./analysis/run-store').addRun;

@@ -41,7 +41,7 @@ import { bundleTs, ROOT } from '../test-harness.mjs';
 
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
-let ble, usb, bridgeMod, shared, twin;
+let ble, usb, mockMod, bridgeMod, shared, twin;
 let LineTransport, WriteQueue, MAX_LINE_BYTES;
 let HardwareBridge, statusForTransportKind, connectionKindForStatus;
 /** Minimal LineTransport that records what was written and replays what we feed. */
@@ -52,6 +52,7 @@ before(async () => {
   ble = await bundleTs('src/bluetooth-uart-transport.ts');
   usb = await bundleTs('src/webusb-cdc-transport.ts');
   bridgeMod = await bundleTs('src/hardware-bridge.ts');
+  mockMod = await bundleTs('src/mock-serial-transport.ts');
   shared = await bundleTs('src/hardware-protocol-shared.ts');
   twin = await bundleTs('src/visualizer/hardware-twin.ts');
 
@@ -397,7 +398,7 @@ describe('8. protocol v2/v3 hello (firmware/seg-driver, #217 WS C, #257)', () =>
   let parseFirmwareHello, HOST_PROTOCOL_VERSION, HELLO_COMMAND, HELLO_ATTEMPTS, MockSerialTransport;
   before(() => {
     ({ parseFirmwareHello, HOST_PROTOCOL_VERSION, HELLO_COMMAND, HELLO_ATTEMPTS } = shared);
-    ({ MockSerialTransport } = bridgeMod);
+    ({ MockSerialTransport } = mockMod);
   });
 
   /** Lines the host may ever put on the wire: v1 commands plus the hello. */

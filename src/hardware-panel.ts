@@ -253,38 +253,45 @@ export class HardwarePanel {
     this._wireAbort?.abort();
     this._wireAbort = new AbortController();
     const { signal } = this._wireAbort;
-    document.getElementById('hwConnectBtn')?.addEventListener('click', async () => {
+    // The bridge turns a failed connect into its 'error' event (shown above); a
+    // rejection that still escapes goes to the same line instead of nowhere.
+    const click = (id: string, run: () => Promise<void>): void => {
+      document.getElementById(id)?.addEventListener('click', () => {
+        run().catch((err: unknown) => this._setError(err instanceof Error ? err.message : String(err)));
+      }, { signal });
+    };
+    click('hwConnectBtn', async () => {
       this._setError('');
       if (!HardwareBridge.isSerialSupported()) {
         this._setError('Web Serial not available — use Mock');
         return;
       }
       await b.connectSerial();
-    }, { signal });
-    document.getElementById('hwBleBtn')?.addEventListener('click', async () => {
+    });
+    click('hwBleBtn', async () => {
       this._setError('');
       if (!HardwareBridge.isBluetoothSupported()) {
         this._setError('Web Bluetooth not available — use Serial or Mock');
         return;
       }
       await b.connectBluetooth();
-    }, { signal });
-    document.getElementById('hwUsbBtn')?.addEventListener('click', async () => {
+    });
+    click('hwUsbBtn', async () => {
       this._setError('');
       if (!HardwareBridge.isWebUsbSupported()) {
         this._setError('WebUSB not available — use Serial or Mock');
         return;
       }
       await b.connectUsb();
-    }, { signal });
-    document.getElementById('hwMockBtn')?.addEventListener('click', async () => {
+    });
+    click('hwMockBtn', async () => {
       this._setError('');
       await b.connectMock();
-    }, { signal });
-    document.getElementById('hwDisconnectBtn')?.addEventListener('click', async () => {
+    });
+    click('hwDisconnectBtn', async () => {
       await b.disconnect();
       this._renderSensors(null);
-    }, { signal });
+    });
     document.getElementById('hwTwinMode')?.addEventListener('change', (e) => {
       b.setTwinMode((e.target as HTMLSelectElement).value);
     }, { signal });

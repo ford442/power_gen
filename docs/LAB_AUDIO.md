@@ -104,6 +104,8 @@ clicks faster than they are distinguishable.
 | Header badge / mute switch | `src/audio/lab-audio-badge.ts` |
 | Contract test | `npm run test:audio` → `scripts/tests/audio.test.mjs` |
 | Agent hook | `window.labAudio` (`start()`, `toggleMuted()`, `setMuted()`, `createRecordingTap()` / `releaseRecordingTap()`) |
+| Disabled stub | `src/audio/lab-audio-off.ts` — what `window.labAudio` is without `?audio=1` (`enabled: false`, `started: false`, `muted: true`, every call a no-op); it imports nothing from the graph |
+| Lazy boot | `src/audio/lab-audio-boot.ts` — `main.ts` fetches it, and with it the graph and badge, only under `?audio=1` (#281; `check:entry-chunk` keeps them out of the entry) |
 
 Both renderers get it: the module reads `TelemetryHub` only, so WebGPU and WebGL2
 behave identically and it costs the renderers nothing.

@@ -86,8 +86,9 @@ dropped, so a typical link is well under 300 characters. The schema hash is
 metadata — an older link still loads field by field through the same coercion.
 
 `#lab2=` inflates asynchronously, so `main.ts` boots through
-`initLabConfig().then(bootApp)`; without a `#lab2=` hash that resolves on the
-next microtask. A payload that does not decode is logged and ignored.
+`initLabConfig().then(bootApp)` (`initLabConfig` lives in `src/config/lab-config-init.ts`,
+not in `lab-config.ts`, so the readers every chunk uses do not carry the loader —
+#281); without a `#lab2=` hash that resolves on the next microtask. A payload that does not decode is logged and ignored.
 
 Legacy `#lab=v1;…` links decode in `src/config/lab-hash-v1.ts` and map onto the
 same fields (`hseg` → `setpoints.halbachSegments` on the Halbach bench, `pcap`

@@ -194,7 +194,8 @@ export async function sendConfig(bridge: HardwareBridge): Promise<void> {
 
 export function setConfig(bridge: HardwareBridge, newConfig: Partial<HardwareBridgeConfig>): void {
   Object.assign(bridge.config, newConfig);
-  if (bridge.isConnected) bridge._sendConfig();
+  // sendConfig only queues a line; if it ever rejects, the link's own error path owns it.
+  if (bridge.isConnected) bridge._sendConfig().catch((err: unknown) => console.warn('[HardwareBridge] CONF not queued:', err));
 }
 
 /**

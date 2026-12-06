@@ -16,6 +16,7 @@ import { LAB_TOURS, type LabTourKey, type SEGTourPlayer } from './seg-tour-playe
 import { applySetpoint, readSetpoint, setpointById } from '../setpoint-sliders';
 import { DEVICE_SETPOINTS, MODE_BUTTON_CHROME } from '../../generated/device-catalog';
 import { showLabNotice } from '../lab-notice';
+import { reportAppError } from '../app-error';
 import { labConfig, primeShareHash, sanitizeFields, type LabConfig } from '../config/lab-config';
 import { currentShareHash, pageUrlWithoutHash, replacePageHash } from '../config/share-url';
 import { decodeLabHashV1, labHashV1ToConfig, type LabHashState } from '../config/lab-hash-v1';
@@ -176,14 +177,14 @@ export async function applyLabConfig(c: Partial<LabConfig>): Promise<void> {
   if (c.tour && tour) {
     if (c.highlight) {
       const idx = tour._findStepForHighlight(c.highlight);
-      tour.goToStep(idx >= 0 ? idx : (step ?? 0));
+      await tour.goToStep(idx >= 0 ? idx : (step ?? 0));
     } else {
-      tour.goToStep(step ?? 0);
+      await tour.goToStep(step ?? 0);
     }
   } else if (c.highlight && tour) {
     tour.goToStepForHighlight(c.highlight);
   } else if (step != null && tour) {
-    tour.goToStep(step);
+    await tour.goToStep(step);
   }
 
   // Circuit Lab (#256): after the mode, so the wired bench exists. Its own
@@ -196,7 +197,8 @@ export async function applyLabConfig(c: Partial<LabConfig>): Promise<void> {
   // Hardware twin calibration profile (#257): the estimator uses it from now on.
   if (c.twinProfile !== undefined) window.multiVisualizer?.session?.twin?.applyProfile(c.twinProfile);
 
-  if (c.experiment) window.lab?.openExperiment?.(c.experiment);
+  // The panel is a lazy chunk; a link must still apply if it cannot load — but say so.
+  if (c.experiment) window.lab?.openExperiment?.(c.experiment).catch((err: unknown) => reportAppError('lab-url', err));
 }
 
 /** Legacy entry point: apply a decoded `#lab=v1` state. */

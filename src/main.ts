@@ -20,13 +20,17 @@ import {
   RENDERER_WEBGPU,
   RENDERER_WEBGL2
 } from './renderers/renderer-selector';
-import { initLabConfig, labConfig, persistLabConfig } from './config/lab-config';
+import { labConfig, persistLabConfig } from './config/lab-config';
+import { initLabConfig } from './config/lab-config-init';
+import { reportAppError } from './app-error';
+import { installDebugPanelEntry } from './debug-panel-entry';
 import { installLabApi } from './config/lab-api';
 import { probeWebGPU, showWebGPUHardFail, showBootWarning, type WebGPUProbeResult } from './renderers/webgpu-probe';
 import { initSEGOperatorPanel } from './seg-operator-panel';
 import { renderModeButtons } from './mode-buttons';
 import { showLabNotice, clearLabNotice } from './lab-notice';
-import { initLabMode, setLabMode, getLabMode } from './lab-mode';
+import { offLabAudio } from './audio/lab-audio-off';
+import { initLabMode, setLabMode, getLabMode, labModeWantsAudioMuted } from './lab-mode';
 import { initFocusLiveRegion } from './focus-live-region';
 import { renderSetpointPanels } from './setpoint-sliders';
 import { initSEGDiagram2D } from './seg-diagram-2d';
@@ -51,8 +55,6 @@ import { initMhdProfileOverlay } from './mhd-profile-overlay';
 import { initHeronLiquidNote } from './heron-liquid-note';
 import { initKelvinDropsNote } from './kelvin-drops-note';
 import { initMhdSliceNote } from './mhd-slice-note';
-import { LabAudio } from './audio/lab-audio';
-import { initLabAudioBadge } from './audio/lab-audio-badge';
 import { wireChargeCouplingControls } from './charge-coupling-ui';
 import { ScientificUIManager } from './scientific-ui/index';
 import { installAnalysisEntry } from './analysis/entry';
@@ -89,6 +91,16 @@ function updateWasmBadge(state: string, text: string, tooltip = ''): void {
   if (badge) badge.title = tooltip;
 }
 
+/** The badge alone is a coloured dot; say what is off, and what to do (#281). */
+function noteWasmFailed(tooltip: string): void {
+  updateWasmBadge('missing', 'WASM failed', tooltip);
+  showLabNotice(
+    'The WebAssembly physics core could not be loaded. The benches still run on the JavaScript physics; the Circuit Lab and the C++ plant are off. Reload to try again.',
+    'warn',
+    { id: 'wasm-failed' }
+  );
+}
+
 async function initWasm(): Promise<void> {
   updateWasmBadge('loading', 'WASM…', 'Loading sim_core.wasm…');
   try {
@@ -100,17 +112,17 @@ async function initWasm(): Promise<void> {
       else updateWasmBadge('loaded', 'WASM ✓', 'sim_core.wasm instantiated');
       gpuChores.refreshBackend();
     } else {
-      updateWasmBadge('missing', 'WASM failed', st.error ?? 'sim_core.wasm unavailable');
+      noteWasmFailed(st.error ?? 'sim_core.wasm unavailable');
     }
   } catch (err) {
     console.warn('[main] WASM init failed:', err);
-    updateWasmBadge('missing', 'WASM failed', err instanceof Error ? err.message : String(err));
+    noteWasmFailed(err instanceof Error ? err.message : String(err));
   }
 
   const benchBtn = document.getElementById('wasmBenchBtn') as HTMLButtonElement | null;
   if (!benchBtn) return;
 
-  benchBtn.addEventListener('click', async () => {
+  const runBenchmark = async (): Promise<void> => {
     if (!wasmSim) return;
     benchBtn.disabled = true;
     benchBtn.textContent = '⏳ Running…';
@@ -136,6 +148,9 @@ async function initWasm(): Promise<void> {
 
     benchBtn.disabled = false;
     benchBtn.textContent = '⚡ Benchmark';
+  };
+  benchBtn.addEventListener('click', () => {
+    runBenchmark().catch((err: unknown) => reportAppError('main', err));
   });
 }
 
@@ -244,7 +259,8 @@ window.setRenderer = (name: string): void => {
  */
 function bootApp(): void {
   restoreSimulationSeed();
-  initWasm();
+  // initWasm answers its own failures with the badge; a rejection here is a bug, so say so.
+  initWasm().catch((err: unknown) => reportAppError('main', err));
   renderModeButtons();
   renderSetpointPanels();
 
@@ -327,16 +343,19 @@ function bootApp(): void {
       console.warn('[main] field panel init skipped:', e);
     }
 
-    try {
-      // Lab sonification (#203 WS D). Constructs nothing without `?audio=1`, and
-      // even then waits for a user gesture before opening an AudioContext, so
-      // default boot is silent rather than merely quiet.
-      const labAudio = new LabAudio();
-      window.labAudio = labAudio;
-      initLabAudioBadge(labAudio);
-    } catch (e) {
-      console.warn('[main] lab audio init skipped:', e);
+    // Lab sonification (#203 WS D). Nothing is fetched or built without `?audio=1` (the mapping and
+    // the Web Audio graph are ~30 kB of source nobody else runs — #281), and even then it waits for
+    // a user gesture before opening an AudioContext, so default boot is silent rather than quiet.
+    if (labConfig().audio) {
+      import('./audio/lab-audio-boot')
+        .then(({ startLabAudio }) => startLabAudio(!labModeWantsAudioMuted()))
+        .catch((e: unknown) => console.warn('[main] lab audio init skipped:', e));
+    } else {
+      window.labAudio = offLabAudio(); // the hook always exists; it says "disabled"
     }
+
+    // Performance panel: Ctrl+Shift+D / window.openDebugPanel(); built from a lazy chunk on first use.
+    installDebugPanelEntry();
 
     try {
       // Analysis panel (#224 §4): a button + window.openAnalysis; uPlot and the
@@ -410,6 +429,11 @@ function bootApp(): void {
   }).catch((e) => {
     // Renderer failures hard-fail inside bootstrapVisualizer; this is the UI
     // wiring after it (bad #lab= link, panel init throw) — report, don't swallow.
+    if (!window.currentRenderer) {
+      // The renderer itself never came up (a throw before its own hard-fail card): nothing is drawing.
+      reportAppError('main', e, { fatal: true });
+      return;
+    }
     console.error('[main] post-boot UI wiring failed:', e);
     showBootWarning(`Some controls failed to initialise: ${e instanceof Error ? e.message : String(e)}`);
   });
@@ -432,7 +456,12 @@ function fdtdSliceNote(vis: NonNullable<typeof window.multiVisualizer>): string 
  * decode. Without a #lab2= hash this resolves on the next microtask.
  */
 function bootWhenConfigReady(): void {
-  initLabConfig().catch(() => undefined).then(bootApp);
+  initLabConfig()
+    // initLabConfig reports an unreadable share link itself; anything else must not stop the boot.
+    .catch((err: unknown) => { console.warn('[main] share-hash decode failed:', err); })
+    .then(bootApp)
+    // bootApp throwing leaves a half-wired page: say so, with Reload, rather than a blank canvas.
+    .catch((err: unknown) => reportAppError('main', err, { fatal: !window.currentRenderer }));
 }
 
 if (document.readyState === 'loading') {

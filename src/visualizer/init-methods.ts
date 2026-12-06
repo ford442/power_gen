@@ -9,9 +9,9 @@ import { heronLiquidInfo } from './heron-liquid-pass';
 import { kelvinLiquidInfo } from './kelvin-liquid-pass';
 import { mhdSliceInfo } from './mhd-slice-pass';
 import { DEPTH_FORMAT, WebGPUManager } from '../webgpu-manager';
+import { requestCanvasSync } from './canvas-sync';
 import { PipelineLayoutCache } from '../pipeline-layout-cache';
 import { PerformanceProfiler } from '../performance-profiler';
-import { DebugPanel } from '../debug-panel';
 import { MultiDeviceCamera } from '../multi-device-camera';
 import { SEG_LAYOUT_UNIFORM_BYTES } from '../seg-layout';
 import { telemetryHub } from '../telemetry-hub';
@@ -143,7 +143,7 @@ export async function initVisualizer(this: Host): Promise<void> {
       console.warn('[MultiDeviceVisualizer] SEG annotations init failed:', e);
     }
 
-    window.addEventListener('resize', () => this._syncCanvasSize());
+    window.addEventListener('resize', () => requestCanvasSync(this));
     this._observeCanvasLayout();
 
     // Show optimal settings hint
@@ -334,8 +334,9 @@ export async function bootGpuState(this: Host): Promise<void> {
     });
     await this.profiler.init();
 
-    // Initialize debug panel
-    this.debugPanel = new DebugPanel(this.profiler);
+    // The performance panel is built on first open (debug-panel-entry.ts): ~20 kB of DOM code that
+    // nothing needs before someone asks for it (#281).
+    this.debugPanel = null;
 
     // Initialize multi-device camera controller (for view transitions and matrix math)
     // Note: MultiDeviceCamera focuses on view transitions and matrix operations only.

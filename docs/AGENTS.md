@@ -562,6 +562,9 @@ switch; `#device-readout` is named `"<bench> readout"`.
 | `src/field-panel.ts` | Field panel on both renderers: probe readout ("simulated, not metrology"), slice / iso / particle controls, CPU \|B\| slice on WebGL2 and below `medium` |
 | `src/audio/*` | Lab sonification: pure telemetry→parameter mapping, Web Audio graph, header mute badge — [`LAB_AUDIO.md`](./LAB_AUDIO.md) |
 | `src/classroom/*` | Classroom delivery (lazy chunk from `main.ts`): service-worker registration + "Update available" prompt, Record control, lazy recorder (`window.recordBench`) — [`CLASSROOM.md`](./CLASSROOM.md) |
+| `src/app-error.ts`, `<script id="error-boundary">` in `src/index.html` | The error boundary: uncaught errors / rejections / failed lazy chunks show a message with Reload; `reportAppError()` for handled-but-visible failures — [`PERFORMANCE.md`](./PERFORMANCE.md#error-boundary) |
+| `src/debug-panel-entry.ts` | Opens the WebGPU performance panel on **Ctrl+Shift+D** / `window.openDebugPanel()`; the panel itself is a lazy chunk |
+| `scripts/perf.mjs`, `scripts/lib/perf-lib.mjs` | `npm run test:perf`: load / per-view FPS / memory / soak against a served production build — [`PERFORMANCE.md`](./PERFORMANCE.md) |
 | `scripts/vite-plugin-precache.mjs` | Build step: writes `dist/sw.js` (precache list + content-hash version) from `src/classroom/sw-template.js` — [`CLASSROOM.md`](./CLASSROOM.md) |
 | `src/camera-controller.ts` + `camera-touch.ts` / `camera-gestures.ts` | Camera input: mouse inline; touch / pen (orbit, pan, pinch, double-tap focus) in a lazy chunk — [`CLASSROOM.md`](./CLASSROOM.md#touch-camera) |
 | `src/wasm/seg-physics-bridge.ts` | Optional WASM step + zero-copy views |
@@ -704,6 +707,7 @@ Manual / agent checks:
 | [`SEG_EXPLAINER.md`](./SEG_EXPLAINER.md) | Guided learning / share links |
 | [`LAB_CONFIG.md`](./LAB_CONFIG.md) | LabConfig schema, precedence, `#lab2=` links, `.lab.json`, `window.lab` |
 | [`CLASSROOM.md`](./CLASSROOM.md) | Offline PWA + update prompt, touch gestures, video recording |
+| [`PERFORMANCE.md`](./PERFORMANCE.md) | Load cost, bundle budgets, FPS, memory / soak, error boundary, edge-case table, `npm run test:perf` |
 | [`LAB_AUDIO.md`](./LAB_AUDIO.md) | Lab sonification (`?audio=1`) |
 | [`EMBED.md`](./EMBED.md) | `?embed=1` postMessage protocol + origin allowlist, teacher console (`BroadcastChannel('seg-lab')`), `embed-demo.html` |
 | [`hardware_connection.md`](./hardware_connection.md) | Twin protocol |

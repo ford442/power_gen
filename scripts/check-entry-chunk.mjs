@@ -52,7 +52,17 @@ const LAZY = [
   { prefix: 'src/config/lab-file.ts', why: '.lab.json import / export' },
   { prefix: 'src/embed/', why: 'embed endpoint / teacher console — installed only under ?embed=1 / ?teacher=1' },
   { prefix: 'src/circuit/', why: 'Circuit Lab host, netlist compiler, ports, SPICE — loaded by ?circuit= / the Circuit button (#256)' },
-  { prefix: 'src/circuit-ui/', why: 'Circuit Lab wiring view, schematic, scope' }
+  { prefix: 'src/circuit-ui/', why: 'Circuit Lab wiring view, schematic, scope' },
+  { prefix: 'src/audio/', allow: ['src/audio/lab-audio-off.ts'], why: 'lab sonification — main.ts imports audio/lab-audio-boot.ts lazily, and only under ?audio=1; lab-audio-off.ts is the inert window.labAudio stub every other boot gets (#281)' },
+  {
+    prefix: 'src/debug-panel',
+    allow: ['src/debug-panel-entry.ts'],
+    why: 'performance panel — built on first Ctrl+Shift+D / window.openDebugPanel() (#281)'
+  },
+  ...['mock-serial', 'serial-line', 'bluetooth-uart', 'webusb-cdc'].map((name) => ({
+    prefix: `src/${name}-transport.ts`,
+    why: 'hardware link — HardwareBridge imports the one it needs when someone connects (#281)'
+  }))
 ];
 
 /** Lazy-only from the WebGPU chunk: loaded by the bench that needs them. */
@@ -67,7 +77,8 @@ const WEBGPU_LAZY = [
   { prefix: 'src/shaders/passes/mhd-slice-', why: 'MHD slice shaders — travel with the runtime' },
   { prefix: 'src/visualizer/fluid-surface-pass.ts', why: 'liquid surface pass — part of the liquid runtime' },
   { prefix: 'src/pipeline-layout/factories/fluid-surface-pipelines.ts', why: 'liquid surface pipelines — built by the surface pass, not a cache method' },
-  { prefix: 'src/shaders/passes/fluid-', why: 'liquid surface shaders — travel with the runtime' }
+  { prefix: 'src/shaders/passes/fluid-', why: 'liquid surface shaders — travel with the runtime' },
+  { prefix: 'src/debug-panel', allow: ['src/debug-panel-entry.ts'], why: 'performance panel — lazy chunk, opened by Ctrl+Shift+D (#281)' }
 ];
 
 function violation(mod, rules = LAZY) {

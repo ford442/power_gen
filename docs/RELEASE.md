@@ -118,6 +118,14 @@ status green for the production SHA**: `release-resolve.mjs` asks
 already live on production is not re-gated (every run rebuilds production), so
 the gate only stops a *change*. There is no bypass switch on purpose.
 
+## Performance and edge cases (#281)
+
+`npm run test:perf -- --url <preview URL> --check` measures the same deployed build the smoke
+just proved is the right commit: transfer and time to first frame (cold, warm, with the service
+worker), per-view FPS, and five cycles of heap / GPU-object counts — the numbers go into the State
+of the App next to the smoke result. Contract, gates and the edge-case table:
+[`PERFORMANCE.md`](./PERFORMANCE.md).
+
 ## The owner's real-GPU pass
 
 Software rendering says nothing about a real adapter. On a machine with Chrome
@@ -127,6 +135,11 @@ or Edge and a GPU:
 npm run test:smoke -- --url https://ford442.github.io/power_gen/preview/ --sha <commit> --project webgpu --real-gpu
 npm run release:report
 ```
+
+The frame-rate half of #281 is the same machine, the same session
+(`npm run test:perf -- --url <preview URL> --project webgpu --real-gpu --mode views`:
+overview ≥ 45 FPS, plus the per-bench floors for the named adapter —
+[`PERFORMANCE.md`](./PERFORMANCE.md#frame-rate-per-view)).
 
 `--real-gpu` drops the SwiftShader flags. `boot-webgpu` records the adapter
 (vendor, architecture, whether it is a fallback adapter), `__gpuErrors` is read

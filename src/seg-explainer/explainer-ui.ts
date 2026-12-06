@@ -6,6 +6,7 @@ import { explainerState } from './explainer-state';
 import { initLabTours, LAB_TOURS, type LabTourKey, type SEGTourPlayer } from './seg-tour-player';
 import { bootLiveFields } from '../config/lab-config';
 import { SEG_GLOSSARY } from './seg-glossary';
+import { reportAppError } from '../app-error';
 
 export interface ExplainerUIHandle {
   tour: SEGTourPlayer;
@@ -111,16 +112,15 @@ export function initExplainerUI(): ExplainerUIHandle {
   };
   bMult?.addEventListener('input', syncBMult);
 
-  layoutSearl?.addEventListener('click', async () => {
-    await window.setSEGLayout?.('searl');
-    window.setMode?.('seg');
-    setStatus('Layout: Searl 10/25/35');
-  });
-  layoutRoschin?.addEventListener('click', async () => {
-    await window.setSEGLayout?.('roschin');
-    window.setMode?.('seg');
-    setStatus('Layout: Roschin–Godin 12');
-  });
+  const pickLayout = (preset: string, label: string): void => {
+    (async () => {
+      await window.setSEGLayout?.(preset);
+      window.setMode?.('seg');
+      setStatus(`Layout: ${label}`);
+    })().catch((err: unknown) => reportAppError('explainer', err));
+  };
+  layoutSearl?.addEventListener('click', () => pickLayout('searl', 'Searl 10/25/35'));
+  layoutRoschin?.addEventListener('click', () => pickLayout('roschin', 'Roschin–Godin 12'));
 
   // Glossary list (compact)
   if (glossaryEl) {

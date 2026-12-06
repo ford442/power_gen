@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import wgslInclude from './src/shaders/vite-plugin-wgsl-include.js'
 import precache from './scripts/vite-plugin-precache.mjs'
 import buildStamp from './scripts/vite-plugin-build-stamp.mjs'
+import glslStrip from './scripts/vite-plugin-glsl-strip.mjs'
 import { simCoreSourceHash } from './scripts/sim-core-source-hash.mjs'
 
 // Relative base works on GitHub Pages (/power_gen/) and Contabo (/powergen/)
@@ -13,7 +14,7 @@ export default defineConfig({
   base,
   // precache: writes dist/sw.js for offline classroom boots (docs/CLASSROOM.md).
   // buildStamp: dist/version.json + <meta name="build-sha"> (#278); before precache, which skips version.json.
-  plugins: [wgslInclude(), buildStamp(), precache()],
+  plugins: [wgslInclude(), glslStrip(), buildStamp(), precache()],
   // Compared with sim_core_source_hash() in the loaded binary (src/wasm/index.ts):
   // a mismatch means the shipped sim_core.wasm predates these C++ sources.
   define: {

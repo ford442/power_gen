@@ -1,0 +1,34 @@
+{
+  "$comment": "Baselines for `npm run test:perf --check` (#281, docs/PERFORMANCE.md). profiles.<profile>.transfer.<renderer>.<scenario> is gzip-equivalent kB \u2014 deterministic, gated on any machine at baseline + 10 %. profiles.<profile>.ttff.<machine>.<renderer>.<scenario> is the median time to first frame in ms on ONE machine class (a hash of CPU model x count x platform, printed in every report) \u2014 gated only where an entry exists; a machine without one is reported 'not gated'. `local` = a server on this machine (vite preview), `deployed` = anything else. floors.<adapter> = per-bench FPS floors for a real GPU (--real-gpu --write-floors). Reseed after an intended change: `npm run test:perf -- --url <url> --mode load --runs 5 --write-baseline` (and `--project webgpu --runs 3`).",
+  "profiles": {
+    "local": {
+      "transfer": {
+        "webgl2": {
+          "cold": 352,
+          "warm": 6.2,
+          "warm-sw": 9.9
+        },
+        "webgpu": {
+          "cold": 466.8,
+          "warm": 6.2,
+          "warm-sw": 9.9
+        }
+      },
+      "ttff": {
+        "c06e630af4": {
+          "webgl2": {
+            "cold": 1020,
+            "warm": 893,
+            "warm-sw": 953
+          },
+          "webgpu": {
+            "cold": 1588,
+            "warm": 1497,
+            "warm-sw": 1344
+          }
+        }
+      }
+    }
+  },
+  "floors": {}
+}

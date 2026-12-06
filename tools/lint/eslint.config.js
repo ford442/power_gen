@@ -116,6 +116,17 @@ export default tseslint.config(
       eqeqeq: ['error', 'always', { null: 'ignore' }]
     }
   },
+  // test:perf: Node orchestration around functions that Playwright runs inside the page
+  // (`page.evaluate`, the init-script probes), so both sets of globals are in scope (#281).
+  {
+    files: ['scripts/perf.mjs', 'scripts/lib/perf-lib.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        GPUDevice: 'readonly', GPUBuffer: 'readonly', GPUTexture: 'readonly'
+      }
+    }
+  },
   // Dawn-in-Node tests (ADR-0020): scripts/lib/node-gpu.mjs installs the
   // WebGPU flag namespaces as globals before any of these run.
   {

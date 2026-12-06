@@ -1,5 +1,6 @@
 // Per-frame simulation update. GPU encode (scene + bloom) lives in
 // render-encode.ts — split out to keep this file under the 700-line cap.
+import { clampFrameDelta } from '../sim-rate-controller';
 import { updateFieldVolume } from './field-volume-drive';
 import { updateHeronLiquid } from './heron-liquid-pass';
 import { updateKelvinLiquid } from './kelvin-liquid-pass';
@@ -54,7 +55,7 @@ export const renderLoopMethods: ThisType<Host> & {
     // dt = 0. (The camera eases on performance.now(), so a focus transition
     // still settles.)
     const frozen = this.frozenTime != null;
-    const deltaTime = frozen ? 0 : (timestamp - this.lastFrameTime) / 1000;
+    const deltaTime = frozen ? 0 : clampFrameDelta((timestamp - this.lastFrameTime) / 1000);
     this.lastFrameTime = timestamp;
 
     if (timestamp % 500 < 20) {

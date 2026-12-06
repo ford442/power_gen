@@ -24,7 +24,6 @@
  *     module functions the class methods below delegate to. This file keeps
  *     the constructor, Connection Lifecycle and class-field declarations.
  */
-import { MockSerialTransport } from './mock-serial-transport';
 import * as protocol from './hardware-bridge-protocol';
 import {
   TWIN_MODES,
@@ -46,12 +45,8 @@ import {
   type HardwareTransport,
   type HardwareTransportKind
 } from './hardware-transport';
-import { SerialLineTransport } from './serial-line-transport';
-import { BluetoothUartTransport } from './bluetooth-uart-transport';
-import { WebUsbCdcTransport } from './webusb-cdc-transport';
 import { labConfig } from './config/lab-config';
 
-export { MockSerialTransport } from './mock-serial-transport';
 export { TWIN_MODES, type TwinMode, type FirmwareHello, parseFirmwareHello, normalizeTwinMode } from './hardware-protocol-shared';
 export type { HardwareTransport, HardwareTransportKind } from './hardware-transport';
 
@@ -453,8 +448,9 @@ export class HardwareBridge {
     this._forgetFirmware();
     this.sampleClock.reset();
     this.driveSent = { rpm: 0, mode: MODE_COAST, manual: false };
-    const transport = preBuilt ?? this._createTransport(kind);
+    let transport: HardwareTransport | null = preBuilt;
     try {
+      transport ??= await this._createTransport(kind);
       this._unsubTransport = [
         transport.onLine((line) => this._parseLine(line)),
         transport.onDrop((err) => this._onTransportDrop(err))
@@ -474,7 +470,7 @@ export class HardwareBridge {
     } catch (err) {
       for (const off of this._unsubTransport) off();
       this._unsubTransport = [];
-      try { await transport.close(); } catch { /* never opened */ }
+      try { await transport?.close(); } catch { /* never opened */ }
       this.transport = null;
       this.commandThrottleMs = this._configuredThrottleMs;
       this.lastError = (err as Error).message;
@@ -484,12 +480,18 @@ export class HardwareBridge {
     }
   }
 
-  private _createTransport(kind: HardwareTransportKind): HardwareTransport {
+  /**
+   * One lazy chunk per link: the page loads none of them until someone connects (a transport is
+   * 2–3 kB of Web Serial / Bluetooth / WebUSB / mock-board code that most visits never touch —
+   * #281). The first connect pays one small fetch; a failed fetch is a failed connect, reported
+   * like any other (`error` status + message), not a throw.
+   */
+  private async _createTransport(kind: HardwareTransportKind): Promise<HardwareTransport> {
     switch (kind) {
-      case 'mock': return new MockSerialTransport();
-      case 'bluetooth': return new BluetoothUartTransport();
-      case 'usb': return new WebUsbCdcTransport();
-      default: return new SerialLineTransport(this.baudRate);
+      case 'mock': return new (await import('./mock-serial-transport')).MockSerialTransport();
+      case 'bluetooth': return new (await import('./bluetooth-uart-transport')).BluetoothUartTransport();
+      case 'usb': return new (await import('./webusb-cdc-transport')).WebUsbCdcTransport();
+      default: return new (await import('./serial-line-transport')).SerialLineTransport(this.baudRate);
     }
   }
 
