@@ -24,6 +24,7 @@ import { buildLorentzSledMesh, LORENTZ } from '../../devices/quanta/lorentz-sled
 import { buildJumpingRingMesh, RING } from '../../devices/quanta/jumping-ring';
 import { dropTubeMeshFromState } from '../../devices/quanta/drop-tube';
 import { homeSolarMeshFromState } from '../../devices/quanta/home-solar';
+import { scooterMeshFromState } from '../../devices/quanta/e-scooter-mesh';
 import { advancePeltierAir, buildPeltierMesh, peltierMeshTemps } from '../../devices/core/peltier-mesh';
 
 const NO_PELTIER_AIR = [0, 0];
@@ -199,6 +200,11 @@ export function stepSimulation(viz, deltaTime, speed) {
         homeSolarBatteryW: device.physics.homeSolarBatteryW,
         homeSolarLoadW: device.physics.homeSolarLoadW,
         homeSolarGridW: device.physics.homeSolarGridW,
+        scooterSolarW: device.physics.scooterSolarW,
+        scooterAuxW: device.physics.scooterAuxW,
+        scooterGeneratorIndex: device.physics.scooterGeneratorIndex,
+        scooterBatteryW: device.physics.scooterBatteryW,
+        scooterMotorW: device.physics.scooterMotorW,
         simClock: viz.simClock,
         speedMult: speed
       });
@@ -420,6 +426,10 @@ if (device.id === 'seg') {
   } else if (drawMeshes && device.id === 'home-solar') {
   meshRenderer.drawPluginDevice(
     viewProj, pos, homeSolarMeshFromState(device.physics, viz.simClock ?? 0).cylinders(), renderOpts
+  );
+  } else if (drawMeshes && device.id === 'e-scooter') {
+  meshRenderer.drawPluginDevice(
+    viewProj, pos, scooterMeshFromState(device.physics, viz.simClock ?? 0).cylinders(), renderOpts
   );
   }
 

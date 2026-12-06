@@ -14,6 +14,7 @@ import { HALL } from '../../devices/quanta/hall-effect';
 import { RING } from '../../devices/quanta/jumping-ring';
 import { dropTubeParticleUniforms } from '../../devices/quanta/drop-tube';
 import { homeSolarParticleUniforms, homeSolarPacketPosition, HOME_SOLAR_SCENE } from '../../devices/quanta/home-solar';
+import { scooterParticleUniforms, scooterPacketPosition, SCOOTER_PIPES } from '../../devices/quanta/e-scooter-paths';
 import {
   integrateMagLev,
   integrateHomopolar,
@@ -110,6 +111,12 @@ export interface ParticleUniforms {
   homeSolarBatteryW?: number;
   homeSolarLoadW?: number;
   homeSolarGridW?: number;
+  /** E-scooter (mode 18) */
+  scooterSolarW?: number;
+  scooterAuxW?: number;
+  scooterGeneratorIndex?: number;
+  scooterBatteryW?: number;
+  scooterMotorW?: number;
 }
 
 interface SpawnParticle {
@@ -363,6 +370,10 @@ export function stepParticles(particles: Float32Array, u: ParticleUniforms): voi
       px = pos[0]; py = pos[1]; pz = pos[2];
       // Normalised speed u/u(0) along the duct: the WebGL2 shader tints by it.
       vx = pos[3]; vy = 0; vz = 0;
+    } else if (mode >= 18.0) {
+      // Mirrors posScooter in particle-compute.wgsl.
+      const pos = scooterPacketPosition(idx, phase, u.time, scooterParticleUniforms(u)) ?? [...SCOOTER_PIPES.controller];
+      px = pos[0]; py = pos[1]; pz = pos[2];
     } else if (mode >= 17.0) {
       // Mirrors posHomeSolar in particle-compute.wgsl.
       const pos = homeSolarPacketPosition(idx, phase, u.time, homeSolarParticleUniforms(u)) ?? [...HOME_SOLAR_SCENE.inverter];

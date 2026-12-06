@@ -14,6 +14,7 @@ import { lorentzSledPlugin } from './lorentz-sled.js';
 import { jumpingRingPlugin } from './jumping-ring.js';
 import { dropTubePlugin } from './drop-tube.js';
 import { homeSolarPlugin } from './home-solar.js';
+import { scooterPlugin } from './e-scooter.js';
 
 registerDevice(magneticLevitationPlugin);
 registerDevice(homopolarGeneratorPlugin);
@@ -26,3 +27,4 @@ registerDevice(lorentzSledPlugin);
 registerDevice(jumpingRingPlugin);
 registerDevice(dropTubePlugin);
 registerDevice(homeSolarPlugin);
+registerDevice(scooterPlugin);

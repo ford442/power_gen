@@ -306,6 +306,13 @@
         <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Energy-balance model — clear-sky sun, NOCT panel temperature, flat inverter efficiency, a lumped LFP pack (OCV(SoC) + one resistance). <strong>No</strong> shading, weather, season, inverter clipping, pack temperature or ageing: not a sizing tool.</div>
       </div>
 
+      <!-- E-scooter notes (Rider / Sun / Extra generator sliders are catalog setpoints above) -->
+      <div class="panel-section" id="e-scooter-controls" style="display:none;">
+        <h3>E-scooter energy</h3>
+        <div style="font-size:0.68rem;color:#0aa;line-height:1.4;">Amber pipes carry the 48 V bus to the hub; they turn green when the hub regenerates — packets peel off the rear tyre and run back to the battery. The front disc glows as the friction brake heats it; the battery cells fill with state of charge and warm toward orange. Pull the Rider slider below zero to brake: gentle braking is mostly regen, hard braking mostly heat.</div>
+        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Real time, so a ride loop moves SoC by a fraction of a percent. Energy model — BLDC hub as a DC equivalent, lumped NMC pack and temperatures, point-mass vehicle. <strong>No</strong> tyre slip, field weakening, switching-loss curves or ageing.</div>
+      </div>
+
       <!-- Lab field bus (ADR-0011) -->
       <div class="panel-section" id="field-coupling-section">
         <h3>Lab field coupling</h3>

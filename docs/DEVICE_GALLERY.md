@@ -736,6 +736,73 @@ cyan AC; their glow and the packet particles (`posHomeSolar` /
 part-load curves, real weather, latitude or season, pack temperature, ageing.
 An energy-balance teaching model, not a sizing tool. Tests: `npm run test:home-solar`.
 
+## e-scooter
+
+**E-Scooter Energy System** — `?` → *E-Scooter* in the device list (`shaderMode` 18, `wasmMode: null`).
+
+A commuter scooter's onboard generation and energy management, side-on and in
+real time: a 500 W-class hub motor in the rear wheel, a 13s4p NMC pack
+(≈ 48 V, 14 Ah, 0.67 kWh) under the deck, a 0.09 m² solar panel on the deck,
+the controller between them, and one optional extra generator.
+
+| Piece | Model |
+|-------|-------|
+| Vehicle | Point mass 100 kg (+ generator), Crr 0.012, CdA 0.55 m² (+ generator), grade m·g·sin θ, hub iron/bearing loss 0.15 N·m. No reverse, no tyre slip, no weight transfer |
+| Hub motor | BLDC as its DC equivalent: k_e = k_t = 0.63 V·s/rad, R = 0.18 Ω, 30 A; current capped by throttle, 98 % duty vs back-EMF and the pack's 30 A; flat 97 % controller |
+| Regen | Brake lever asks for up to 400 N. The hub takes what it can — ≤ 15 A, ≤ the pack's 10 A charge current, nothing above 98 % SoC (it still feeds the 6 W accessories), and no more than the k_e·ω / 2R maximum-power current, so it fades out near walking pace. A regen wheel (if fitted) takes the next share; the friction disc takes the rest as heat |
+| Battery | OCV(SoC) piecewise-linear NMC (3.0 … 4.2 V per cell), 0.12 Ω, coulomb counting with 99 % charge efficiency; lumped pack temperature (I²R in, 1.2 W/K out) |
+| Temperatures | Lumped pack, hub winding (copper + iron loss) and front brake disc (friction heat, 120 J/K — it visibly warms on a hard stop) |
+| Solar | Deck panel 0.09 m² × 21 % behind a 95 % MPPT; **Sun** setpoint (Auto = 800 W/m²) |
+| Rider | **Auto**: a 60 s loop — stop, go to drive × 25 km/h, a 6 % downhill held on regen, a stop sign, a 5 % climb — with a P + road-load feed-forward speed controller and a comfortable brake (≤ 35 % lever). The **Rider** setpoint pins throttle (+) or brake (−) on a flat road |
+
+**Extra generators** (`src/devices/quanta/e-scooter-generators.ts`,
+**Extra generator** setpoint): each row is a `ScooterGenerator` with its own
+mass, drag area, drag force and — if it brakes — the share of brake demand it
+absorbs. The plant charges all of it to the motor and the pack.
+
+| # | Generator | Where its energy comes from |
+|---|-----------|-----------------------------|
+| 0 | Deck solar only (Auto) | — |
+| 1 | Solar canopy, 0.4 m² | Sunlight; costs 0.15 m² of CdA, a net loss above ≈ 15 km/h |
+| 2 | Stem wind turbine, Ø 0.3 m | The scooter's own motion: actuator-disc Cp 0.30 / Ct 0.36, so its drag costs more than it returns — a net loss while riding |
+| 3 | Dedicated regen wheel | Braking only: ≤ 60 N at 75 %, after the hub, before the friction disc |
+| 4 | Human crank | The rider, ≈ 100 W at 75 % |
+| 5 | Petrol range extender | Fuel: 500 W on below 80 % SoC, off at 90 %; 15 % fuel → battery, fuel burned is tracked |
+
+To add one: append a row to `SCOOTER_GENERATORS` (its index is the setpoint
+value), raise the setpoint's `max` in `physics/devices.json`, add its hardware
+point to `SCOOTER_SCENE.generator` (`e-scooter-paths.ts`) and its feed point to
+`posScooter` in `particle-compute.wgsl` (`test:e-scooter` checks the two
+match), and draw it in `pushGenerator` (`e-scooter-mesh.ts`).
+
+**Files:** `e-scooter-plant.ts` (the model), `e-scooter-generators.ts` (the
+extension point), `e-scooter-paths.ts` (scene points, packet paths, particle
+uniforms — eager), `e-scooter-mesh.ts` (the mesh — a lazy chunk fetched on the
+bench's first draw, so the entry chunk carries only the plant), `e-scooter.ts`
+(the plugin).
+
+**Drawn:** rolling wheels (a marker segment shows the spin) over road dashes
+that scroll with distance (amber uphill, blue downhill); the battery cells lit
+to SoC with the active cell pulsing, tinting orange as the pack warms; the hub
+amber when motoring, green when regenerating, warming toward red; the front
+disc glowing as it heats, with sparks when the friction brake works; deck
+cells brightening with sun; the extra generator's hardware (canopy, spinning
+turbine, trailing wheel, crank, genset). Packet particles (`posScooter` /
+`scooterPacketPosition`) run deck → controller, generator → controller,
+controller ↔ battery and controller ↔ hub; under regen they peel off the rear
+tyre, spiral into the hub and run back.
+
+**Telemetry:** speed, SoC, pack V / A / temperature, hub power (+ motoring,
+− regen), regen power, deck solar, extra generator, friction brake heat,
+Wh recovered this trip, trip Wh/km, and the share of braking energy that
+reached the pack.
+
+**Not modelled:** tyre slip, weight transfer, the motor's d-q dynamics and
+field weakening, switching losses vs load, cell spread, ageing, cold-weather
+capacity, wind. Real time, so one ride loop moves SoC by a fraction of a
+percent and the pack warms slowly. Not a design tool.
+Tests: `npm run test:e-scooter`.
+
 ## Roadmap (candidate devices)
 
 | Device | Status | Notes |
@@ -750,6 +817,7 @@ An energy-balance teaching model, not a sizing tool. Tests: `npm run test:home-s
 | Hall-effect sensor bench | **Live** (`hall`) | WASM I·B→Hall-voltage model (`SimMode=10`) + JS fallback; pairs with homopolar/Halbach |
 | Thomson jumping ring | **Live** (`jumping-ring`) | WASM coupled L–M(h) RK4 ODE with ring mass/gravity (`SimMode=12`) + JS fallback; pairs with transformer. Lenz's law as motion — no projectile, no thermal model |
 | Lenz drop tube | **Live** (`drop-tube`) | JS-only algebraic eddy drag (`wasmMode: null`): point dipole in a thin-walled tube, `v_t = m·g/k`, exact exponential step. Lenz's law as braking — not a brake-design tool, not a launcher, no thermal model |
+| Electric scooter energy system | **Live** (`e-scooter`) | JS-only, real time: hub regen vs friction brake, NMC pack, deck solar, pluggable extra generators (`SCOOTER_GENERATORS`) |
 | Quanta product mockups | Blocked | Awaiting product specs |
 
 ### Cross-device coupling (not new devices)

@@ -83,6 +83,7 @@ export { createPulseCoilPhysicsState, stepPulseCoilPhysics } from './src/devices
 export { createHalbachVizPhysicsState, stepHalbachVizPhysics } from './src/devices/quanta/halbach-viz.ts';
 export { createDropTubePhysicsState, stepDropTubePhysics } from './src/devices/quanta/drop-tube.ts';
 export { createHomeSolarPhysicsState, stepHomeSolarPhysics } from './src/devices/quanta/home-solar.ts';
+export { createScooterPhysicsState, stepScooterPhysics } from './src/devices/quanta/e-scooter-plant.ts';
 export { createDevicePhysicsState, stepDevicePhysics } from './src/renderers/shared/device-physics.ts';
 export { DEVICE_CATALOG } from './generated/device-catalog.ts';
 export * from './src/session/plant-snapshot.ts';
@@ -118,6 +119,7 @@ const PLANTS = {
   'jumping-ring': plugin('createJumpingRingPhysicsState', 'stepJumpingRingPhysics'),
   'drop-tube': plugin('createDropTubePhysicsState', 'stepDropTubePhysics'),
   'home-solar': plugin('createHomeSolarPhysicsState', 'stepHomeSolarPhysics'),
+  'e-scooter': plugin('createScooterPhysicsState', 'stepScooterPhysics'),
 };
 
 /**

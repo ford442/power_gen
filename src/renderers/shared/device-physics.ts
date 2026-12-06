@@ -362,6 +362,71 @@ export interface HomeSolarPhysicsExtension {
   homeSolarForecastKwh?: number;
 }
 
+/**
+ * E-scooter (devices/quanta/e-scooter*.ts) — hub motor with regen, NMC pack,
+ * deck solar and one optional extra generator. JS-only, real time.
+ */
+export interface ScooterPhysicsExtension {
+  /** Ground speed, m/s / km/h. */
+  scooterSpeedMps?: number;
+  scooterSpeedKmh?: number;
+  /** Battery state of charge, 0..1. */
+  scooterSoc?: number;
+  /** Position in the Auto ride loop, s. */
+  scooterCycleS?: number;
+  /** Pinned rider command (−1 brake … +1 throttle); null = the Auto ride. */
+  scooterRiderSetpoint?: number | null;
+  /** Pinned irradiance, W/m²; null = Auto (clear sky). */
+  scooterSunSetpointWm2?: number | null;
+  /** Pinned extra generator (SCOOTER_GENERATORS index); null = none. */
+  scooterGeneratorSetpoint?: number | null;
+  /** Generator in effect (index). */
+  scooterGeneratorIndex?: number;
+  /** Rider command in effect, −1..1. */
+  scooterRiderCmd?: number;
+  /** Road grade, % (+ uphill). */
+  scooterGradePct?: number;
+  /** Irradiance in effect, W/m². */
+  scooterIrradianceWm2?: number;
+  /** Pack terminal voltage, V. */
+  scooterBatteryV?: number;
+  /** Pack current, A (+ charging). */
+  scooterBatteryA?: number;
+  /** Pack power, W (+ charging). */
+  scooterBatteryW?: number;
+  /** Lumped temperatures, °C. */
+  scooterBatteryTempC?: number;
+  scooterMotorTempC?: number;
+  scooterDiscTempC?: number;
+  /** Hub phase current, A (+ motoring, − regen). */
+  scooterMotorA?: number;
+  /** Hub power at the bus, W (+ motoring, − regen). */
+  scooterMotorW?: number;
+  /** Braking energy reaching the bus (hub + regen wheel), W. */
+  scooterRegenW?: number;
+  /** Deck solar at the bus, W. */
+  scooterSolarW?: number;
+  /** Extra generator at the bus, W. */
+  scooterAuxW?: number;
+  /** Extra generator's drag × speed, W. */
+  scooterAuxDragW?: number;
+  /** Friction brake heat, W, and force, N. */
+  scooterBrakeHeatW?: number;
+  scooterFrictionN?: number;
+  /** Trip: distance m, net battery Wh out, Wh recovered, brake energy J. */
+  scooterDistanceM?: number;
+  scooterNetWh?: number;
+  scooterRecoveredWh?: number;
+  scooterBrakeJ?: number;
+  /** Trip consumption, Wh/km (net of everything charged). */
+  scooterWhPerKm?: number;
+  /** Trip share of braking energy that reached the pack, 0..1. */
+  scooterRegenEff?: number;
+  /** Range extender running / fuel burned, g. */
+  scooterIceOn?: boolean;
+  scooterFuelG?: number;
+}
+
 /** Full per-device physics plant state (built-in + plugin extensions). */
 export type DevicePhysicsState = BaseDevicePhysicsState &
   Partial<MaglevPhysicsExtension> &
@@ -375,7 +440,8 @@ export type DevicePhysicsState = BaseDevicePhysicsState &
   Partial<HallPhysicsExtension> &
   Partial<LorentzSledPhysicsExtension> &
   Partial<DropTubePhysicsExtension> &
-  Partial<HomeSolarPhysicsExtension>;
+  Partial<HomeSolarPhysicsExtension> &
+  Partial<ScooterPhysicsExtension>;
 
 export interface CreateDevicePhysicsOpts {
   heronLayout?: HeronLayout;

@@ -1195,6 +1195,289 @@
           "digits": 1
         }
       }
+    },
+    {
+      "id": "e-scooter",
+      "label": "E-Scooter Energy System",
+      "category": "quanta",
+      "chrome": {
+        "emoji": "🛴",
+        "label": "E-Scooter",
+        "sort": 17
+      },
+      "shaderMode": 18,
+      "wasmMode": null,
+      "telemetryKeys": [
+        "scooterSpeedKmh",
+        "scooterSoc",
+        "scooterBatteryV",
+        "scooterBatteryA",
+        "scooterBatteryTempC",
+        "scooterMotorW",
+        "scooterRegenW",
+        "scooterSolarW",
+        "scooterAuxW",
+        "scooterBrakeHeatW",
+        "scooterRecoveredWh",
+        "scooterWhPerKm",
+        "scooterRegenEff"
+      ],
+      "fidelity": "JS-only, real time: point-mass vehicle, BLDC hub as a DC equivalent with limited regen and a friction brake, lumped NMC pack and temperatures, deck solar + one extra generator",
+      "state": {
+        "plant": null,
+        "fields": [
+          {
+            "key": "scooterSpeedMps",
+            "cpp": null
+          },
+          {
+            "key": "scooterSoc",
+            "cpp": null
+          },
+          {
+            "key": "scooterCycleS",
+            "cpp": null
+          },
+          {
+            "key": "scooterRiderSetpoint",
+            "cpp": null,
+            "type": "nullable"
+          },
+          {
+            "key": "scooterSunSetpointWm2",
+            "cpp": null,
+            "type": "nullable"
+          },
+          {
+            "key": "scooterGeneratorSetpoint",
+            "cpp": null,
+            "type": "nullable"
+          },
+          {
+            "key": "scooterBatteryTempC",
+            "cpp": null
+          },
+          {
+            "key": "scooterMotorTempC",
+            "cpp": null
+          },
+          {
+            "key": "scooterDiscTempC",
+            "cpp": null
+          },
+          {
+            "key": "scooterDistanceM",
+            "cpp": null
+          },
+          {
+            "key": "scooterNetWh",
+            "cpp": null
+          },
+          {
+            "key": "scooterRecoveredWh",
+            "cpp": null
+          },
+          {
+            "key": "scooterBrakeJ",
+            "cpp": null
+          },
+          {
+            "key": "scooterIceOn",
+            "cpp": null,
+            "type": "bool"
+          },
+          {
+            "key": "scooterFuelG",
+            "cpp": null
+          },
+          {
+            "key": "scooterSpeedKmh",
+            "cpp": null
+          },
+          {
+            "key": "scooterRiderCmd",
+            "cpp": null
+          },
+          {
+            "key": "scooterGradePct",
+            "cpp": null
+          },
+          {
+            "key": "scooterIrradianceWm2",
+            "cpp": null
+          },
+          {
+            "key": "scooterGeneratorIndex",
+            "cpp": null
+          },
+          {
+            "key": "scooterBatteryV",
+            "cpp": null
+          },
+          {
+            "key": "scooterBatteryA",
+            "cpp": null
+          },
+          {
+            "key": "scooterBatteryW",
+            "cpp": null
+          },
+          {
+            "key": "scooterMotorA",
+            "cpp": null
+          },
+          {
+            "key": "scooterMotorW",
+            "cpp": null
+          },
+          {
+            "key": "scooterRegenW",
+            "cpp": null
+          },
+          {
+            "key": "scooterSolarW",
+            "cpp": null
+          },
+          {
+            "key": "scooterAuxW",
+            "cpp": null
+          },
+          {
+            "key": "scooterAuxDragW",
+            "cpp": null
+          },
+          {
+            "key": "scooterBrakeHeatW",
+            "cpp": null
+          },
+          {
+            "key": "scooterFrictionN",
+            "cpp": null
+          },
+          {
+            "key": "scooterWhPerKm",
+            "cpp": null
+          },
+          {
+            "key": "scooterRegenEff",
+            "cpp": null
+          },
+          {
+            "key": "energyLevel",
+            "cpp": null
+          }
+        ]
+      },
+      "setpoints": [
+        {
+          "id": "scooterRider",
+          "label": "Rider throttle / brake",
+          "min": -1,
+          "max": 1,
+          "step": 0.05,
+          "unit": "",
+          "digits": 2,
+          "stateKey": "scooterRiderSetpoint",
+          "liveKey": "scooterRiderCmd",
+          "releasable": true,
+          "note": "+ throttle, − brake (hub regen first, friction disc for the rest), flat road. Auto: a 60 s ride loop at up to drive × 25 km/h."
+        },
+        {
+          "id": "scooterSun",
+          "label": "Sun on the panels",
+          "min": 0,
+          "max": 1100,
+          "step": 10,
+          "unit": "W/m²",
+          "digits": 0,
+          "stateKey": "scooterSunSetpointWm2",
+          "liveKey": "scooterIrradianceWm2",
+          "releasable": true,
+          "note": "Irradiance on the deck panel (and canopy if fitted). Auto: 800 W/m²."
+        },
+        {
+          "id": "scooterGenerator",
+          "label": "Extra generator",
+          "min": 0,
+          "max": 5,
+          "step": 1,
+          "unit": "",
+          "digits": 0,
+          "stateKey": "scooterGeneratorSetpoint",
+          "liveKey": "scooterGeneratorIndex",
+          "releasable": true,
+          "note": "0 none · 1 solar canopy · 2 stem turbine (net loss) · 3 regen wheel (braking only) · 4 human crank · 5 petrol range extender. Auto: 0."
+        }
+      ],
+      "telemetry": {
+        "scooterSpeedKmh": {
+          "label": "v",
+          "unit": "km/h",
+          "digits": 1
+        },
+        "scooterSoc": {
+          "label": "SoC",
+          "unit": "%",
+          "scale": 100,
+          "digits": 2
+        },
+        "scooterBatteryV": {
+          "label": "V_batt",
+          "unit": "V",
+          "digits": 1
+        },
+        "scooterBatteryA": {
+          "label": "I_batt",
+          "unit": "A",
+          "digits": 1
+        },
+        "scooterBatteryTempC": {
+          "label": "T_pack",
+          "unit": "°C",
+          "digits": 1
+        },
+        "scooterMotorW": {
+          "label": "P_hub",
+          "unit": "W",
+          "digits": 0
+        },
+        "scooterRegenW": {
+          "label": "P_regen",
+          "unit": "W",
+          "digits": 0
+        },
+        "scooterSolarW": {
+          "label": "P_solar",
+          "unit": "W",
+          "digits": 1
+        },
+        "scooterAuxW": {
+          "label": "P_gen",
+          "unit": "W",
+          "digits": 0
+        },
+        "scooterBrakeHeatW": {
+          "label": "P_friction",
+          "unit": "W",
+          "digits": 0
+        },
+        "scooterRecoveredWh": {
+          "label": "E_regen",
+          "unit": "Wh",
+          "digits": 2
+        },
+        "scooterWhPerKm": {
+          "label": "Wh/km",
+          "unit": "Wh/km",
+          "digits": 1
+        },
+        "scooterRegenEff": {
+          "label": "η_regen",
+          "unit": "%",
+          "scale": 100,
+          "digits": 0
+        }
+      }
     }
   ]
 }
