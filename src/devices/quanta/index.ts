@@ -13,6 +13,7 @@ import { hallPlugin } from './hall-effect.js';
 import { lorentzSledPlugin } from './lorentz-sled.js';
 import { jumpingRingPlugin } from './jumping-ring.js';
 import { dropTubePlugin } from './drop-tube.js';
+import { homeSolarPlugin } from './home-solar.js';
 
 registerDevice(magneticLevitationPlugin);
 registerDevice(homopolarGeneratorPlugin);
@@ -24,3 +25,4 @@ registerDevice(hallPlugin);
 registerDevice(lorentzSledPlugin);
 registerDevice(jumpingRingPlugin);
 registerDevice(dropTubePlugin);
+registerDevice(homeSolarPlugin);

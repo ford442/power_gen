@@ -95,6 +95,7 @@ CSV column names live with the key in
 | `lorentz-sled` | `lorentzSledVms` (m/s), `lorentzCurrentA` (A), `lorentzFieldT` (T), `lorentzForceN` (N), `lorentzPositionM` (m) | `lorentz_sled_vms`, … |
 | `jumping-ring` | `ringHeightM` (m), `ringCurrentA` (A), `ringPrimaryIA` (A), `ringForceN` (N), `ringCouplingK` | `ring_height_m`, … |
 | `drop-tube` | `dropTubeVMps` (m/s), `dropTubeTerminalVMps` (m/s; `NaN` at σ = 0), `dropTubeDragN` (N), `dropTubeEddyIA` (A), `dropTubeDepthM` (m) | `drop_tube_v_mps`, … |
+| `home-solar` | `homeSolarPvW` (W, AC), `homeSolarSoc` (0..1, shown %), `homeSolarBatteryV` (V), `homeSolarBatteryA` (A, + charging), `homeSolarLoadW` (W), `homeSolarGridW` (W, + import), `homeSolarEfficiency` (0..1), `homeSolarYieldKwh` (kWh since midnight), `homeSolarForecastKwh` (kWh, whole day at this clarity) | `home_solar_pv_w`, … |
 
 `seg` is the one exception: its `telemetryKeys` (`rpm`, `omega`, `voltage`, …)
 live on `SegOperatorTelemetry` (`snap.seg`), not on `snap.devices.seg` — the two

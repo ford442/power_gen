@@ -52,7 +52,9 @@ export const DEVICE_PARTICLE_BUDGETS: Record<string, TierBudget> = {
   // A narrow bench: two eddy loops, a wake and a few field loops read at well
   // under the jumping ring's count, and the 16th bench should not raise the
   // overview particle total more than it has to.
-  'drop-tube': { high: 2400, medium: 1500, low: 900, critical: 450 }
+  'drop-tube': { high: 2400, medium: 1500, low: 900, critical: 450 },
+  // Packets along four pipes; a sparse stream reads as flow.
+  'home-solar': { high: 3000, medium: 2000, low: 1100, critical: 550 }
 };
 
 /** Core / legacy ids that use DEFAULT_CORE when not listed above. */

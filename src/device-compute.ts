@@ -10,6 +10,7 @@ import { VDG_V_BREAK } from './devices/quanta/van-de-graaff';
 import { HALL } from './devices/quanta/hall-effect';
 import { RING } from './devices/quanta/jumping-ring';
 import { dropTubeParticleUniforms } from './devices/quanta/drop-tube';
+import { homeSolarParticleUniforms } from './devices/quanta/home-solar';
 import { advanceMhdTravel } from './devices/core/mhd-parcels';
 import { KELVIN_CONSTANTS } from '../generated/physics-constants';
 import { advancePeltierAir } from './devices/core/peltier-mesh';
@@ -143,6 +144,8 @@ class DeviceComputeManager {
         p2 = Math.min(1, (physicsState.ringCouplingK ?? 0) / RING.couplingK0);
       } else if (physicsState.deviceId === 'drop-tube') {
         [p0, p1, p2, p3] = dropTubeParticleUniforms(physicsState);
+      } else if (physicsState.deviceId === 'home-solar') {
+        [p0, p1, p2, p3] = homeSolarParticleUniforms(physicsState);
       }
     }
 

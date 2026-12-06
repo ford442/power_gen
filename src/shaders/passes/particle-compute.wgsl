@@ -404,6 +404,35 @@ fn posDropTube(phase: f32, t: f32, idx: u32) -> vec3f {
   return vec3f(rr * st * cos(ph), yMag + rr * cos(th), rr * st * sin(ph));
 }
 
+/// Mode 17 — home solar: energy packets along the four pipes (panel → inverter,
+/// inverter ↔ battery, inverter → house, grid ↔ house). physics0..3 are the
+/// normalised PV, battery (signed: + charging), load and grid (signed: +
+/// import) flows; a packet moves with its pipe's sign at a speed set by its
+/// size. Idle pipes park their packets inside the inverter. Scene points
+/// mirror HOME_SOLAR_SCENE in devices/quanta/home-solar.ts (render units).
+fn posHomeSolar(phase: f32, t: f32, idx: u32) -> vec3f {
+  let pipe = idx % 4u;
+  let flows = vec4f(uniforms.physics0, uniforms.physics1, uniforms.physics2, uniforms.physics3);
+  let f = flows[pipe];
+  let panel = vec3f(-10.0, 4.0, 0.0);
+  let inverter = vec3f(0.0, 1.5, 5.0);
+  let battery = vec3f(9.0, 0.8, 5.0);
+  let house = vec3f(0.0, 1.5, -8.0);
+  let grid = vec3f(11.0, 1.5, -8.0);
+  if (abs(f) < 0.01) {
+    return inverter;
+  }
+  var a = panel;
+  var b = inverter;
+  if (pipe == 1u) { a = inverter; b = battery; }
+  else if (pipe == 2u) { a = inverter; b = house; }
+  else if (pipe == 3u) { a = grid; b = house; }
+  var u = fract(phase + t * (0.15 + 0.6 * abs(f)));
+  if (f < 0.0) { u = 1.0 - u; }
+  let wob = 0.12 * sin(f32(idx) * 1.7 + t * 3.0);
+  return mix(a, b, u) + vec3f(0.0, 0.25 + wob, 0.0);
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let idx = id.x;
@@ -451,6 +480,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     newPos = posJumpingRing(phase, t, idx);
   } else if (m == MODE_DROP_TUBE) {
     newPos = posDropTube(phase, t, idx);
+  } else if (m == MODE_HOME_SOLAR) {
+    newPos = posHomeSolar(phase, t, idx);
   } else {
     newPos = posMagLev(phase, t, idx);
   }

@@ -1101,6 +1101,100 @@
           "digits": 3
         }
       }
+    },
+    {
+      "id": "home-solar",
+      "label": "Home Solar + Battery",
+      "category": "quanta",
+      "chrome": { "emoji": "🏠", "label": "Home Solar", "sort": 16 },
+      "shaderMode": 17,
+      "wasmMode": null,
+      "telemetryKeys": ["homeSolarPvW", "homeSolarSoc", "homeSolarBatteryV", "homeSolarBatteryA", "homeSolarLoadW", "homeSolarGridW", "homeSolarEfficiency", "homeSolarYieldKwh", "homeSolarForecastKwh"],
+      "fidelity": "JS-only energy balance: clear-sky sun × clarity, NOCT panel temperature, flat inverter η, lumped LFP pack (OCV(SoC) + R); a compressed 2-minute day",
+      "state": {
+        "plant": null,
+        "fields": [
+          { "key": "homeSolarHour", "cpp": null },
+          { "key": "homeSolarSoc", "cpp": null },
+          { "key": "homeSolarLoadSetpointW", "cpp": null, "type": "nullable" },
+          { "key": "homeSolarClarity", "cpp": null },
+          { "key": "homeSolarIrradianceWm2", "cpp": null },
+          { "key": "homeSolarPvW", "cpp": null },
+          { "key": "homeSolarLoadW", "cpp": null },
+          { "key": "homeSolarBatteryW", "cpp": null },
+          { "key": "homeSolarGridW", "cpp": null },
+          { "key": "homeSolarBatteryV", "cpp": null },
+          { "key": "homeSolarBatteryA", "cpp": null },
+          { "key": "homeSolarEfficiency", "cpp": null },
+          { "key": "homeSolarYieldKwh", "cpp": null },
+          { "key": "homeSolarForecastKwh", "cpp": null },
+          { "key": "energyLevel", "cpp": null }
+        ]
+      },
+      "setpoints": [
+        {
+          "id": "homeSolarLoad",
+          "label": "House load",
+          "min": 0,
+          "max": 6000,
+          "step": 50,
+          "unit": "W",
+          "digits": 0,
+          "stateKey": "homeSolarLoadSetpointW",
+          "liveKey": "homeSolarLoadW",
+          "releasable": true,
+          "note": "Pins the household demand; Auto follows a daily profile (base load + morning and evening peaks). The drive slider sets sky clarity (overcast … clear)."
+        }
+      ],
+      "telemetry": {
+        "homeSolarPvW": {
+          "label": "P_pv",
+          "unit": "W",
+          "digits": 0
+        },
+        "homeSolarSoc": {
+          "label": "SoC",
+          "unit": "%",
+          "scale": 100,
+          "digits": 0
+        },
+        "homeSolarBatteryV": {
+          "label": "V_batt",
+          "unit": "V",
+          "digits": 1
+        },
+        "homeSolarBatteryA": {
+          "label": "I_batt",
+          "unit": "A",
+          "digits": 1
+        },
+        "homeSolarLoadW": {
+          "label": "P_load",
+          "unit": "W",
+          "digits": 0
+        },
+        "homeSolarGridW": {
+          "label": "P_grid",
+          "unit": "W",
+          "digits": 0
+        },
+        "homeSolarEfficiency": {
+          "label": "η_sys",
+          "unit": "%",
+          "scale": 100,
+          "digits": 1
+        },
+        "homeSolarYieldKwh": {
+          "label": "E_today",
+          "unit": "kWh",
+          "digits": 2
+        },
+        "homeSolarForecastKwh": {
+          "label": "E_day est.",
+          "unit": "kWh",
+          "digits": 1
+        }
+      }
     }
   ]
 }

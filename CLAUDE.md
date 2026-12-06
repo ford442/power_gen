@@ -75,7 +75,8 @@ Details: docs/AGENTS.md → Language strategy. Shaders: **docs/SHADERS.md**.
 
 Registered core ids: `seg`, `heron`, `kelvin`, `solar`, `peltier`, `mhd`
 (+ Quanta plugins: `maglev`, `homopolar`, `halbach-viz`, `pulse-coil`,
-`transformer`, `vdg`, `hall`, `lorentz-sled`, `jumping-ring`, `drop-tube`).
+`transformer`, `vdg`, `hall`, `lorentz-sled`, `jumping-ring`, `drop-tube`,
+`home-solar`).
 WASM plants: `physics/devices.json` `wasmMode` (codegen `enum SimMode`). Shader
 slots are a separate `shaderMode` namespace — see docs/MODE_MATRIX.md.
 
@@ -152,6 +153,7 @@ npm run test:firmware-safety # coil lock-on test + v3 hello + BLE link watchdog,
 npm run test:audio    # sonification mapping bounds (silent by default)
 npm run test:props    # per-device glTF CAD: budgets, winding, per-bench switches
 npm run test:lab-mode # labMode preset precedence + catalog setpoints + focus announcement
+npm run test:home-solar # home PV + LFP battery: sun, NOCT, OCV, PV + grid = load + battery, day vs forecast
 npm run test:drop-tube # drop-tube k / end taper / loops vs quadrature, transit vs RK4
 npm run test:hartmann # MHD duct: analytic Hartmann profile (TS vs C++), timeline parcels, Ha range (docs/FLUIDS.md)
 npm run test:ir-view  # IR view: the ramp's three copies, lumped bodies from the catalog, which bench has a model, every mesh shader's switch
