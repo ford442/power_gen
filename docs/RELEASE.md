@@ -145,3 +145,73 @@ overview ≥ 45 FPS, plus the per-bench floors for the named adapter —
 (vendor, architecture, whether it is a fallback adapter), `__gpuErrors` is read
 after every bench, and every bench has a screenshot. A run on a software
 adapter shows `isFallbackAdapter: true`.
+
+# Promotion, rollback and the service worker (#282)
+
+**Owner:** the repository owner (ford442), who is the only person with Pages / tag rights. Nobody else promotes.
+
+## How production is chosen
+
+`scripts/release-resolve.mjs` picks the production ref in this order: a dispatch `production_ref`, then the **newest stable tag**
+(`^v\d+(\.\d+)*$`, so `-rc` tags never reach production), then `config/release.json`. **Every** Pages run
+rebuilds production this way, including the run started by a merge to `main`. So a dispatch on its own is
+temporary: the next `main` deploy puts the newest stable tag back.
+
+## Promotion
+
+1. `main` has a green `Validate` and preview has a green `release-smoke/preview` for commit `<sha>`.
+2. `git tag v1.0.0-rc.N <sha> && git push origin v1.0.0-rc.N`. The RC tag does not move production.
+3. Deploy the RC to preview, then smoke and perf it:
+   `gh workflow run static.yml -f preview_ref=v1.0.0-rc.N`, then
+   `npm run test:smoke -- --url https://ford442.github.io/power_gen/preview/ --sha <sha> --wait 600` and
+   `npm run test:perf -- --url https://ford442.github.io/power_gen/preview/ --check`.
+   Any code change after this point means a new RC.
+4. Go / no-go: all items below are ticked, then `git tag v1.0.0 <same sha> && git push origin v1.0.0`.
+5. `curl -s https://ford442.github.io/power_gen/version.json` must show `<sha>`. Then run the smoke against `https://ford442.github.io/power_gen/`.
+6. `gh release create v1.0.0 --notes-file <notes>`. The notes include the rollback ref and command.
+
+### Go / no-go checklist
+- [ ] `v1.0.0` and the accepted RC point at the same SHA, and that SHA has a green `Validate`.
+- [ ] Preview smoke green (both projects), perf `--check` green, the owner's real-GPU pass done.
+- [ ] Clean-clone `npm ci && npm run release:build` exits 0.
+- [ ] Rollback ref written in the release notes and the rehearsal recorded.
+
+## Rollback
+
+**Triggers:** a production smoke goes red; a boot failure, blank canvas or GPU errors on a real adapter; a wrong `version.json` SHA; a broken share-link format; or any data-loss bug in snapshots or `.lab.json`.
+
+**Rollback ref:** the previous production. For `v1.0.0` that is `cc18a4747c9daa433977084bbf8c380b2711b23b`.
+
+```bash
+gh workflow run static.yml -f production_ref=cc18a4747c9daa433977084bbf8c380b2711b23b
+```
+
+That restores production on the next run. **To make it stick**, also take away the reason the next run would
+redeploy the bad build: delete the bad tag (`git push origin :refs/tags/v1.0.0`; the GitHub release keeps
+its notes as a draft), or set `production` in `config/release.json` and remove the tag. The rollback ref needs a green `Validate` and
+a green `release-smoke/preview`. `cc18a47` was already live, so it is exempt (see *CI* above).
+
+**Expected time to restore** (fresh visitors): one Pages run, about the length of a `static.yml` deploy,
+plus Pages CDN propagation of up to about 10 min. The rehearsal records the measured figure. Check with `curl …/version.json`.
+
+## Service worker: who sees a rollback, and when
+
+The worker deliberately never calls `skipWaiting()` on its own (`src/classroom/sw-template.js`). A returning
+visitor keeps the build they have until they click **Reload** on "Update available", or close every tab of
+the site. That is true for a rollback too.
+
+**Decision: no emergency `skipWaiting` release.** The only bad builds a rollback would fix are ones that
+are already live, and their worker is the one that decides. A forced take-over can only be shipped in the *next* build,
+so it cannot rescue a visitor stuck on a bad one. It would also reload pages mid-session for everyone. Instead:
+
+- Fresh visitors and anyone who clicks Reload get the rolled-back build as soon as Pages serves it.
+- Tell affected users (release notes, issue): "Click **Reload** on the update prompt, or close every tab of the site and open it again.
+  If the page will not load at all, open it once with `?offline=0` (same as `?sw=0`), which removes the worker in that browser."
+
+## Rehearsal record
+
+| Step | Ref / SHA | Fresh browser | Returning browser | Time to restore |
+|---|---|---|---|---|
+| deploy RC to preview | _pending_ | | | |
+| roll back | _pending_ | | | |
+| roll forward | _pending_ | | | |
