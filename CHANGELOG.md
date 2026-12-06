@@ -1,0 +1,29 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/). Versions: SemVer, tags `v*`.
+Production serves the newest stable `v*` tag (`docs/RELEASE.md`).
+
+## [1.0.0] — unreleased (release candidate pending, #282)
+
+First tagged release. Before this, production was `cc18a47` (`config/release.json`), which is the first rollback target.
+
+### Features
+- Sixteen generator / physics benches: the core `seg`, `heron`, `kelvin`, `solar`, `peltier` and `mhd`, plus the Quanta benches. Fidelity varies by bench: SEG is the most detailed, and some benches are mostly illustrative (`docs/AGENTS.md`).
+- WebGPU renderer (WGSL) with PBR, the IR view (`?thermal=1`), the MLS-MPM liquid for Heron and the MHD lattice-Boltzmann slice.
+- Optional C++/WASM plant (`?wasmPhysics=1`), Circuit Lab (MNA solver), snapshots, experiments, the analysis panel and telemetry CSV export.
+- Showroom / Lab / Twin modes, `#lab2=` share links and `.lab.json` drop.
+- Digital twin over mock / Web Serial / Web Bluetooth / WebUSB, with EKF estimation and calibration (ADR-0019).
+- Offline use through a service worker, plus a classroom embed.
+
+### Browser support
+- **WebGPU is required** for the default page: current Chrome or Edge, and Safari / Firefox where WebGPU is enabled. Without it a card offers WebGL2.
+- **WebGL2 is opt-in** (`?renderer=webgl2`). It has fewer features (`docs/WEBGL2.md`).
+
+### Simulated, not metrology
+Every number is the output of a model. Nothing the app shows is a measurement of a real device, and none of it is evidence that a device works or produces over-unity output.
+
+### Known limitations
+- Firmware (`firmware/seg-driver/`) is experimental. On-board ESP32 BLE (`SEG_BLE=1`) has not been compile-checked or tested on a real board (its README).
+- Physical fidelity differs from bench to bench. Only Peltier, pulse-coil and drop-tube have a thermal model in the IR view.
+- Returning visitors move to a new version only after they click **Reload** on the update prompt or close every tab, and that applies to rollbacks too (`docs/RELEASE.md`).
+- Image baselines are SwiftShader frames and only report, they do not gate.
