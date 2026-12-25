@@ -110,8 +110,9 @@ Scene renders to a linear float offscreen target (`bloomSceneTexture`, label
 0. **Liquid surface** (medium tier up, a bench with a liquid in focus) —
    `passes/fluid-*.wgsl`, composited into the scene colour before everything
    below, so TAA, SSR and bloom see it ([`FLUIDS.md`](./FLUIDS.md) → The surface)
-0. **TAA resolve** (high/ultra tier, focus mode only) — `passes/taa-resolve.wgsl`
 0. **SSR** (compute, high/ultra tier only) — `passes/ssr-compute.wgsl`
+0. **Scene shade + TAA resolve** (high/ultra tier, focus mode only) —
+   `passes/scene-shade.wgsl`, `passes/taa-resolve.wgsl` ([Anti-aliasing](#anti-aliasing))
 1. **Bloom** — a mip chain on the default linear path, the old separable blur
    on `?color=legacy`:
    - **Prefilter** (`bloom-downsample.wgsl` `prefilter`) — scene (or TAA
@@ -127,13 +128,14 @@ Scene renders to a linear float offscreen target (`bloomSceneTexture`, label
    - Legacy: **Extract** (threshold + corona boost) then **Blur H / V**
      (5-tap Gaussian) at full resolution.
 2. **Composite** — scene + SSR + bloom + **filmic tonemap** (SDR) or **linear HDR** (`?hdr=1` + HDR display) + vignette + film grain
+3. **FXAA** (frames without TAA) — `passes/fxaa.wgsl`, composite → canvas
 
 Host: `src/visualizer/bloom-chain.ts` owns the chain texture (one `texture_2d`
 with a mip per level), per-mip views, and a 256-byte-strided `BloomLevel`
 uniform slot per pass (`common/bloom-level.wgsl`: src / dst texel, tent radius).
 `npm run check:post` asserts the struct size, the stride and the level sizes.
 
-Every full-screen pass (TAA, legacy extract / blur, composite) shares
+Every full-screen pass (scene shade, TAA, legacy extract / blur, composite, FXAA) shares
 `passes/bloom-vert.wgsl`, whose `uv` is **texture space** — (0,0) top-left,
 v down — so sampling an input at `uv` writes it back unflipped. Until #223 it
 emitted `pos * 0.5 + 0.5`, which flipped the image once per pass: the
@@ -145,7 +147,8 @@ the scene. The mip-chain passes derive UVs from `@builtin(position)` instead.
 
 | | `linear` (default) | `legacy` (one release) |
 |---|---|---|
-| Scene / MSAA / TAA / history | `rg11b10ufloat` (else `rgba16float`) | canvas format (8-bit) |
+| Scene / MSAA | `rg11b10ufloat` (else `rgba16float`) | canvas format (8-bit) |
+| TAA resolve / its history | `rgba16float` | `rgba16float` |
 | Bloom | mip chain in the scene format | extract + separable blur |
 | Composite output | canvas `-srgb` view — hardware sRGB encode | canvas format, no encode |
 | Authored colours | decoded sRGB → linear (sky, light tints, material table, device base colours, glTF tints) | used as-is |
@@ -157,7 +160,7 @@ the composite which encode applies: `0` legacy, `1` the `-srgb` view encodes,
 `2` the shader encodes (the `?hdr=1` float canvas, which has no `-srgb` view but
 still expects sRGB-encoded values — WebGPU textures are not colour-managed).
 The legacy path keeps the pre-#223 formats, passes, presets and composite
-branch; the only shared change is TAA's luminance-weighted blend (below).
+branch; anti-aliasing is shared by both.
 
 **Bloom threshold is scene-referred.** On the linear path `threshold` /
 `knee` are in the same linear units the lit shaders write, *before* exposure:
@@ -191,50 +194,121 @@ Mesh shaders output **linear HDR** (no per-object tonemap); tonemapping happens 
 `qualityTier` from `PerformanceProfiler` maps to multipliers in
 `src/post-processing-config.ts` (`POST_QUALITY_GATES` → `getPostQualityGates`):
 
-| Tier | Bloom | SSAO | Contact shadow | Motion blur | SSR | TAA |
-|------|--------------------|------|----------------|-------------|-----|-----|
-| `ultra` | on | 100% | 100% | 100% | on | on |
-| `high` | on | 100% | 100% | 100% | on | on |
-| `medium` | on | 70% | 85% | 70% | **off** | **off** |
-| `low` | on | 30% | 55% | **off** | **off** | **off** |
-| `critical` | **skipped** | **off** | 35% | **off** | **off** | **off** |
+| Tier | Bloom | SSAO | Contact shadow | Motion blur | SSR | TAA | FXAA |
+|------|--------------------|------|----------------|-------------|-----|-----|-----|
+| `ultra` | on | 100% | 100% | 100% | on | on | without TAA |
+| `high` | on | 100% | 100% | 100% | on | on | without TAA |
+| `medium` | on | 70% | 85% | 70% | **off** | **off** | on |
+| `low` | on | 30% | 55% | **off** | **off** | **off** | on |
+| `critical` | **skipped** | **off** | 35% | **off** | **off** | **off** | **off** |
 
 TAA additionally requires **focus mode** (off in overview), unless `?taa=0`
-disables it;
-see below. The prefiltered IBL chain is **not** in this table — it is always on.
+disables it; FXAA smooths every frame TAA does not — see
+[Anti-aliasing](#anti-aliasing). The prefiltered IBL chain is **not** in this table — it is always on.
 
-### Temporal AA (ADR-0005 WS2)
+### Anti-aliasing
 
-Showroom metals and SSR still shimmer under camera orbit once the geometry is
-stable. `passes/taa-resolve.wgsl` runs a full-res resolve **before** SSR and
-bloom, so everything downstream sees the stabilised image.
+One method per frame, never two:
 
-- **Reprojection** uses the camera's own view-projection and the matrix cached
-  from last frame (`_taaPrevViewProj` in `render-loop.ts`) — no separate TAA
-  camera, no velocity buffer. World position is reconstructed from depth with
-  the same NDC convention `ssr-compute.wgsl` uses.
-- **Neighbourhood clamp**: history outside the 3×3 colour box of the current
-  frame is clamped back into it, and how far it had to move drives a
-  per-pixel rejection that falls back to the current frame. That is what keeps
-  the moving rollers and pipes from smearing.
-- **History** is `prevSceneTexture`, the same target motion blur uses. When TAA
-  runs, the copy at the end of the frame takes the *resolved* image rather than
-  the raw scene, so the blend accumulates exponentially
-  (`TAA_HISTORY_WEIGHT = 0.9`) instead of reaching back only one frame.
-- **Luminance-weighted blend** (Karis): current and history are weighted by
-  `1 / (1 + luma)` before mixing, so one HDR highlight cannot ghost or flicker
-  through the float history the way it would in a plain linear lerp.
+| Frame | Method | Passes |
+|-------|--------|--------|
+| Focus, `high` / `ultra` | **TAA** over a jittered scene | `scene-shade` → `taa` |
+| Everything else down to `low`: overview at any tier, focus at `medium` / `low`, `?taa=0`, and the frames while the TAA pipelines compile | **FXAA** on the finished image | `composite` → `fxaa` |
+| `critical` | none | — |
+
+`?taa=0` and `?fxaa=0` are the kill switches (`window.SEG_TAA_ENABLED = false`
+does the former from a console). The performance panel (Ctrl+Shift+D) shows
+which one ran; `getRendererInfo().frameGraph.ran` lists the passes. Neither
+exists on WebGL2, which has the driver's MSAA (`docs/WEBGL2.md`).
+
+![Crops without and with each method](./images/anti-aliasing.png)
+
+*3× crops from SwiftShader. Top two rows: no AA against FXAA. Bottom two: the
+earlier MSAA + unjittered TAA against jittered TAA, still and spinning.*
+
+**Jitter** (`src/visualizer/taa-jitter.ts`). While TAA runs, the scene is drawn
+with the projection moved by a different fraction of a pixel every frame: 16
+points of the Halton (2,3) sequence, recentred so the cycle averages to no
+shift. Only the bytes the scene pass reads change (`host.rasterViewProj`, written
+over the global uniform's view-projection before the submit; the liquid surface
+rasterises with it too). `MultiDeviceCamera` never sees the jitter, so
+reprojection, culling, picking, annotations and the shadow fit stay on the true
+matrices.
+
+**Shade first** (`passes/scene-shade.wgsl`). SSAO, contact shadow and SSR are
+computed from the jittered depth. Left in the composite they would shimmer on
+top of a resolved image, so on TAA frames this pass multiplies / adds them into
+the scene colour and the composite skips them (`BloomParams.preShaded`). Bloom
+therefore sees them on those frames. The contact term's constant part
+(`contactFloor`, up to −35 %) stays in the composite, so bloom thresholds the
+same scene brightness either way.
+
+**Resolve** (`passes/taa-resolve.wgsl`), after the shade pass and before bloom:
+
+- **Reprojection** from depth and last frame's view-projection
+  (`_taaPrevViewProj`), using the nearest depth in the 3×3 neighbourhood so an
+  edge pixel follows the object in front whichever side the jitter put it on.
+  There is no velocity buffer.
+- **History** is `prevSceneTexture`, a copy of the last resolved frame, read
+  through a Catmull-Rom filter so orbiting does not blur it. Both are
+  `rgba16float`: in `rg11b10ufloat` the last steps of the blend round to zero
+  and a still edge stops at twice the error.
+- **Colour box**: history is clipped to mean ± 1.25 σ of the 3×3 neighbourhood
+  (and to its min / max), in tonemapped YCoCg. This is what stops rollers and
+  additive particles, which have no velocity, from trailing.
+- **Rejection**: history that had to be clipped by more than a tenth of the box
+  loses weight, down to none at half of it. The dead zone matters: without it
+  the jitter alone rejects history at high-contrast edges and they shimmer.
+- **Weight** `TAA_HISTORY_WEIGHT = 0.92`.
 - **Reset** (`_resetTaaHistory()`) on mode switch, SEG layout preset, lighting
   look, and any resize that reallocates the targets. A reset frame returns the
   current frame untouched, so there is no ghosting across the transition.
-- **Gates**: `high`/`ultra` tier **and** focus mode (`!isOverviewMode()`) **and**
-  unless disabled with `?taa=0`. Overview draws the whole plugin ring, where
-  the extra full-res pass
-  costs more than the shimmer it removes.
-- **Off ⇒ no cost**: the pass is not encoded and bloom reads the raw scene bind
-  groups, exactly as before this existed.
-- F3 shows `TAA on/off`; `getRendererInfo()` / profiler stats expose `taaActive`.
-- **WebGL2 does not implement TAA** — see `docs/WEBGL2.md`.
+
+The numbers were chosen on recorded frames of the SEG at `high` (720 × 386,
+SwiftShader), against 32× supersampled references of the same instants. RMS
+error in 8-bit display units; *rollers* is the pixels whose surface moved;
+*swing* is the mean min-to-max change of a pixel over a jitter cycle:
+
+| | Still, edges | Still, swing | Spinning, all | Spinning, rollers |
+|---|---|---|---|---|
+| No AA | 6.27 | — | 3.08 | 4.56 |
+| MSAA 4× alone | 4.50 | — | 2.23 | 2.72 |
+| Before (0.9, no jitter, MSAA 4×) | 4.50 | 0.01 | 6.15 | 15.69 |
+| Jitter with the old clamp and format | 3.76 | 1.10 | — | — |
+| **Shipped**: 1.25 σ, 0.92 | **3.10** | 0.95 | 5.98 | **13.87** |
+| 1.1 σ, no dead zone | 3.30 | 1.06 | 5.32 | 11.82 |
+| 1.1 σ, no dead zone, + MSAA 4× | 4.93 | 0.77 | 5.59 | 11.73 |
+
+Anything that keeps history lags behind what moves, so no TAA row reaches the
+no-AA rows on spinning pixels; the requirement is to lag less than before. The
+1.1 σ row lags least but swings a hard still edge by half as much again
+(`test:gpu-golden` → `golden-aa` holds that number).
+
+**FXAA** (`passes/fxaa.wgsl`) is FXAA 3.11 "quality" with a ten-step edge walk.
+The composite writes display-encoded colour into `fxaa-source` (canvas format)
+and FXAA writes the canvas. The absolute threshold (0.0625) is above the
+strongest film grain, and sub-pixel smoothing is at half strength to keep 1 px
+field lines. On the overview it takes the RMS edge error against the same kind
+of reference from 8.12 to 6.21.
+
+**MSAA** runs only when `?taa=0` switches TAA off at `high` + focus. Under
+jittered TAA it added nothing (last row above: four coverage samples a frame
+against sixteen over a cycle) and cost ≈87 MB at 1080p plus a second set of
+scene pipelines — see [4× MSAA](#4x-msaa-with-taa0-only).
+
+GPU time per pass, medians of `?gpuTiming=1` at 720 × 386 (SEG focus, `high`).
+**SwiftShader, a software rasteriser**: read the ratios, not the milliseconds.
+Hardware MSAA is cheaper than this; nothing here was timed on a real GPU.
+
+| ms | Scene | AA passes | Frame |
+|---|---|---|---|
+| No AA | 695 | — | 890 |
+| FXAA | 728 | `fxaa` 8 | 934 |
+| TAA | 707 | `scene-shade` 18, `taa` 45 | 965 |
+| MSAA 4× | 1344 | `depth-resolve` 2 | 1546 |
+
+The scene pass alone varies by about 5 % between runs. In overview at `low`
+FXAA takes 10 ms of a 712 ms frame.
 
 `packPostUniforms({ qualityGates })` scales strengths. When `bloom: 0`, the render
 loop skips the bloom passes (composite still runs for exposure / filmic).
@@ -256,7 +330,7 @@ See also **Post stack** notes in [`SHADERS.md`](./SHADERS.md).
 
 See prior sections in this doc — 48 floats CPU / WGSL `LightData` × 4 + ambient + envMapStrength + shadowStrength.
 
-### BloomParams (80 bytes)
+### BloomParams (96 bytes)
 
 | Index | Field |
 |-------|-------|
@@ -274,7 +348,9 @@ See prior sections in this doc — 48 floats CPU / WGSL `LightData` × 4 + ambie
 | 16 | ssrStrength |
 | 17 | outputLinearHdr (1 = linear HDR for canvas `extended`) |
 | 18 | bloomChainScale (0 = legacy separable blur; else 1 / chain levels) |
-| 19 | outputTransfer (0 legacy, 1 `-srgb` view encodes, 2 shader encodes) |
+| 19 | outputTransfer (0 legacy, 1 `-srgb` view encodes, 2 shader encodes — also on FXAA frames) |
+| 20 | preShaded (1 = SSAO, contact shadow and SSR are already in the scene colour: TAA frames) |
+| 21–23 | padding |
 
 Packed by `packPostUniforms()` in `seg-lighting-presets.ts`. The struct lives
 in `common/bloom-params.wgsl`; `npm run check:post` asserts it matches the
@@ -282,13 +358,14 @@ packer's float count and the field indices above.
 
 ## Screen-space reflections (WebGPU, high/ultra only)
 
-`src/shaders/passes/ssr-compute.wgsl` runs between the scene pass and bloom:
+`src/shaders/passes/ssr-compute.wgsl` runs after the scene pass:
 
 - Reconstructs view-space position and normal from the existing depth buffer,
   then marches the reflected ray with a geometrically growing step and a
   5-step binary refine on hit.
 - Writes premultiplied reflection colour + confidence into a **half-resolution**
-  `rgba16float` storage texture, which the composite adds after its AO term.
+  `rgba16float` storage texture, which the composite adds after its AO term —
+  or `scene-shade` does, on TAA frames, so the resolve steadies it.
 - `SsrParams` uploads the camera's own projection and its inverse
   (`MultiDeviceCamera.getProjMatrix` / `invertMatrix`) so depth is unprojected
   exactly the way the scene pass projected it.
@@ -309,14 +386,12 @@ packer's float count and the field indices above.
   at 2 bytes/px is **≈3.96 MB at 1080p** (1920×1080) and **≈15.82 MB at 4K**
   (3840×2160), on top of the existing scene-color/depth/SSR textures.
 
-### 4x MSAA (ADR-0005 WS2 showroom pass)
+### 4x MSAA (with `?taa=0` only)
 
-Gated on `qualityTier === 'high'` **and** focus mode (a single device selected,
-not overview) — `'ultra'` is defined in this doc's quality table and in
-`post-processing-config.ts`, but the auto-quality system in
-`performance-profiler.ts` never actually assigns it (`_updateQualityTier()`
-only ever picks critical/low/medium/high), so `'high'` is the practical
-ceiling gate today rather than a deliberate downgrade from `'ultra'`.
+Gated on `qualityTier === 'high'`, focus mode, and TAA switched off. It was the
+showroom's edge anti-aliasing until TAA got its jitter (see
+[Anti-aliasing](#anti-aliasing)); it stays as the fallback for anyone who turns
+TAA off, together with FXAA.
 
 WebGPU resolves multisampled **color** attachments automatically via
 `resolveTarget`, but has no equivalent for depth. When MSAA is active:
@@ -335,38 +410,23 @@ WebGPU resolves multisampled **color** attachments automatically via
   meshes, anomaly walls, energy pipes) has a second, otherwise-identical
   `GPURenderPipeline` compiled with `multisample.count: 4` — `multisample` is
   baked into a pipeline at creation, so this can't be a runtime toggle on one
-  pipeline object. Both variants are created eagerly at init (not lazily on
-  first use) specifically so the per-frame render loop never awaits pipeline
-  creation mid-frame; `DevicePipelineManager.applyMsaaState()` swaps the
-  active reference once per frame (cheap — no GPU work).
+  pipeline object. The 4× set is the `msaa` tier in
+  `visualizer/pipeline-tiers.ts`: compiled the first frame MSAA is wanted, with
+  the scene at 1× until it lands. `DevicePipelineManager.applyMsaaState()`
+  swaps the active reference once per frame (cheap — no GPU work).
 - Debug panel (`src/debug-panel.ts`) shows `MSAA: 4x` / `1x (off)` next to
-  the FPS readout so a "measured FPS note" is visible when toggling into
-  focus mode at `high` tier.
+  the FPS readout.
 
-**Memory** — these four textures (plus the second, `multisample.count: 4`
-copy of every scene-pass pipeline) are allocated **eagerly at init**, for
-every session regardless of whether that user's tier/view ever reaches
-`high` + focus — a deliberate simplicity/safety tradeoff over lazy
-allocation, since this renderer's WebGPU-level pipeline/attachment
-correctness (sample-count matching, `resolveTarget` semantics) isn't
-exercised by anything runnable outside a browser, and a lazy path would add
-an async pipeline-readiness state the per-frame render loop would have to
-account for. A future pass could gate allocation on ever reaching `high`
-tier if the unconditional ≈87 MB / ≈348 MB below proves worth avoiding for
-users who never focus a device:
+**Memory** — allocated by `visualizer/post-targets.ts` the first MSAA frame and
+released 120 frames after the last:
 
 | Texture | Format | Bytes/px | 1080p | 4K |
 |---|---|---|---|---|
-| `sceneMsaaTexture` | canvas format, 4x | 16 | ≈31.6 MB | ≈126.6 MB |
+| `sceneMsaaTexture` | scene format, 4x | 16 | ≈31.6 MB | ≈126.6 MB |
 | `materialGBufferMsaaTexture` | `rg8unorm`, 4x | 8 | ≈15.8 MB | ≈63.3 MB |
 | `depthMsaaTexture` | depth format, 4x | 16 | ≈31.6 MB | ≈126.6 MB |
 | `depthResolvedTexture` | depth format, 1x | 4 | ≈7.9 MB | ≈31.7 MB |
 | **Total extra** | | | **≈87 MB** | **≈348 MB** |
-
-Per the issue's auto-quality guidance, MSAA is the thing to drop first under
-memory/perf pressure — it's gated on `qualityTier` already, so a downgrade
-away from `'high'` drops it automatically; IBL (224 KB, always-on) is never
-touched by that same downgrade path.
 
 ### Disabling SSR
 

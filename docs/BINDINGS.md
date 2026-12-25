@@ -409,7 +409,9 @@ Byte sizes are held to the WGSL structs by `scripts/tests/field-pack.test.mjs`.
 | `bloomComposite` | 0 scene, 1 bloom, 2 sampler, 3 params, 4 depth, 5 prev scene, 6 SSR reflection |
 | `ssr` | 0 depth, 1 scene, 2 sampler, 3 SsrParams, 4 reflection out (storage), 5 material G-buffer |
 | `iblPrefilter` | 0 IblPrefilterParams, 1 IBL array out (storage, 2d-array) |
+| `sceneShade` | 0 BloomParams, 1 depth, 2 SSR reflection, 3 sampler |
 | `taaResolve` | 0 scene, 1 history, 2 sampler, 3 depth, 4 TaaParams |
+| `fxaa` | 0 composited image (display-encoded), 1 sampler |
 | `depthResolve` | 0 multisampled depth |
 
 `ssr` is a compute layout (`passes/ssr-compute.wgsl`) — all six entries are
@@ -432,14 +434,19 @@ the attachment) and needs no shader change.
 
 `taaResolve` (`passes/taa-resolve.wgsl`) is a `FRAGMENT`-visible layout for the
 temporal AA resolve, drawn with the shared `bloom-vert.wgsl` full-screen
-triangle into `taaResolveTexture` (canvas format). Binding 1 is
+triangle into `taaResolveTexture` (`rgba16float`). Binding 1 is
 `prevSceneTexture` — the same history target motion blur reads, holding the
 previous *resolved* frame while TAA is active. Binding 3 has the same two
 variants SSR does (`taaBindGroup` / `taaBindGroupResolved`): on an MSAA frame
 the single-sample depth texture was never written, so the pass reads the
 manually resolved depth instead. When the pass is gated off the bloom stack
-reads the raw scene bind groups and this layout is unused. See "Temporal AA" in
-`docs/LIGHTING_RIG.md`.
+reads the raw scene bind groups and this layout is unused.
+
+`sceneShade` (`passes/scene-shade.wgsl`) runs just before it and blends SSAO,
+contact shadow and SSR into the scene colour; it too has a resolved-depth
+variant. `fxaa` (`passes/fxaa.wgsl`) runs after the composite on the frames
+without TAA, reading `fxaaSourceTexture` (canvas format). See "Anti-aliasing"
+in `docs/LIGHTING_RIG.md`.
 
 `iblPrefilter` (`passes/ibl-prefilter-compute.wgsl`) is a `COMPUTE` layout that
 bakes the GGX environment chain. Binding 1 is a write-only
@@ -481,7 +488,7 @@ They are the `shadow` tier: compiled on first use, never in overview.
 `PipelineTiers.boot()` (`visualizer/pipeline-tiers.ts`) builds the 1× scene
 set, particle / cull / energy-pipe compute and the bloom stack in **one
 `Promise.all`** of `createRenderPipelineAsync` / `createComputePipelineAsync`
-before the first frame. `msaa`, `ssr`, `taa` and `shadow` compile on first use.
+before the first frame. `msaa`, `ssr`, `taa`, `fxaa` and `shadow` compile on first use.
 
 - `PipelineLayoutCache.getOrCreatePipeline` dedupes in-flight compiles, so two
   tiers asking for the same pipeline share one promise.

@@ -4,23 +4,29 @@
 // per-pass timestamps. Pass bodies live in render-passes.ts, except TAA and
 // SSR, whose parameter uploads stay here next to their gates.
 //
-//   compute → shadow → scene (1× | 4× MSAA) → depth-resolve → taa → ssr
-//           → bloom → composite → history
+//   compute → shadow → scene (1× | 4× MSAA) → depth-resolve → ssr
+//           → scene-shade → taa → bloom → composite → fxaa → history
 //
-// Pipelines a gate needs beyond the boot set (MSAA, SSR, TAA, shadow casters)
+// A frame has TAA (scene-shade + taa) or FXAA, never both.
+//
+// Pipelines a gate needs beyond the boot set (MSAA, SSR, TAA, FXAA, shadow casters)
 // compile the first frame the gate would open (pipeline-tiers.ts); until they
 // land the gate stays shut. WebGL2 does not use the graph (ADR-0001).
 import { getPostQualityGates } from '../post-processing-config';
 import { writeQueueBuffer } from '../gpu-buffer-write';
 import { SSR_PARAMS_BYTES, TAA_PARAMS_BYTES } from './scene-setup.js';
+import { TAA_FORMAT } from '../pipeline-layout-cache';
+import { jitterViewProj, TAA_HISTORY_WEIGHT, TAA_JITTER_FRAMES, TAA_JITTER_SEQUENCE } from './taa-jitter';
 import { FrameGraph, type FrameGraphReport } from './frame-graph';
 import {
   encodeBloom,
   encodeComposite,
   encodeCompute,
   encodeDepthResolve,
+  encodeFxaa,
   encodeHistoryCopy,
   encodeScene,
+  encodeSceneShade,
   encodeShadow,
   speedMotionBlur
 } from './render-passes';
@@ -42,14 +48,6 @@ export type RenderDevice = DeviceInstance & {
 };
 
 /**
- * History weight for the TAA blend. 0.9 is the usual starting point: enough
- * accumulation to settle SSR and roller chrome within a few frames, low enough
- * that the neighbourhood clamp can still pull a disoccluded pixel back inside
- * one frame.
- */
-const TAA_HISTORY_WEIGHT = 0.9;
-
-/**
  * Frames a lazy target may go unused before it is destroyed. Long enough that
  * the auto-quality controller nudging a tier back and forth, or a quick
  * focus → overview → focus, does not reallocate; short enough that leaving
@@ -62,6 +60,7 @@ export const POST_TARGET_RELEASE_FRAMES = 120;
 const wallParams = new Float32Array(6);
 const taaParams = new Float32Array(TAA_PARAMS_BYTES / 4);
 const ssrParams = new Float32Array(SSR_PARAMS_BYTES / 4);
+const jitteredViewProj = new Float32Array(16);
 
 /** Per-frame inputs and gates. Passes may clear a gate when they bail. */
 export interface FrameCtx {
@@ -80,13 +79,17 @@ export interface FrameCtx {
   mhdSlice: MhdSlicePass | null;
   overview: boolean;
   postGates: ReturnType<typeof getPostQualityGates>;
-  /** 4× MSAA scene: `high` tier + focus (`'ultra'` is never assigned by auto-quality). */
+  /** 4× MSAA scene: `high` tier + focus with TAA switched off (`?taa=0`). */
   msaa: boolean;
   /** Key-light shadow map: `high` tier + focus; the focused bench and its fit. */
   shadow: boolean;
   shadowDevice: RenderDevice | null;
   shadowFit: ShadowFit | null;
   taa: boolean;
+  /** SSAO, contact shadow and SSR go into the scene ahead of TAA, not in the composite. */
+  shade: boolean;
+  /** The composite writes `fxaaSource` and FXAA the canvas: a frame without TAA. */
+  fxaa: boolean;
   ssr: boolean;
   /** Which bloom encode runs, or null when gated off (the composite still tonemaps). */
   bloom: 'chain' | 'legacy' | null;
@@ -112,10 +115,15 @@ function frameContext(
   host._postQualityGates = postGates;
 
   const tiers = host.pipelineTiers!;
-  const msaa = profiler.qualityTier === 'high' && !overview && !!host.bloomSceneTexture
+  // MSAA stands in for TAA at `high` + focus when `?taa=0` forces that off.
+  // Under jittered TAA it bought nothing: four coverage samples a frame against
+  // sixteen over a cycle, for ≈87 MB at 1080p and a second set of pipelines
+  // (docs/LIGHTING_RIG.md → Anti-aliasing).
+  const taaWanted = !!postGates.taa && host.taaEnabled !== false;
+  const msaa = profiler.qualityTier === 'high' && !overview && !taaWanted && !!host.bloomSceneTexture
     && tiers.ready('msaa') && !!host.depthResolvePipeline;
 
-  // Key-light shadow (#225 §4): same gate as MSAA — `high` tier, focus view.
+  // Key-light shadow (#225 §4): `high` tier, focus view.
   // Overview never encodes the pass (nor compiles its pipelines).
   const focused = overview ? null : (host.devices[host.currentView] as RenderDevice | undefined) ?? null;
   const shadow = profiler.qualityTier === 'high' && !!focused && !!host.shadowMap
@@ -134,6 +142,20 @@ function frameContext(
     host._taaHistoryValid = false;
     host._taaPrevViewProj = null;
   }
+  // Move the scene by a different fraction of a pixel every TAA frame, so the
+  // history collects new sample positions. The camera's own matrix is untouched:
+  // reprojection, culling, picking, annotations and the shadow fit read that.
+  if (taa) {
+    const j = ((host._taaJitterFrame ?? -1) + 1) % TAA_JITTER_FRAMES;
+    host._taaJitterFrame = j;
+    host.rasterViewProj = jitterViewProj(
+      host.cameraController!.getViewProjMatrix(),
+      TAA_JITTER_SEQUENCE[j * 2], TAA_JITTER_SEQUENCE[j * 2 + 1],
+      host.canvas.width, host.canvas.height, jitteredViewProj
+    );
+  } else {
+    host.rasterViewProj = null;
+  }
 
   // SSR: high/ultra tier; `?ssr=0` forces it off.
   const ssr = host.ssrEnabled !== false && postGates.ssr > 0
@@ -147,6 +169,11 @@ function frameContext(
   const composite = !!host.bloomCompositePipeline && (chainReady || legacyReady)
     && !!host.bloomSceneTexture && !!host.depthTexture;
   const bloom = composite && postGates.bloom > 0 ? (chainReady ? 'chain' : 'legacy') : null;
+  const shade = taa && composite && !!host.sceneShadePipeline;
+  // Every frame TAA does not resolve, overview included — and focus frames
+  // while the TAA pipelines are still compiling.
+  const fxaa = composite && !taa && !!postGates.fxaa && host.fxaaEnabled !== false
+    && tiers.ready('fxaa') && !!host.fxaaPipeline && !!host.bloomCompositeFxaaPipeline;
 
   // History: TAA always, motion blur only while it has a non-zero mix (high
   // sim speed). A frame that skips the copy leaves a stale history behind, so
@@ -154,6 +181,13 @@ function frameContext(
   const motionBlur = postGates.motionBlur > 0.01 && speedMotionBlur(host) > 0;
   const history = taa || motionBlur;
   if (!history) host._historyValid = false;
+  // A texture copy needs one format on both sides: the resolved frame under
+  // TAA, the raw scene for motion blur alone. Going from one to the other
+  // starts a new history, which it would have to anyway.
+  host.historyFormat = taa ? TAA_FORMAT : host.pipelineCache!.sceneFormat;
+  if (host.prevSceneTexture && host.prevSceneTexture.format !== host.historyFormat) {
+    host._releasePostTarget('history');
+  }
 
   return {
     ...base,
@@ -164,6 +198,8 @@ function frameContext(
     shadowDevice: shadow ? focused : null,
     shadowFit,
     taa,
+    shade,
+    fxaa,
     ssr,
     bloom,
     composite,
@@ -194,6 +230,7 @@ export function buildFrameGraph(host: Host): FrameGraph<FrameCtx> {
     .addResource('depthResolved', { lifetime: life.msaa })
     .addResource('taaColor', { lifetime: life.taa })
     .addResource('ssrColor', { lifetime: life.ssr })
+    .addResource('fxaaSource', { lifetime: life.fxaa })
     // Last frame's image: valid at frame start, written at the end.
     .addResource('history', { imported: true, lifetime: life.history })
     .addResource('shadowMap', { lifetime: host.shadowMap!.lifetime() })
@@ -274,23 +311,13 @@ export function buildFrameGraph(host: Host): FrameGraph<FrameCtx> {
     encode: (encoder, res) => encodeDepthResolve(host, encoder, res)
   });
   // The liquid as a surface, over the resolved scene colour: after the scene
-  // (it refracts it and is hidden by its depth), before TAA, SSR and bloom
+  // (it refracts it and is hidden by its depth), before SSR, TAA and bloom
   // (so they treat it as part of the scene).
   graph.addPass('fluid-surface', {
     enabled: (ctx) => !!ctx.heronLiquid?.surfaceOn,
     reads: (ctx) => ['heronLiquid', 'sceneColor', ctx.depth],
     writes: ['fluidSurface', 'sceneColor'],
     encode: (encoder, res, ctx) => ctx.heronLiquid!.encodeSurface(encoder, ctx.msaa, res)
-  });
-  // Before SSR and bloom, so everything downstream sees the stabilised image.
-  graph.addPass('taa', {
-    enabled: (ctx) => ctx.taa,
-    reads: (ctx) => ['sceneColor', ctx.depth, 'history'],
-    writes: ['taaColor'],
-    encode: (encoder, res, ctx) => {
-      ctx.taa = host._encodeTaaResolve(encoder, ctx.msaa, res.timestamps('both'));
-      return ctx.taa;
-    }
   });
   graph.addPass('ssr', {
     enabled: (ctx) => ctx.ssr,
@@ -300,6 +327,27 @@ export function buildFrameGraph(host: Host): FrameGraph<FrameCtx> {
       // The composite must not weight a reflection nothing wrote this frame.
       ctx.ssr = host._dispatchSsr(encoder, ctx.msaa, res.timestamps('both'));
       return ctx.ssr;
+    }
+  });
+  // Everything read from the jittered depth has to be in the image TAA
+  // averages; see passes/scene-shade.wgsl.
+  graph.addPass('scene-shade', {
+    enabled: (ctx) => ctx.shade,
+    reads: (ctx) => ['sceneColor', ctx.depth, ...(ctx.ssr ? ['ssrColor'] : [])],
+    writes: ['sceneColor'],
+    encode: (encoder, res, ctx) => {
+      ctx.shade = encodeSceneShade(host, encoder, ctx, res);
+      return ctx.shade;
+    }
+  });
+  // Before bloom, so everything downstream sees the stabilised image.
+  graph.addPass('taa', {
+    enabled: (ctx) => ctx.taa,
+    reads: (ctx) => ['sceneColor', ctx.depth, 'history'],
+    writes: ['taaColor'],
+    encode: (encoder, res, ctx) => {
+      ctx.taa = host._encodeTaaResolve(encoder, ctx.msaa, res.timestamps('both'));
+      return ctx.taa;
     }
   });
   graph.addPass('bloom', {
@@ -321,8 +369,14 @@ export function buildFrameGraph(host: Host): FrameGraph<FrameCtx> {
       ...(ctx.ssr ? ['ssrColor'] : []),
       ...(ctx.motionBlur ? ['history'] : [])
     ],
-    writes: ['canvas'],
+    writes: (ctx) => [ctx.fxaa ? 'fxaaSource' : 'canvas'],
     encode: (encoder, res, ctx) => encodeComposite(host, encoder, ctx, res)
+  });
+  graph.addPass('fxaa', {
+    enabled: (ctx) => ctx.fxaa,
+    reads: ['fxaaSource'],
+    writes: ['canvas'],
+    encode: (encoder, res, ctx) => encodeFxaa(host, encoder, ctx, res)
   });
   graph.addPass('history', {
     enabled: (ctx) => ctx.history,
@@ -495,6 +549,7 @@ export const renderEncodeMethods: ThisType<Host> & {
     // What actually ran — passes clear their gate when they bail.
     profiler.msaaActive = ctx.msaa;
     profiler.taaActive = ctx.taa;
+    profiler.fxaaActive = ctx.fxaa;
     this._taaActive = ctx.taa;
     this._ssrActive = ctx.ssr;
     this._shadowActive = ctx.shadow;
@@ -505,6 +560,9 @@ export const renderEncodeMethods: ThisType<Host> & {
     // on the queue before the submit below.
     this.shadowMap?.upload(ctx.shadow, ctx.shadowFit);
     this.uniformRing?.flush();
+    // The render loop uploaded the camera's own view-projection before the TAA
+    // gate was known; the scene draws with the jittered one.
+    if (ctx.taa && this.rasterViewProj) writeQueueBuffer(this.device, globalUniforms, this.rasterViewProj);
 
     profiler.endFrameCpu();
     this.device.queue.submit([encoder.finish({ label: 'frame' })]);

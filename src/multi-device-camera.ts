@@ -23,6 +23,13 @@ export function applySegFraming(layout: { cameraOffset?: number[] } | null | und
   if (layout?.cameraOffset && DEVICE_CONFIG.seg) DEVICE_CONFIG.seg.cameraOffset = layout.cameraOffset;
 }
 
+/**
+ * Clip depth the projection writes: 0 at the near plane on WebGPU, −1 on
+ * WebGL2. With the GL form WebGPU clips away the half of the range below 0,
+ * which put the real near plane at about twice the nominal one.
+ */
+export type ClipDepth = 'webgpu' | 'webgl';
+
 export interface CameraVisualizerHost {
   currentView: string;
 }
@@ -31,11 +38,16 @@ export class MultiDeviceCamera {
   canvas: HTMLCanvasElement;
   camera: CameraState;
   visualizer: CameraVisualizerHost;
+  readonly clipDepth: ClipDepth;
 
-  constructor(canvas: HTMLCanvasElement, camera: CameraState, visualizer: CameraVisualizerHost) {
+  constructor(
+    canvas: HTMLCanvasElement, camera: CameraState, visualizer: CameraVisualizerHost,
+    clipDepth: ClipDepth = 'webgpu'
+  ) {
     this.canvas = canvas;
     this.camera = camera;
     this.visualizer = visualizer;
+    this.clipDepth = clipDepth;
   }
 
   /** @deprecated Use focusOnDevice — kept for older call sites */
@@ -187,15 +199,17 @@ export class MultiDeviceCamera {
     return inv;
   }
 
+  /** Column-major perspective in this camera's `clipDepth` convention. */
   perspectiveMatrix(fov: number, aspect: number, near: number, far: number, out = new Float32Array(16)): Float32Array {
     const f = 1.0 / Math.tan(fov / 2);
     const nf = 1 / (near - far);
     out.fill(0);
     out[0] = f / aspect;
     out[5] = f;
-    out[10] = (far + near) * nf;
+    const gl = this.clipDepth === 'webgl';
+    out[10] = (gl ? far + near : far) * nf;
     out[11] = -1;
-    out[14] = 2 * far * near * nf;
+    out[14] = (gl ? 2 : 1) * far * near * nf;
     return out;
   }
 

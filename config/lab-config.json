@@ -150,6 +150,16 @@
       "doc": "Temporal AA kill switch (WebGPU only; the tier still gates TAA to high/ultra focus). `window.SEG_TAA_ENABLED` applies when the URL does not say."
     },
     {
+      "key": "fxaa",
+      "type": "bool",
+      "default": true,
+      "url": ["fxaa"],
+      "share": false,
+      "live": false,
+      "group": "gpu",
+      "doc": "FXAA kill switch (WebGPU only). FXAA smooths every frame TAA does not resolve: overview, `medium` / `low` focus, `?taa=0`; off at the `critical` tier — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#anti-aliasing)."
+    },
+    {
       "key": "gpuChores",
       "type": "enum",
       "values": ["auto", "js", "wasm", "webgpu"],

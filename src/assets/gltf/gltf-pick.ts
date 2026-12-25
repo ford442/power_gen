@@ -66,6 +66,13 @@ function transformPoint(m: Float32Array, p: Vec3): Vec3 {
   ];
 }
 
+/** Clip → world: `transformPoint` for a projective inverse, so with the divide by w. */
+function unproject(m: Float32Array, p: Vec3): Vec3 {
+  const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+  const [x, y, z] = transformPoint(m, p);
+  return [x / w, y / w, z / w];
+}
+
 function transformDirection(m: Float32Array, d: Vec3): Vec3 {
   const x = d[0]; const y = d[1]; const z = d[2];
   return [
@@ -88,8 +95,9 @@ export function rayFromScreen(canvas: HTMLCanvasElement, clientX: number, client
   const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
   const ndcY = -(((clientY - rect.top) / rect.height) * 2 - 1);
 
-  const near = transformPoint(invViewProj, [ndcX, ndcY, -1]);
-  const far = transformPoint(invViewProj, [ndcX, ndcY, 1]);
+  // Clip z 0 is in front of the eye in both clip-depth conventions (multi-device-camera.ts).
+  const near = unproject(invViewProj, [ndcX, ndcY, 0]);
+  const far = unproject(invViewProj, [ndcX, ndcY, 1]);
   const dir: Vec3 = [
     far[0] - near[0],
     far[1] - near[1],

@@ -140,6 +140,14 @@
         [0, "F", "texture"], [1, "F", "texture"], [2, "F", "sampler"], [3, "F", "texture-depth"], [4, "F", "uniform"]
       ]
     },
+    "sceneShade": {
+      "pipelines": [["bloom-vert.wgsl", "scene-shade.wgsl"]],
+      "entries": [[0, "F", "uniform"], [1, "F", "texture-depth"], [2, "F", "texture"], [3, "F", "sampler"]]
+    },
+    "fxaa": {
+      "pipelines": [["bloom-vert.wgsl", "fxaa.wgsl"]],
+      "entries": [[0, "F", "texture"], [1, "F", "sampler"]]
+    },
     "depthResolve": {
       "pipelines": [["depth-resolve.wgsl"]],
       "entries": [[0, "F", "texture-depth-ms"]]

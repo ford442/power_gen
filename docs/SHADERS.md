@@ -139,7 +139,10 @@ post stack:
 - `IBL_TEX_SIZE` / `IBL_SPEC_LEVELS` agree between `ibl-prefilter.ts` and
   `pbr-eval.wgsl`
 - `TaaParams` in `passes/taa-resolve.wgsl` matches `TAA_PARAMS_BYTES` and the
-  float offsets `render-loop.ts` writes, and the TAA tier/mode gates are intact
+  float offsets `render-encode.ts` writes, and the TAA tier/mode gates are intact
+- FXAA is on at every tier but `critical`; the composite and `scene-shade` share
+  one copy of the SSAO / contact-shadow code, and the composite honours
+  `BloomParams.preShaded`
 - `IblPrefilterParams` in `passes/ibl-prefilter-compute.wgsl` matches
   `packIblPrefilterParams()`, the dispatch schedule covers every array layer,
   the workgroup size matches the host's dispatch arithmetic, and the two

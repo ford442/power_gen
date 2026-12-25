@@ -29,6 +29,8 @@ export type SchemaBindGroupLayoutName =
   | 'ssr'
   | 'iblPrefilter'
   | 'taaResolve'
+  | 'sceneShade'
+  | 'fxaa'
   | 'depthResolve'
   | 'fdtdCompute'
   | 'mpm'
@@ -181,6 +183,16 @@ export const BGL: Readonly<Record<SchemaBindGroupLayoutName, readonly GPUBindGro
     { binding: 3, visibility: 2, texture: { sampleType: 'depth', viewDimension: '2d' } },
     { binding: 4, visibility: 2, buffer: { type: 'uniform' } },
   ],
+  sceneShade: [
+    { binding: 0, visibility: 2, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: 2, texture: { sampleType: 'depth', viewDimension: '2d' } },
+    { binding: 2, visibility: 2, texture: { sampleType: 'float', viewDimension: '2d' } },
+    { binding: 3, visibility: 2, sampler: { type: 'filtering' } },
+  ],
+  fxaa: [
+    { binding: 0, visibility: 2, texture: { sampleType: 'float', viewDimension: '2d' } },
+    { binding: 1, visibility: 2, sampler: { type: 'filtering' } },
+  ],
   depthResolve: [
     { binding: 0, visibility: 2, texture: { sampleType: 'depth', viewDimension: '2d', multisampled: true } },
   ],
@@ -316,6 +328,8 @@ export const BGL_GROUP: Readonly<Record<SchemaBindGroupLayoutName, number>> = {
   ssr: 0,
   iblPrefilter: 0,
   taaResolve: 0,
+  sceneShade: 0,
+  fxaa: 0,
   depthResolve: 0,
   fdtdCompute: 0,
   mpm: 0,

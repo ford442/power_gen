@@ -217,14 +217,14 @@ export interface RendererInfoSnapshot {
     passes: string[];
     /** Passes that encoded last frame. */
     ran: string[];
-    /** Lazy target groups allocated now: msaa / ssr / taa / history. */
+    /** Lazy target groups allocated now: msaa / ssr / taa / history / fxaa. */
     allocated: string[];
     /** Passes with GPU timestamps last frame (`?gpuTiming=1` + debug toggle). */
     timed: string[];
   };
   /** WebGPU only: pipeline compile tiers (visualizer/pipeline-tiers.ts). */
   pipelineTiers?: {
-    /** msaa / ssr / taa / shadow → idle | compiling | ready | failed. */
+    /** msaa / ssr / taa / fxaa / shadow → idle | compiling | ready | failed. */
     states: Record<string, string>;
     /** ms from first use to ready, per tier (plus `boot`). */
     compileMs: Record<string, number>;

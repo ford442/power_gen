@@ -87,6 +87,19 @@ export function parseTaaEnabled(params?: URLSearchParams): boolean {
 }
 
 /**
+ * FXAA kill switch: `?fxaa=0` (any LabConfig boolean).
+ *
+ * FXAA smooths the frames TAA does not (overview, `medium` / `low` focus,
+ * `?taa=0`); the tier gate drops it at `critical`. WebGPU-only.
+ *
+ * @returns true when FXAA may run (subject to the tier gate)
+ */
+export function parseFxaaEnabled(params?: URLSearchParams): boolean {
+  const r = resolved(params);
+  return r.sources.fxaa !== 'default' ? r.config.fxaa : true;
+}
+
+/**
  * FDTD wave-slice kill switch: `?fdtd=0`.
  *
  * The slice is already gated to the pulse-coil focus view at the `high` tier

@@ -1,11 +1,11 @@
 // Pass bodies for the WebGPU frame graph (#225 PR2): compute, shadow, scene,
-// depth resolve, bloom, composite, history copy. Moved out of render-encode.ts,
+// depth resolve, scene shade, bloom, composite, FXAA, history copy. Moved out of render-encode.ts,
 // which is now the pass list (reads / writes / gates) that orders these.
 // Each body records exactly the GPU work the hand-ordered encoder did; the
 // gating that used to sit around them lives in render-encode.ts frameContext().
 import { WebGPUManager } from '../webgpu-manager';
 import { MAX_ROLLERS } from '../seg-layout';
-import { packPostUniforms } from '../seg-lighting-presets';
+import { packPostUniforms, POST_UNIFORM_FLOATS } from '../seg-lighting-presets';
 import { writeQueueBuffer } from '../gpu-buffer-write';
 import { postOutputTransfer } from '../webgpu-init/color-pipeline';
 import type { PassResources } from './frame-graph';
@@ -241,6 +241,25 @@ export function encodeDepthResolve(host: Host, encoder: GPUCommandEncoder, res: 
   return true;
 }
 
+/**
+ * SSAO, contact shadow and SSR drawn over the scene colour (blended in place,
+ * so no copy) on TAA frames. The composite skips them when this ran.
+ */
+export function encodeSceneShade(host: Host, encoder: GPUCommandEncoder, ctx: FrameCtx, res: PassResources): boolean {
+  const bindGroup = ctx.msaa ? host.sceneShadeBindGroupResolved : host.sceneShadeBindGroup;
+  if (!host.sceneShadePipeline || !bindGroup || !host.bloomSceneTexture) return false;
+  const pass = encoder.beginRenderPass({
+    label: 'scene-shade',
+    colorAttachments: [{ view: host.bloomSceneTexture.createView({ label: 'scene-color' }), loadOp: 'load', storeOp: 'store' }],
+    timestampWrites: res.timestamps('both')
+  });
+  pass.setPipeline(host.sceneShadePipeline);
+  pass.setBindGroup(0, bindGroup);
+  pass.draw(3);
+  pass.end();
+  return true;
+}
+
 /** Bloom: half-res mip chain (linear) or full-res extract → blurX → blurY (`?color=legacy`). */
 export function encodeBloom(host: Host, encoder: GPUCommandEncoder, ctx: FrameCtx, res: PassResources): boolean {
   if (ctx.bloom === 'chain') {
@@ -269,10 +288,10 @@ export function encodeBloom(host: Host, encoder: GPUCommandEncoder, ctx: FrameCt
   return true;
 }
 
-/** Post uniforms (exposure, bloom, gates) for this frame — read by bloom and composite. */
-
 /** BloomParams staging for uploadPostParams (once per frame; writeBuffer copies). */
-const postUniformScratch = new Float32Array(20);
+const postUniformScratch = new Float32Array(POST_UNIFORM_FLOATS);
+
+/** Post uniforms (exposure, bloom, gates) for this frame — read by scene shade, bloom and composite. */
 export function uploadPostParams(host: Host, ctx: FrameCtx): void {
   if (!host.bloomParamsBuffer) return;
   const colorTargets = host.pipelineCache!.colorTargets;
@@ -301,7 +320,8 @@ export function uploadPostParams(host: Host, ctx: FrameCtx): void {
     ssrEnabled: ctx.ssr,
     outputLinearHdr: colorTargets.hdrOutput,
     bloomChainLevels: host.bloomChain?.levels ?? 0,
-    outputTransfer: postOutputTransfer(colorTargets),
+    outputTransfer: postOutputTransfer(colorTargets, ctx.fxaa),
+    preShaded: ctx.shade,
     out: postUniformScratch
   }));
 }
@@ -334,18 +354,40 @@ export function encodeComposite(host: Host, encoder: GPUCommandEncoder, ctx: Fra
   uploadPostParams(host, ctx);
   const colorTargets = host.pipelineCache!.colorTargets;
   // The view format does the sRGB encode on the linear SDR path (`-srgb`);
-  // legacy and the HDR float canvas use the texture's own.
+  // legacy and the HDR float canvas use the texture's own. Ahead of FXAA the
+  // shader encodes instead, into the texture FXAA reads.
+  const view = ctx.fxaa
+    ? host.fxaaSourceView!
+    : ctx.gpuContext.getCurrentTexture().createView({ label: 'canvas-output', format: colorTargets.outputFormat });
   const pass = encoder.beginRenderPass({
     label: 'composite',
+    colorAttachments: [{ view, clearValue: CLEAR_BLACK, loadOp: 'clear', storeOp: 'store' }],
+    timestampWrites: res.timestamps('both')
+  });
+  pass.setPipeline(ctx.fxaa ? host.bloomCompositeFxaaPipeline! : host.bloomCompositePipeline!);
+  pass.setBindGroup(0, bindGroup);
+  pass.draw(3);
+  pass.end();
+  return true;
+}
+
+/** Composited, display-encoded image → canvas, edges smoothed (passes/fxaa.wgsl). */
+export function encodeFxaa(host: Host, encoder: GPUCommandEncoder, ctx: FrameCtx, res: PassResources): boolean {
+  if (!host.fxaaPipeline || !host.fxaaBindGroup) return false;
+  const pass = encoder.beginRenderPass({
+    label: 'fxaa',
     colorAttachments: [{
-      view: ctx.gpuContext.getCurrentTexture().createView({ label: 'canvas-output', format: colorTargets.outputFormat }),
+      // Already encoded: the canvas's own format, not its `-srgb` view.
+      view: ctx.gpuContext.getCurrentTexture().createView({
+        label: 'canvas-output', format: host.pipelineCache!.colorTargets.canvasFormat
+      }),
       clearValue: CLEAR_BLACK,
       loadOp: 'clear', storeOp: 'store'
     }],
     timestampWrites: res.timestamps('both')
   });
-  pass.setPipeline(host.bloomCompositePipeline!);
-  pass.setBindGroup(0, bindGroup);
+  pass.setPipeline(host.fxaaPipeline);
+  pass.setBindGroup(0, host.fxaaBindGroup);
   pass.draw(3);
   pass.end();
   return true;
@@ -358,7 +400,8 @@ export function encodeComposite(host: Host, encoder: GPUCommandEncoder, ctx: Fra
  */
 export function encodeHistoryCopy(host: Host, encoder: GPUCommandEncoder, ctx: FrameCtx): boolean {
   const source = ctx.taa ? host.taaResolveTexture : host.bloomSceneTexture;
-  if (!source || !host.prevSceneTexture) return false;
+  // The formats differ on a frame whose TAA pass bailed: nothing to copy into.
+  if (!source || source.format !== host.prevSceneTexture?.format) return false;
   encoder.copyTextureToTexture(
     { texture: source },
     { texture: host.prevSceneTexture },

@@ -115,8 +115,12 @@ export function resolveColorTargets(opts: {
   };
 }
 
-/** `BloomParams.outputTransfer`: how the composite's result reaches the canvas. */
-export function postOutputTransfer(targets: ColorTargets): 0 | 1 | 2 {
+/**
+ * `BloomParams.outputTransfer`: how the composite's result reaches the canvas.
+ * `encoded`: it goes through the FXAA pass first, which works on display values,
+ * so the shader encodes instead of an `-srgb` view.
+ */
+export function postOutputTransfer(targets: ColorTargets, encoded = false): 0 | 1 | 2 {
   if (targets.mode === 'legacy') return 0;
-  return targets.shaderEncodesOutput ? 2 : 1;
+  return encoded || targets.shaderEncodesOutput ? 2 : 1;
 }

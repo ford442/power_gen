@@ -247,7 +247,7 @@ export class WebGL2MultiDeviceVisualizer {
       this.particleRenderer = new ParticleRenderer(gl);
       this.energyPipeRenderer = new EnergyPipeRenderer(gl, { energyNetwork: this.energyNetwork });
       this.halbachFieldRenderer = new HalbachFieldRenderer(gl);
-      this.cameraController = new MultiDeviceCamera(this.canvas, this.camera.camera, this);
+      this.cameraController = new MultiDeviceCamera(this.canvas, this.camera.camera, this, 'webgl');
       this.camera.setupInteraction(this.canvas, (mode) => this.switchMode(mode), () => this.cameraController);
 
       for (const [id, config] of Object.entries(getMergedDeviceConfig())) {

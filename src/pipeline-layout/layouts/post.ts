@@ -39,6 +39,14 @@ export function registerPostLayouts(r: LayoutRegistrar): void {
   r.bgl('taaResolve', BGL.taaResolve);
   r.pl('taaResolve', ['taaResolve']);
 
+  // SSAO / contact shadow / SSR into the scene colour, ahead of the TAA resolve.
+  r.bgl('sceneShade', BGL.sceneShade);
+  r.pl('sceneShade', ['sceneShade']);
+
+  // FXAA on the composited image, for the frames TAA does not resolve.
+  r.bgl('fxaa', BGL.fxaa);
+  r.pl('fxaa', ['fxaa']);
+
   r.bgl('depthResolve', BGL.depthResolve);
   r.pl('depthResolve', ['depthResolve']);
 }

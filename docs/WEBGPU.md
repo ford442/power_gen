@@ -84,7 +84,7 @@ Resolved once at boot by `resolveColorTargets()` in `webgpu-init/color-pipeline.
 
 | | `linear` (default) | `legacy` |
 |---|---|---|
-| Scene colour, 4× MSAA twin, TAA resolve, history | **`rg11b10ufloat`** when `rg11b10ufloat-renderable` is enabled, else **`rgba16float`** — values above 1.0 survive into bloom and TAA | canvas format (8-bit UNORM; clips at 1.0) |
+| Scene colour, 4× MSAA twin (TAA resolve and its history are always `rgba16float`) | **`rg11b10ufloat`** when `rg11b10ufloat-renderable` is enabled, else **`rgba16float`** — values above 1.0 survive into bloom and TAA | canvas format (8-bit UNORM; clips at 1.0) |
 | Bloom | half-res **mip chain** (≤ 6 levels, 13-tap down / tent up) in the scene format | full-res extract → blur X → blur Y |
 | Composite target | canvas **`-srgb` view** — the hardware applies the sRGB OETF; grain + vignette are graded in display space | canvas UNORM view, **no encode** (the pre-#223 output) |
 | `?hdr=1` (HDR display) | `rgba16float` canvas, `toneMapping: 'extended'`, scene-referred linear (1.0 = SDR white), sRGB-encoded in the shader — a float canvas has no `-srgb` view but an `srgb`-tagged canvas still expects encoded values (WebGPU §3.11) | ignored (logged) |
@@ -123,7 +123,7 @@ Negotiated in `WebGPUManager.negotiateFeatures()` when the adapter supports them
 | Feature | Status | When enabled | Notes |
 |---------|--------|----------------|-------|
 | `timestamp-query` | **used** | URL has `?gpuTiming=1` | Default **off**. Written via pass-descriptor `timestampWrites`, one begin/end pair per frame-graph pass (see GPU timing); the removed `GPUCommandEncoder.writeTimestamp` and `timestamp-query-inside-passes` are not used. Profiler keeps `timingEnabled = false` until the debug panel toggle. |
-| `rg11b10ufloat-renderable` | **used** | Always if present | Linear colour pipeline: scene colour, its MSAA twin, TAA resolve/history and the bloom mip chain (4 B/px instead of `rgba16float`'s 8). Legacy: the bloom extract/blur intermediates only. See **Colour pipeline**. |
+| `rg11b10ufloat-renderable` | **used** | Always if present | Linear colour pipeline: scene colour, its MSAA twin and the bloom mip chain (4 B/px instead of `rgba16float`'s 8). Legacy: the bloom extract/blur intermediates only. See **Colour pipeline**. |
 | `texture-compression-bc` / `etc2` / `astc` | **used** | If the adapter supports them (skipped on fallback/software) | Requested at `requestDevice`. Stand GLB KTX2 albedo uploads BC1 / ASTC / ETC2 via `ktx2-gpu.ts`. F3 / `getRendererInfo().textureCompression` reports `bc` \| `etc2` \| `astc` \| `none`. |
 | `float32-filterable` | **not requested** | — | No sampled `rgba32float` targets (scene / bloom are `rg11b10ufloat` or `rgba16float`; SSR is `rgba16float`). |
 | `bgra8unorm-storage` | **not requested** | — | No compute pass writes the swapchain. |
@@ -254,24 +254,26 @@ orders the WebGPU frame. `src/visualizer/render-encode.ts` is the pass list;
 the bodies are in `render-passes.ts`. WebGL2 does not use it (ADR-0001).
 
 ```
-compute → field-volume → heron-liquid → kelvin-liquid → mhd-slice → shadow → scene (1× | 4× MSAA) → depth-resolve → fluid-surface → taa → ssr → bloom → composite → history
+compute → field-volume → heron-liquid → kelvin-liquid → mhd-slice → shadow → scene (1× | 4× MSAA) → depth-resolve → fluid-surface → ssr → scene-shade → taa → bloom → composite → fxaa → history
 ```
 
 Each pass declares `reads` / `writes` (static or a function of the frame
 context) and an `enabled` gate. The gates are evaluated once per frame in
 `frameContext()`; a pass that bails returns `false` and clears its gate, so a
 later pass's reads switch input (e.g. the composite reads `sceneColor` instead
-of `taaColor`).
+of `taaColor`). A frame has `scene-shade` + `taa` or `fxaa`, never both, and
+`depth-resolve` only with `?taa=0`: `docs/LIGHTING_RIG.md` → Anti-aliasing.
 
 - **Order.** A read with no earlier writer this frame (and no `imported`
   declaration — only `history` is) throws `FrameGraphOrderError` in dev
   (`import.meta.env.DEV`). In production the pass is skipped with a one-time
   warning.
 - **Lifetimes.** The MSAA set (4× scene colour + G-buffer, 4× depth, resolved
-  depth), the SSR target, the TAA resolve target and the history are allocated
+  depth), the SSR target, the TAA resolve target, the history and the image
+  FXAA reads are allocated
   by `src/visualizer/post-targets.ts` the first frame a pass touches them and
   destroyed after `POST_TARGET_RELEASE_FRAMES` (120) frames without one. So mid
-  tier and overview never allocate the MSAA set, and leaving the showroom view
+  tier and overview never allocate the TAA pair, and leaving the showroom view
   frees it within about two seconds. The MSAA colour pair adds
   `GPUTextureUsage.TRANSIENT_ATTACHMENT` where the implementation exposes it.
   Bind groups that would sample a released SSR / history target bind a 1×1
@@ -280,7 +282,8 @@ of `taaColor`).
   reallocates what it uses. The shadow map is not canvas-sized: it survives a
   resize and follows the same 120-frame release.
 - **History.** Copied only when TAA runs or motion blur has a non-zero mix
-  (sim speed ≥ 7×). A frame that skips the copy marks the history stale, and
+  (sim speed ≥ 7×). It has the format of what is copied — `rgba16float` under
+  TAA, the scene's for motion blur alone — and is reallocated when that changes. A frame that skips the copy marks the history stale, and
   motion blur waits for one fresh copy before it blends.
 - **Labels.** One debug group per pass on the `frame` encoder; every GPU pass,
   view and lazy texture is labelled.
@@ -291,13 +294,13 @@ of `taaColor`).
 `npm run test:frame-graph` covers the order check, lifetimes and timestamp slots
 on a mock encoder, then runs the real pass list on a mock host for every tier ×
 view. It asserts which passes run and which lazy targets exist, that the first
-showroom frame runs without the not-yet-compiled MSAA / shadow tiers, and that
+showroom frame runs without the not-yet-compiled TAA / shadow tiers, and that
 overview never compiles or encodes them.
 
 - **Liquid** (ADR-0022). `heron-liquid` is the solver's compute passes and the
   `heronLiquid` lifetime (particles and two grids), in Heron focus only.
   `fluid-surface` is the screen-space surface over the resolved scene colour
-  — it reads and writes `sceneColor`, so TAA, SSR and bloom see the liquid —
+  — it reads and writes `sceneColor`, so SSR, TAA and bloom see the liquid —
   with the `fluidSurface` lifetime (two depth targets, a thickness target, a
   scene copy), from the `medium` tier up. `kelvin-liquid` is the same solver
   on Kelvin's scene (lifetime `kelvinLiquid`, a 46 × 50 × 22 grid and 2048
@@ -314,6 +317,17 @@ overview never compiles or encodes them.
   `low` never allocate it. `getRendererInfo().fieldVolume` reports build
   state, n, sweeps and bytes; `window.fieldVolume.probeGpu()` reads the GPU
   probe back against the CPU reference.
+
+## Clip depth
+
+`MultiDeviceCamera` is shared, and writes each backend's own clip depth: 0..1
+for WebGPU, −1..1 for WebGL2 (constructor argument `clipDepth`). Until the
+anti-aliasing change WebGPU got the GL form too, so everything between 0.1 and
+0.2 units from the eye was clipped. Passes that unproject with the camera's
+matrices (SSR, TAA, the liquid surface, the field isosurface) do not care;
+constants in raw depth units do — SSAO and contact shadow
+(`common/screen-occlusion.wgsl`), `SSR_SKY_DEPTH`, and the near plane of the
+overview cull. `scripts/tests/clip-depth.test.mjs` pins the convention.
 
 ## Key-light shadow map
 
@@ -358,7 +372,7 @@ One shadow map (#225 §4, `src/visualizer/shadow-map.ts`):
 - **Frame group.** `@group(0)` (camera, lighting, materials, IBL, shadow) is
   bound once per scene pass; draws set `@group(1)` only (`docs/BINDINGS.md`).
 - **Async tiers.** Every pipeline is built with `create*PipelineAsync`. The
-  boot set compiles in one `Promise.all`; MSAA, SSR, TAA and shadow compile the
+  boot set compiles in one `Promise.all`; MSAA, SSR, TAA, FXAA and shadow compile the
   first frame their gate would open and the feature stays off until they land
   (`visualizer/pipeline-tiers.ts`, `getRendererInfo().pipelineTiers`).
 - **Render bundles.** Sky + grid (`env`), SEG's frame / stand / CAD housing
@@ -471,7 +485,7 @@ a fresh build.
 |---|---|
 | boot | default boot is WebGPU; `__gpuErrors.uncaptured === 0`; clean console |
 | every bench | each of the 16 benches focused once at the `low` tier: no GPU error, and the pipelines it must draw with did draw |
-| high tier | SEG and pulse-coil focus run shadow / MSAA / depth-resolve / TAA / field volume / FDTD on their `_msaa4` and shadow pipelines |
+| high tier | SEG focus runs shadow / scene-shade / TAA with no 4× target or pipeline; with TAA off, SEG and pulse-coil run MSAA / depth-resolve / FXAA / field volume / FDTD on their `_msaa4` and shadow pipelines |
 | device loss | `window.simulateDeviceLost()` → frames resume, view kept, 0 validation errors (#221) |
 | showroom | `?labMode=showroom&look=drama` encodes the bloom chain; overview allocates no shadow / MSAA targets even at `high` |
 
@@ -527,7 +541,7 @@ differ in under 0.1 % of pixels; the limits are 1 % (2 % for overview).
 - `src/debug-panel.ts` — GPU timing toggle  
 - `src/visualizer/frame-graph.ts` — pass ordering, lazy-target lifetimes, timestamp slots  
 - `src/visualizer/render-encode.ts` / `render-passes.ts` — the pass list and pass bodies  
-- `src/visualizer/post-targets.ts` — lazily allocated MSAA / SSR / TAA / history targets
+- `src/visualizer/post-targets.ts` — lazily allocated MSAA / SSR / TAA / history / FXAA targets
 - `src/visualizer/shadow-map.ts` / `frame-bindings.ts` — key-light shadow map, the scene + shadow frame groups
 - `src/visualizer/uniform-ring.ts` / `pipeline-tiers.ts` / `render-bundles.ts` — per-draw uniform ring, lazy compile tiers, static bundles
 - `src/visualizer/scene-post-buffers.ts` — always-on scene / G-buffer / depth / bloom targets, bind-group rebuilds  

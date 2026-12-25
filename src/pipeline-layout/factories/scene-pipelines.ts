@@ -2,6 +2,7 @@ import type { MultiDeviceShaders } from '../../multi-device-shaders.js';
 import type { PipelineLayoutCache } from '../pipeline-layout-cache.js';
 import { VB_GRID, VB_POS_NORMAL_UV, ALPHA_BLEND, ADDITIVE_BLEND, ADDITIVE_SRC_ALPHA, MATERIAL_GBUFFER_NO_WRITE, hashString } from '../helpers.js';
 import type { DevicePipelineOptions } from './device-pipelines.js';
+import type { PipelineLayoutName } from '../types.js';
 
 export async function ensureEnergyPipePipeline(
   cache: PipelineLayoutCache,
@@ -164,31 +165,23 @@ export async function ensureAnomalyWallPipeline(
   );
 }
 
-/**
- * Manual MSAA depth resolve (ADR-0005 WS2) — see passes/depth-resolve.wgsl.
- * Depth-only: no color targets, `depthCompare: 'always'` so every fragment of
- * the fullscreen triangle unconditionally writes its @builtin(frag_depth).
- */
-export async function ensureDepthResolvePipeline(
+/** A post pass: the shared full-screen triangle and one fragment entry point. */
+export function fullscreenPipeline(
   cache: PipelineLayoutCache,
-  shaders: MultiDeviceShaders
+  vertCode: string,
+  key: string,
+  layout: PipelineLayoutName,
+  module: GPUShaderModule,
+  entryPoint: string,
+  target: GPUColorTargetState
 ): Promise<GPURenderPipeline> {
-  const code = shaders.depthResolveShader;
-  return cache.getOrCreatePipeline('depthResolve', () =>
+  return cache.getOrCreatePipeline(key, () =>
     cache.device.createRenderPipelineAsync({
-      label: 'depthResolvePipeline',
-      layout: cache.getPipelineLayout('depthResolve'),
-      vertex: {
-        module: cache.shaderModule('depth-resolve', code),
-        entryPoint: 'vsMain'
-      },
-      fragment: {
-        module: cache.shaderModule('depth-resolve', code),
-        entryPoint: 'fsMain',
-        targets: []
-      },
-      primitive: { topology: 'triangle-list' },
-      depthStencil: cache.depthStencil(true, 'always')
+      label: key,
+      layout: cache.getPipelineLayout(layout),
+      vertex: { module: cache.shaderModule('bloom-vert', vertCode), entryPoint: 'main' },
+      fragment: { module, entryPoint, targets: [target] },
+      primitive: { topology: 'triangle-list' }
     })
   );
 }
@@ -207,22 +200,13 @@ export async function ensureBloomPipelines(
   shaders: MultiDeviceShaders
 ): Promise<void> {
   const bloomFmt = cache.bloomFormat;
-  const vertModule = cache.shaderModule('bloom-vert', shaders.bloomVertShader);
   const fullscreen = (
     key: string,
     layout: 'bloomExtract' | 'bloomBlur' | 'bloomMip' | 'bloomComposite',
     module: GPUShaderModule,
     entryPoint: string,
     target: GPUColorTargetState
-  ) => cache.getOrCreatePipeline(key, () =>
-    cache.device.createRenderPipelineAsync({
-      label: key,
-      layout: cache.getPipelineLayout(layout),
-      vertex: { module: vertModule, entryPoint: 'main' },
-      fragment: { module, entryPoint, targets: [target] },
-      primitive: { topology: 'triangle-list' }
-    })
-  );
+  ) => fullscreenPipeline(cache, shaders.bloomVertShader, key, layout, module, entryPoint, target);
 
   if (cache.colorTargets.mode === 'legacy') {
     const extract = cache.shaderModule('bloom-extract', shaders.bloomExtractShader);
@@ -240,40 +224,6 @@ export async function ensureBloomPipelines(
 
   const composite = cache.shaderModule('bloom-composite', shaders.bloomCompositeShader);
   await fullscreen('bloomComposite', 'bloomComposite', composite, 'main', { format: cache.outputFormat });
-}
-
-/**
- * Temporal AA resolve pipeline (ADR-0005 WS2). Draws the shared full-screen
- * triangle from `bloom-vert.wgsl`; `format` is the scene format the resolve
- * target was allocated with, and is part of the cache key so a format change
- * cannot reuse a stale pipeline.
- */
-export async function ensureTaaResolvePipeline(
-  cache: PipelineLayoutCache,
-  shaders: { bloomVertShader: string; taaResolveShader: string },
-  format: GPUTextureFormat
-): Promise<GPURenderPipeline> {
-  return cache.getOrCreatePipeline(
-    `taaResolve_${format}_${hashString(shaders.taaResolveShader)}`,
-    async () => {
-      const p = await cache.device.createRenderPipelineAsync({
-        label: 'taa-resolve-pipeline',
-        layout: cache.getPipelineLayout('taaResolve'),
-        vertex: {
-          module: cache.shaderModule('bloom-vert-module', shaders.bloomVertShader),
-          entryPoint: 'main'
-        },
-        fragment: {
-          module: cache.shaderModule('taa-resolve-module', shaders.taaResolveShader),
-          entryPoint: 'main',
-          targets: [{ format }]
-        },
-        primitive: { topology: 'triangle-list' }
-      });
-      cache.pipelines.set('taaResolve', p);
-      return p;
-    }
-  );
 }
 
 /**

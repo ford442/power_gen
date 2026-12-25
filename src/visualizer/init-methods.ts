@@ -246,7 +246,8 @@ export async function recoverFromDeviceLoss(
     // first use; until then the gates read these as absent.
     this.depthResolvePipeline = null;
     this.ssrPipeline = null;
-    this.taaPipeline = null;
+    this.taaPipeline = this.sceneShadePipeline = null;
+    this.fxaaPipeline = this.bloomCompositeFxaaPipeline = null;
     this.skyPipelineMsaa4 = this.gridPipelineMsaa4 = this.anomalyWallPipelineMsaa4 = null;
     this.energyPipePipelineMsaa4 = undefined;
     this._frameGraph = null;

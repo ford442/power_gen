@@ -381,6 +381,7 @@ in `src/`.
 | `capture` | `1` \| `0` | off | — | — | WebGL2 `preserveDrawingBuffer: true` (also on when `navigator.webdriver`). |
 | `ssr` | `1` \| `0` | on | — | — | Screen-space reflections kill switch (the quality tier still gates SSR to high/ultra). `window.SEG_SSR_ENABLED` applies when the URL does not say. |
 | `taa` | `1` \| `0` | on | — | — | Temporal AA kill switch (WebGPU only; the tier still gates TAA to high/ultra focus). `window.SEG_TAA_ENABLED` applies when the URL does not say. |
+| `fxaa` | `1` \| `0` | on | — | — | FXAA kill switch (WebGPU only). FXAA smooths every frame TAA does not resolve: overview, `medium` / `low` focus, `?taa=0`; off at the `critical` tier — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#anti-aliasing). |
 | `gpuChores` | `0` \| `js` \| `wasm` \| `webgpu` | `auto` | `seg-gpu-chores` | — | Meter backend kill / force. `0` / `off` / `js` = JS goldens (stored `seg-gpu-chores=off` too). Never opens a second GPU API. |
 | `layout` | `searl` \| `roschin` \| `legacy` | preset default (`roschin` under `prototype=lab`, else `searl`) | — | yes | SEG layout pack. The layout control rewrites this param. |
 | `heronLayout` | `classic` \| `compact` \| `tower` \| `wide` \| `spiral` | `classic` | `heron-layout` | yes | Heron vessel layout. The layout control rewrites this param and the stored preset. |

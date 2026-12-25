@@ -59,6 +59,10 @@ const LAZY = [
     allow: ['src/debug-panel-entry.ts'],
     why: 'performance panel — built on first Ctrl+Shift+D / window.openDebugPanel() (#281)'
   },
+  {
+    prefix: 'src/pipeline-layout/factories/aa-pipelines.ts',
+    why: 'TAA / FXAA / MSAA-resolve pipelines — called by the WebGPU tiers, not cache methods'
+  },
   ...['mock-serial', 'serial-line', 'bluetooth-uart', 'webusb-cdc'].map((name) => ({
     prefix: `src/${name}-transport.ts`,
     why: 'hardware link — HardwareBridge imports the one it needs when someone connects (#281)'

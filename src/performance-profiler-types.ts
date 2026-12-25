@@ -81,6 +81,7 @@ export interface ProfilerStats {
   overviewCullActive: boolean;
   msaaActive: boolean;
   taaActive: boolean;
+  fxaaActive: boolean;
   fdtdActive: boolean;
   postQualityGates: ReturnType<typeof getPostQualityGates>;
   postQualitySummary: string;

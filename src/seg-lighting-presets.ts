@@ -256,12 +256,17 @@ export interface PackPostUniformsOpts {
   bloomChainLevels?: number;
   /** Composite → canvas transfer: 0 legacy (no encode), 1 `-srgb` view, 2 shader OETF. */
   outputTransfer?: 0 | 1 | 2;
-  /** Write into this 20-float array (per-frame callers reuse one) instead of a new one. */
+  /** SSAO / contact shadow / SSR were drawn into the scene before TAA (scene-shade.wgsl). */
+  preShaded?: boolean;
+  /** Write into this POST_UNIFORM_FLOATS array (per-frame callers reuse one) instead of a new one. */
   out?: Float32Array;
 }
 
+/** Floats in the BloomParams uniform block — see common/bloom-params.wgsl. */
+export const POST_UNIFORM_FLOATS = 24;
+
 /**
- * Pack bloom/post uniform (20 floats / 80 bytes) for bloom-shaders.js BloomParams.
+ * Pack bloom/post uniform (POST_UNIFORM_FLOATS) for bloom-shaders.js BloomParams.
  * Optional `qualityGates` scales bloom / SSAO / contact / motionBlur / SSR for
  * auto-quality. `ssrEnabled: false` (from `?ssr=0`) zeroes SSR at any tier.
  */
@@ -278,7 +283,8 @@ export function packPostUniforms(opts: PackPostUniformsOpts): Float32Array {
     outputLinearHdr = false,
     bloomChainLevels = 0,
     outputTransfer = 0,
-    out = new Float32Array(20)
+    preShaded = false,
+    out = new Float32Array(POST_UNIFORM_FLOATS)
   } = opts;
 
   const p = preset?.post ?? PRESETS.studio.post;
@@ -316,5 +322,6 @@ export function packPostUniforms(opts: PackPostUniformsOpts): Float32Array {
   out[17] = outputLinearHdr ? 1 : 0;
   out[18] = bloomChainLevels > 0 ? 1 / bloomChainLevels : 0;
   out[19] = outputTransfer;
+  out[20] = preShaded ? 1 : 0;
   return out;
 }

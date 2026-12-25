@@ -7,6 +7,8 @@
  *
  * Temporal AA is a high/ultra-tier feature and additionally requires focus mode
  * (it is off in overview); `?taa=0` disables it. WebGL2 does not implement it.
+ * Every frame it does not resolve gets FXAA instead, down to `low`
+ * (`?fxaa=0` disables that).
  *
  * Screen-space reflections are a high/ultra-tier feature only: the compute pass
  * is skipped entirely below that, independent of the `?ssr=0` kill switch in
@@ -33,6 +35,8 @@ export interface PostQualityGates {
   ssr: number;
   /** Temporal AA: 1 only on the tiers that can afford the extra full-res pass. */
   taa: 0 | 1;
+  /** FXAA on the frames TAA does not resolve (overview, lower tiers, `?taa=0`). */
+  fxaa: 0 | 1;
 }
 
 /**
@@ -43,6 +47,7 @@ export interface PostQualityGates {
 export const POST_QUALITY_GATES: Record<QualityTier, PostQualityGates> = {
   ultra: {
     taa: 1,
+    fxaa: 1,
     bloom: 1,
     ssao: 1,
     contactShadow: 1,
@@ -51,6 +56,7 @@ export const POST_QUALITY_GATES: Record<QualityTier, PostQualityGates> = {
   },
   high: {
     taa: 1,
+    fxaa: 1,
     bloom: 1,
     ssao: 1,
     contactShadow: 1,
@@ -59,6 +65,7 @@ export const POST_QUALITY_GATES: Record<QualityTier, PostQualityGates> = {
   },
   medium: {
     taa: 0,
+    fxaa: 1,
     bloom: 1,
     ssao: 0.7,
     contactShadow: 0.85,
@@ -67,6 +74,7 @@ export const POST_QUALITY_GATES: Record<QualityTier, PostQualityGates> = {
   },
   low: {
     taa: 0,
+    fxaa: 1,
     bloom: 1,
     ssao: 0.3,
     contactShadow: 0.55,
@@ -75,6 +83,7 @@ export const POST_QUALITY_GATES: Record<QualityTier, PostQualityGates> = {
   },
   critical: {
     taa: 0,
+    fxaa: 0,
     bloom: 0,
     ssao: 0,
     contactShadow: 0.35,
@@ -116,5 +125,6 @@ export function formatPostQualitySummary(gates: PostQualityGates): string {
   const mb = g.motionBlur <= 0.01 ? 'off' : `${Math.round(g.motionBlur * 100)}%`;
   const ssr = (g.ssr ?? 0) <= 0.01 ? 'off' : `${Math.round(g.ssr * 100)}%`;
   const taa = (g.taa ?? 0) > 0 ? 'on' : 'off';
-  return `bloom ${bloom} · ssao ${ssao} · contact ${cs} · mblur ${mb} · ssr ${ssr} · taa ${taa}`;
+  const fxaa = (g.fxaa ?? 0) > 0 ? 'on' : 'off';
+  return `bloom ${bloom} · ssao ${ssao} · contact ${cs} · mblur ${mb} · ssr ${ssr} · taa ${taa} · fxaa ${fxaa}`;
 }

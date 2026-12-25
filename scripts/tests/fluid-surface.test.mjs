@@ -52,12 +52,12 @@ function wgslStruct(source, name) {
   return { bytes: Math.ceil(offset / align) * align, fields };
 }
 
-/** A perspective projection as multi-device-camera.ts builds it (column-major, GL-style z). */
+/** A perspective projection as multi-device-camera.ts builds it (column-major, clip z 0..1). */
 function perspective(fovDeg, aspect, near, far) {
   const f = 1 / Math.tan((fovDeg * Math.PI) / 360);
   const nf = 1 / (near - far);
   const m = new Float32Array(16);
-  m[0] = f / aspect; m[5] = f; m[10] = (far + near) * nf; m[11] = -1; m[14] = 2 * far * near * nf;
+  m[0] = f / aspect; m[5] = f; m[10] = far * nf; m[11] = -1; m[14] = far * near * nf;
   return m;
 }
 

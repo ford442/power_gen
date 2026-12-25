@@ -113,6 +113,8 @@ export class PerformanceProfiler {
   msaaActive: boolean;
   /** Set by the render loop when the TAA resolve pass ran this frame (ADR-0005 WS2). */
   taaActive: boolean;
+  /** …and when FXAA stood in for it. */
+  fxaaActive: boolean;
   /** Set by the render loop when the FDTD wave slice stepped this frame (ADR-0010). */
   fdtdActive: boolean;
 
@@ -201,6 +203,7 @@ export class PerformanceProfiler {
     this.overviewCullActive = false;
     this.msaaActive = false;
     this.taaActive = false;
+    this.fxaaActive = false;
     this.fdtdActive = false;
 
     // Benchmark mode
@@ -638,6 +641,7 @@ export class PerformanceProfiler {
       overviewCullActive: this.overviewCullActive,
       msaaActive: this.msaaActive,
       taaActive: this.taaActive,
+      fxaaActive: this.fxaaActive,
       fdtdActive: this.fdtdActive,
       postQualityGates: postGates,
       postQualitySummary: formatPostQualitySummary(postGates),

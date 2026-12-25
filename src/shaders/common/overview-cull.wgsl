@@ -19,7 +19,7 @@ struct DeviceBounds {
   _pad0: u32,
 }
 
-/// 96 B — viewProj (GL-style, z ∈ [-1,1]; see MultiDeviceCamera.perspectiveMatrix).
+/// 96 B — viewProj (clip z ∈ [0, w]; see MultiDeviceCamera.perspectiveMatrix).
 struct CullUniforms {
   viewProj: mat4x4f,
   cameraPos: vec3f,
@@ -70,7 +70,7 @@ fn sphereInFrustum(m: mat4x4f, center: vec3f, radius: f32) -> bool {
     r3 - r0,  // right
     r3 + r1,  // bottom
     r3 - r1,  // top
-    r3 + r2,  // near (GL depth convention)
+    r2,       // near (clip z ≥ 0)
     r3 - r2   // far
   );
 

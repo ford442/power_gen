@@ -30,9 +30,7 @@ import {
   ensureAnomalyWallPipeline as ensureAnomalyWallPipelineImpl,
   ensureBloomPipelines as ensureBloomPipelinesImpl,
   ensureSsrPipeline as ensureSsrPipelineImpl,
-  ensureIblPrefilterPipeline as ensureIblPrefilterPipelineImpl,
-  ensureTaaResolvePipeline as ensureTaaResolvePipelineImpl,
-  ensureDepthResolvePipeline as ensureDepthResolvePipelineImpl
+  ensureIblPrefilterPipeline as ensureIblPrefilterPipelineImpl
 } from './factories/scene-pipelines.js';
 import {
   ensureRollerComputePipeline as ensureRollerComputePipelineImpl,
@@ -66,6 +64,7 @@ export {
   VB_ENERGY_ARC,
   VB_GRID,
   SSR_FORMAT,
+  TAA_FORMAT,
   MATERIAL_GBUFFER_FORMAT
 } from './helpers.js';
 
@@ -286,17 +285,6 @@ export class PipelineLayoutCache implements LayoutRegistrar {
 
   async ensureIblPrefilterPipeline(code: string): Promise<GPUComputePipeline> {
     return ensureIblPrefilterPipelineImpl(this, code);
-  }
-
-  async ensureTaaResolvePipeline(
-    shaders: { bloomVertShader: string; taaResolveShader: string },
-    format: GPUTextureFormat
-  ): Promise<GPURenderPipeline> {
-    return ensureTaaResolvePipelineImpl(this, shaders, format);
-  }
-
-  async ensureDepthResolvePipeline(shaders: MultiDeviceShaders): Promise<GPURenderPipeline> {
-    return ensureDepthResolvePipelineImpl(this, shaders);
   }
 
   async ensureRollerComputePipeline(code: string): Promise<GPUComputePipeline> {
