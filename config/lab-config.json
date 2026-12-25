@@ -57,6 +57,7 @@
       "aliases": { "low": "low-power" },
       "default": "high-performance",
       "url": ["gpuPower"],
+      "storage": { "key": "seg-gfx-gpu-power", "codec": "raw" },
       "share": false,
       "live": false,
       "group": "gpu",
@@ -71,13 +72,14 @@
       "share": false,
       "live": false,
       "group": "gpu",
-      "doc": "Request the `timestamp-query` feature; enable queries in the debug panel after reload."
+      "doc": "Request the `timestamp-query` feature; enable queries in the debug panel after reload. While they are on, auto-quality judges load by GPU time."
     },
     {
       "key": "p3",
       "type": "bool",
       "default": false,
       "url": ["p3"],
+      "storage": { "key": "seg-gfx-p3", "codec": "bool" },
       "share": false,
       "live": false,
       "group": "gpu",
@@ -88,6 +90,7 @@
       "type": "bool",
       "default": false,
       "url": ["hdr"],
+      "storage": { "key": "seg-gfx-hdr", "codec": "bool" },
       "share": false,
       "live": false,
       "group": "gpu",
@@ -106,6 +109,18 @@
       "doc": "WebGPU colour pipeline (#223): float scene / TAA / bloom mip chain, composite through the canvas `-srgb` view, authored colours decoded to linear, retuned look presets. `legacy` keeps the old 8-bit, no-encode path for one release. `getRendererInfo().colorPipeline` reports the formats — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#colour-pipeline-color-223)."
     },
     {
+      "key": "quality",
+      "type": "enum",
+      "values": ["auto", "low", "high", "ultra"],
+      "default": "auto",
+      "url": ["quality"],
+      "storage": { "key": "seg-gfx-quality", "codec": "raw" },
+      "share": false,
+      "live": true,
+      "group": "gpu",
+      "doc": "WebGPU quality. `auto` lowers the resolution (to 0.6), then the effects tier, only when the GPU is the limit — a capped 30 Hz display stays at `high` ([`PERFORMANCE.md`](./PERFORMANCE.md#auto-quality)). The others are fixed: `ultra` is `high` with a 4096² shadow map and 1.5× particle caps, and `auto` never picks it. Also in the Graphics settings panel."
+    },
+    {
       "key": "renderScale",
       "type": "number",
       "default": 1,
@@ -113,11 +128,12 @@
       "max": 1,
       "exclusiveMin": 0,
       "url": ["renderScale"],
+      "storage": { "key": "seg-gfx-render-scale", "codec": "raw" },
       "share": false,
-      "live": false,
+      "live": true,
       "group": "gpu",
       "docValues": "`0.5`–`1`",
-      "doc": "WebGPU backbuffer scale vs exact device pixels (`devicePixelContentBoxSize`); the canvas is also clamped to `maxTextureDimension2D` — [`WEBGPU.md`](./WEBGPU.md). Clamped; `≤ 0` or unparsable is `1`."
+      "doc": "WebGPU backbuffer scale vs exact device pixels (`devicePixelContentBoxSize`); the canvas is also clamped to `maxTextureDimension2D` — [`WEBGPU.md`](./WEBGPU.md). Clamped; `≤ 0` or unparsable is `1`. Any given value also turns auto-quality's dynamic resolution off."
     },
     {
       "key": "capture",
@@ -144,8 +160,9 @@
       "type": "bool",
       "default": true,
       "url": ["taa"],
+      "storage": { "key": "seg-gfx-taa", "codec": "bool" },
       "share": false,
-      "live": false,
+      "live": true,
       "group": "gpu",
       "doc": "Temporal AA kill switch (WebGPU only; the tier still gates TAA to high/ultra focus). `window.SEG_TAA_ENABLED` applies when the URL does not say."
     },
@@ -154,8 +171,9 @@
       "type": "bool",
       "default": true,
       "url": ["fxaa"],
+      "storage": { "key": "seg-gfx-fxaa", "codec": "bool" },
       "share": false,
-      "live": false,
+      "live": true,
       "group": "gpu",
       "doc": "FXAA kill switch (WebGPU only). FXAA smooths every frame TAA does not resolve: overview, `medium` / `low` focus, `?taa=0`; off at the `critical` tier — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#anti-aliasing)."
     },

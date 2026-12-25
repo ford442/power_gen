@@ -16,7 +16,11 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 - Digital twin over mock / Web Serial / Web Bluetooth / WebUSB, with EKF estimation and calibration (ADR-0019).
 - Offline use through a service worker, plus a classroom embed.
 
+- **Graphics settings** panel: quality (Auto / Low / High / Ultra), render scale, anti-aliasing, HDR, P3 and GPU preference, remembered across visits. `ultra` is new: a 4096² shadow map and more particles.
+- Auto-quality lowers the render resolution (to 0.6) before it drops effects.
+
 ### Fixes
+- A display capped at 30 fps (Energy Saver, Low Power Mode, projectors) keeps full quality instead of falling to the `critical` tier within 8 s.
 - WebGPU no longer clips what is between 0.1 and 0.2 units from the camera: the projection now writes WebGPU's 0..1 clip depth.
 - Clicking the SEG housing or placing the field probe follows the pointer. The pick ray used to be the same for every pixel.
 

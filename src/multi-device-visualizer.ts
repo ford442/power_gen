@@ -25,6 +25,8 @@ import {
   parseLightingLook,
   getLightingPreset,
 } from './seg-lighting-presets';
+import { labConfigResolved } from './config/lab-config';
+import { requestCanvasSync } from './visualizer/canvas-sync';
 import { writeQueueBuffer } from './gpu-buffer-write';
 import type { HardwareBridge } from './hardware-bridge';
 import { ElectromagnetController } from './electromagnet-controller';
@@ -603,6 +605,14 @@ export class MultiDeviceVisualizer implements VisualizerLike {
   setupDepthResolvePipeline(): Promise<void> { return this.postStack.setupDepthResolvePipeline(); }
   _waitForCanvasLayout(): Promise<void> { return this.postStack._waitForCanvasLayout(); }
   _observeCanvasLayout(): void { this.postStack._observeCanvasLayout(); }
+  /** Read the `quality` / `renderScale` / `taa` / `fxaa` settings again — at boot, and live from the Graphics panel. */
+  applyGraphicsSettings(): void {
+    const { config, sources } = labConfigResolved();
+    this.taaEnabled = parseTaaEnabled();
+    this.fxaaEnabled = parseFxaaEnabled();
+    this.profiler?.setQualityPreset(config.quality, sources.renderScale !== 'default' || config.capture);
+    if (this.depthTexture) requestCanvasSync(this);
+  }
   _syncCanvasSize(): Promise<void> { return this.postStack._syncCanvasSize(); }
   _rebuildBloomBindGroups(): void { this.postStack._rebuildBloomBindGroups(); }
   _rebuildSsrBindGroup(): void { this.postStack._rebuildSsrBindGroup(); }

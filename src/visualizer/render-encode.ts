@@ -30,7 +30,7 @@ import {
   encodeShadow,
   speedMotionBlur
 } from './render-passes';
-import type { ShadowFit } from './shadow-map';
+import { SHADOW_MAP_SIZE, SHADOW_MAP_SIZE_ULTRA, type ShadowFit } from './shadow-map';
 import type { FieldVolumePass } from './field-volume-pass';
 import { fieldVolumeLifetime } from './field-volume-drive';
 import { fluidSurfaceLifetime, heronLiquidLifetime, type HeronLiquidPass } from './heron-liquid-pass';
@@ -120,13 +120,15 @@ function frameContext(
   // sixteen over a cycle, for ≈87 MB at 1080p and a second set of pipelines
   // (docs/LIGHTING_RIG.md → Anti-aliasing).
   const taaWanted = !!postGates.taa && host.taaEnabled !== false;
-  const msaa = profiler.qualityTier === 'high' && !overview && !taaWanted && !!host.bloomSceneTexture
+  const topTier = profiler.qualityTier === 'high' || profiler.qualityTier === 'ultra';
+  const msaa = topTier && !overview && !taaWanted && !!host.bloomSceneTexture
     && tiers.ready('msaa') && !!host.depthResolvePipeline;
 
-  // Key-light shadow (#225 §4): `high` tier, focus view.
+  // Key-light shadow (#225 §4): `high` tier and up, focus view; `ultra` doubles the map.
+  host.shadowMap?.setSize(profiler.qualityTier === 'ultra' ? SHADOW_MAP_SIZE_ULTRA : SHADOW_MAP_SIZE);
   // Overview never encodes the pass (nor compiles its pipelines).
   const focused = overview ? null : (host.devices[host.currentView] as RenderDevice | undefined) ?? null;
-  const shadow = profiler.qualityTier === 'high' && !!focused && !!host.shadowMap
+  const shadow = topTier && !!focused && !!host.shadowMap
     && base.isDeviceVisible(focused) && tiers.ready('shadow');
   const shadowFit = shadow ? host.shadowMap!.fitFor(focused!) : null;
 

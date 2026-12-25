@@ -422,4 +422,56 @@ test.describe('WebGPU on SwiftShader', () => {
     await expectNoGpuErrors(page, 'IR view, pulse coil');
     expect(errors, 'console errors / uncaught exceptions').toEqual([]);
   });
+
+  test('graphics: dynamic resolution, ultra and the settings panel, without a GPU error', async ({ page }) => {
+    const errors = trackErrors(page);
+    await bootWebgpu(page, 'mode=seg');
+    // A fixed preset: the runner's own frame times must not decide. `low`, because
+    // a software rasteriser needs minutes for the same frames at `high`.
+    await page.evaluate(() => {
+      const p = /** @type {any} */ (window.multiVisualizer).profiler;
+      p.setQualityPreset('low');
+    });
+    await renderFrames(page, 3);
+    const size = () => page.evaluate(() => {
+      const c = /** @type {HTMLCanvasElement} */ (document.getElementById('gpuCanvas'));
+      const v = /** @type {any} */ (window.multiVisualizer);
+      return { canvas: [c.width, c.height], scene: [v.bloomSceneTexture.width, v.bloomSceneTexture.height], depth: [v.depthTexture.width, v.depthTexture.height] };
+    });
+    const full = await size();
+    for (const scale of [0.6, 0.85, 0.7]) {
+      await page.evaluate((s) => {
+        const p = /** @type {any} */ (window.multiVisualizer).profiler;
+        Object.defineProperty(p, 'dynamicRenderScale', { get: () => s, configurable: true });
+      }, scale);
+      await renderFrames(page, 2);
+      const now = await size();
+      expect(Math.abs(now.canvas[0] - full.canvas[0] * scale), `${scale}: width`).toBeLessThanOrEqual(1);
+      expect(now.scene).toEqual(now.canvas);
+      expect(now.depth).toEqual(now.canvas);
+    }
+    await page.evaluate(() => { delete /** @type {any} */ (window.multiVisualizer).profiler.dynamicRenderScale; });
+    await renderFrames(page, 2);
+    expect(await size()).toEqual(full);
+    await expectNoGpuErrors(page, 'after resolution changes');
+
+    // The panel: live settings apply without a reload and are remembered.
+    await page.evaluate(() => window.openGraphicsSettings?.());
+    await page.locator('#gfx-scale').selectOption('0.5');
+    await renderFrames(page, 2);
+    expect((await size()).canvas[0]).toBeLessThanOrEqual(Math.ceil(full.canvas[0] / 2));
+    await page.locator('#gfx-quality').selectOption('ultra');
+    await waitForEval(page, () => window.getRendererInfo?.()?.pipelineTiers?.states.shadow === 'ready', { timeout: 300_000 });
+    await renderFrames(page, 3);
+    const info = await rendererInfo(page);
+    expect(info?.quality).toMatchObject({ preset: 'ultra', tier: 'ultra', renderScale: 0.5 });
+    expect(info?.shadow).toMatchObject({ allocated: true, size: 4096 });
+    expect(info?.frameGraph?.ran).toEqual(expect.arrayContaining(['shadow', 'taa']));
+    expect(await page.evaluate(() => localStorage.getItem('seg-gfx-quality'))).toBe('ultra');
+    await expect(page.locator('#gfx-reload')).toBeHidden();
+    await page.locator('#gfx-power').selectOption('low-power');
+    await expect(page.locator('#gfx-reload')).toBeVisible();
+    await expectNoGpuErrors(page, 'at ultra');
+    expect(errors, 'console errors / uncaught exceptions').toEqual([]);
+  });
 });

@@ -37,7 +37,7 @@ Each preset defines key / fill / rim / ground lights uploaded to `lightingUnifor
 
 ### Key-light shadow map (WebGPU, `high` tier, focus only)
 
-One 2048² `depth32float` map from the preset **key** light (#225 §4,
+One 2048² (`ultra`: 4096²) `depth32float` map from the preset **key** light (#225 §4,
 `src/visualizer/shadow-map.ts`). The key is directional here
 (`normalize(key.position)` in `pbr-eval.wgsl`), so the map is an orthographic
 fit around the focused bench. Fill, rim and ground stay unshadowed; the

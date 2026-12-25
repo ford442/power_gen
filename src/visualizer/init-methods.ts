@@ -10,6 +10,7 @@ import { kelvinLiquidInfo } from './kelvin-liquid-pass';
 import { mhdSliceInfo } from './mhd-slice-pass';
 import { DEPTH_FORMAT, WebGPUManager } from '../webgpu-manager';
 import { requestCanvasSync } from './canvas-sync';
+import { renderScale } from '../webgpu-init/canvas';
 import { PipelineLayoutCache } from '../pipeline-layout-cache';
 import { PerformanceProfiler } from '../performance-profiler';
 import { MultiDeviceCamera } from '../multi-device-camera';
@@ -23,7 +24,7 @@ import type { MultiDeviceVisualizer } from '../multi-device-visualizer.js';
 import { postTargetBytes } from './post-targets.js';
 import { UniformRing } from './uniform-ring.js';
 import { PipelineTiers } from './pipeline-tiers.js';
-import { ShadowMap, SHADOW_MAP_SIZE } from './shadow-map.js';
+import { ShadowMap } from './shadow-map.js';
 import { FrameBindings } from './frame-bindings.js';
 import { StaticBundles } from './render-bundles.js';
 import { installWebgpuTestHooks } from './test-hooks.js';
@@ -107,6 +108,16 @@ export async function initVisualizer(this: Host): Promise<void> {
         const estimate = this.profiler?.gpuMemoryEstimate();
         return estimate ? { ...estimate, postTargetBytes: postTargetBytes(estimate.textures) } : undefined;
       })(),
+      quality: this.profiler
+        ? {
+            preset: this.profiler.qualityPreset,
+            tier: this.profiler.qualityTier,
+            level: this.profiler.qualityLevel,
+            renderScale: renderScale(),
+            displayRefreshMs: this.profiler.auto.capMs || this.profiler.auto.refreshMs,
+            reason: this.profiler.auto.reason
+          }
+        : undefined,
       fieldVolume: fieldVolumeInfo(this),
       fluid: heronLiquidInfo(this),
       kelvinLiquid: kelvinLiquidInfo(this),
@@ -129,7 +140,7 @@ export async function initVisualizer(this: Host): Promise<void> {
         ? { slotsUsed: this.uniformRing.slotsUsed, slotsTotal: this.uniformRing.capacity, writes: this.uniformRing.writes }
         : undefined,
       shadow: this.shadowMap
-        ? { active: !!this._shadowActive, allocated: this.shadowMap.isAllocated(), size: SHADOW_MAP_SIZE }
+        ? { active: !!this._shadowActive, allocated: this.shadowMap.isAllocated(), size: this.shadowMap.size }
         : undefined
     });
 
@@ -334,6 +345,7 @@ export async function bootGpuState(this: Host): Promise<void> {
       textureCompression: this.webgpu.textureCompression
     });
     await this.profiler.init();
+    this.applyGraphicsSettings();
 
     // The performance panel is built on first open (debug-panel-entry.ts): ~20 kB of DOM code that
     // nothing needs before someone asks for it (#281).

@@ -7,13 +7,16 @@
  * Tier labels match `PerformanceProfiler.qualityTier`.
  */
 
-export type QualityTier = 'high' | 'medium' | 'low' | 'critical';
+export type QualityTier = 'ultra' | 'high' | 'medium' | 'low' | 'critical';
 export interface TierBudget {
   high: number;
   medium: number;
   low: number;
   critical: number;
 }
+
+/** `ultra` cap over the `high` one (a bench never draws more than its particleCount). */
+export const ULTRA_BUDGET = 1.5;
 
 export const DEFAULT_CORE_PARTICLE_BUDGET: TierBudget = {
   high: 9000,
@@ -75,7 +78,8 @@ export interface GetDeviceParticleBudgetOpts {
 
 export function getDeviceParticleBudget(deviceId: string, tier: QualityTier | string = 'high', opts: GetDeviceParticleBudgetOpts = {}): number {
   const table = getParticleBudgetTable(deviceId, opts.isPlugin);
-  return table[tier as QualityTier] ?? table.medium ?? table.high;
+  if (tier === 'ultra') return Math.round(table.high * ULTRA_BUDGET);
+  return table[tier as keyof TierBudget] ?? table.medium ?? table.high;
 }
 
 export interface ResolveScaledParticleCountOpts {

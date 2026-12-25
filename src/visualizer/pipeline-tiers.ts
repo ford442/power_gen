@@ -57,6 +57,12 @@ export class PipelineTiers {
     return this.states[tier];
   }
 
+  /** Some tier is compiling: frame times are not representative. */
+  get compiling(): boolean {
+    for (const tier in this.states) if (this.states[tier as PipelineTier] === 'compiling') return true;
+    return false;
+  }
+
   snapshot(): Record<PipelineTier, TierState> {
     return { ...this.states };
   }

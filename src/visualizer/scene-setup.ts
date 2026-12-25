@@ -241,10 +241,13 @@ export const sceneSetupMethods: ThisType<Host> & {
 
     this._lastCanvasWidth = width;
     this._lastCanvasHeight = height;
-    await this.setupDepthBuffer();
+    // No await in between: the render loop calls this at the top of a frame
+    // (dynamic resolution) and needs every target at the new size on return.
+    const depth = this.setupDepthBuffer();
     if (this.bloomParamsBuffer) {
       this.setupBloomTextures();
     }
+    await depth;
   },
 
 };

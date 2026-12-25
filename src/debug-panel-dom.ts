@@ -68,13 +68,13 @@ export function createPanel(panel: DebugPanel): void {
   controlsDiv.innerHTML = `
     <div style="margin-bottom: 10px;">
       <label style="display: flex; align-items: center; cursor: pointer;">
-        <input type="checkbox" id="autoQualityToggle" checked style="margin-right: 8px;">
+        <input type="checkbox" id="autoQualityToggle" ${panel.profiler.autoQualityEnabled ? 'checked' : ''} style="margin-right: 8px;">
         <span>Auto Quality Scaling</span>
       </label>
     </div>
     <div style="margin-bottom: 10px;">
       <label style="display: flex; align-items: center; cursor: pointer;">
-        <input type="checkbox" id="gpuTimingToggle" style="margin-right: 8px;">
+        <input type="checkbox" id="gpuTimingToggle" ${panel.profiler.timingEnabled ? 'checked' : ''} style="margin-right: 8px;">
         <span>GPU Timing Queries</span>
       </label>
     </div>

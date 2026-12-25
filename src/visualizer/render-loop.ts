@@ -1,5 +1,7 @@
 // Per-frame simulation update. GPU encode (scene + bloom) lives in
 // render-encode.ts — split out to keep this file under the 700-line cap.
+import { requestCanvasSync } from './canvas-sync';
+import { setDynamicRenderScale } from '../webgpu-init/canvas';
 import { clampFrameDelta } from '../sim-rate-controller';
 import { updateFieldVolume } from './field-volume-drive';
 import { updateHeronLiquid } from './heron-liquid-pass';
@@ -45,6 +47,17 @@ export const renderLoopMethods: ThisType<Host> & {
     }
 
     const profiler = this.profiler;
+    // Dynamic resolution, before anything of this frame is encoded: the canvas
+    // and its targets are resized synchronously here, so no frame mixes sizes
+    // and none is presented blank. (Not under captureCanvasFrame(), which has
+    // already read the canvas size.)
+    if (!this._frameOnDemand && setDynamicRenderScale(profiler.dynamicRenderScale)) requestCanvasSync(this);
+    // Frames with pipelines still compiling, or rendered for a capture, are not load.
+    if (this._frameOnDemand || this.pipelineTiers?.compiling) profiler.auto.settle();
+    if (this._autoQualityView !== this.currentView) {
+      this._autoQualityView = this.currentView;
+      profiler.auto.newLoad();
+    }
     const cameraController = this.cameraController;
     const globalUniforms = this.globalUniformBuffer;
     const lightingUniforms = this.lightingUniformBuffer;

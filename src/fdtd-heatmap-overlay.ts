@@ -381,8 +381,7 @@ export class FdtdHeatmapOverlay {
 }
 
 /**
- * Install the overlay on the WebGL2 path. Safe to call on WebGPU too — the gate
- * keeps it hidden and unstepped, so nothing is allocated beyond the material map.
+ * Install the overlay. main.ts loads this module on the WebGL2 path only.
  */
 export function initFdtdHeatmapOverlay(opts: FdtdHeatmapOptions = {}): FdtdHeatmapOverlay {
   const overlay = new FdtdHeatmapOverlay(opts);

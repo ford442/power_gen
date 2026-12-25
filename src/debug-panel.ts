@@ -149,7 +149,10 @@ export class DebugPanel {
       <div style="color: #0ff;">${stats.minFPS.toFixed(0)} / ${stats.maxFPS.toFixed(0)}</div>
 
       <div style="color: #888;">Quality Level:</div>
-      <div style="color: ${stats.qualityLevel < 0.8 ? '#ff4' : '#4f4'};">${(stats.qualityLevel * 100).toFixed(0)}% (${stats.qualityTier || '—'})</div>
+      <div style="color: ${stats.qualityLevel < 0.8 ? '#ff4' : '#4f4'};">${(stats.qualityLevel * 100).toFixed(0)}% (${stats.qualityTier || '—'}${stats.renderScale ? ` · ${Math.round(stats.renderScale * 100)}% res` : ''})</div>
+
+      <div style="color: #888;">Quality reason:</div>
+      <div style="color: #0ff; font-size: 11px;">${stats.qualityReason}</div>
 
       <div style="color: #888;">Draw calls (est.):</div>
       <div style="color: #0ff;">${stats.drawCallsEstimate ?? '—'}</div>
