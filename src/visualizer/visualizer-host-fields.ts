@@ -86,6 +86,8 @@ export interface VisualizerHostFields {
   fluidPreset?: FluidPreset;
   /** The largest tier `auto` may still build on this page; lowered when the profiler could not hold one. */
   fluidCeiling?: FluidCeiling;
+  /** The view auto-quality last measured (render-loop.ts). */
+  _autoQualityView?: string;
   /** Bench whose particles the liquid solver draws this frame, in place of its stateless ones. */
   liquidOwner?: string | null;
   /** Field volume (ADR-0017): lazily built like fdtdSlice; null if the build failed. */

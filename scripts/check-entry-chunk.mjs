@@ -59,6 +59,8 @@ const LAZY = [
     allow: ['src/debug-panel-entry.ts'],
     why: 'performance panel — built on first Ctrl+Shift+D / window.openDebugPanel() (#281)'
   },
+  { prefix: 'src/fdtd-heatmap-overlay.ts', why: 'CPU wave heatmap — WebGL2 only, main.ts imports it there' },
+  { prefix: 'src/graphics-panel.ts', why: 'graphics settings panel — opened by its button (graphics-panel-entry.ts)' },
   {
     prefix: 'src/pipeline-layout/factories/aa-pipelines.ts',
     why: 'TAA / FXAA / MSAA-resolve pipelines — called by the WebGPU tiers, not cache methods'

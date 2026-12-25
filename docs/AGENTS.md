@@ -372,16 +372,17 @@ in `src/`.
 | `wasmPhysics` / `wasm` | `1` \| `0` | off | `useWasmPhysics` | yes | Enable the C++ WASM plant (`seg-physics-bridge`). `wasm` is an alias. The debug-panel toggle persists it. |
 | `plantWorker` | `1` \| `0` | on (when `Worker` exists) | — | — | `0` keeps `LabSession.stepPlant` on the animation frame instead of the plant worker — A/B timing, or debugging the worker. See **Plant worker** above. |
 | `seed` | `0`–`4294967295` | unseeded (`Math.random`) | `seg-sim-seed` | yes | Deterministic RNG seed (Mulberry32) for particle init, telemetry and replay. Share links and experiments carry it. |
-| `gpuPower` | `low` \| `low-power` | `high-performance` | — | — | Adapter / WebGL2 context `powerPreference: 'low-power'` (tablet / projector carts). Unset or any other value keeps the default boot. |
-| `gpuTiming` | `1` \| `0` | off | — | — | Request the `timestamp-query` feature; enable queries in the debug panel after reload. |
-| `p3` | `1` \| `0` | off | — | — | WebGPU canvas `colorSpace: 'display-p3'` (default `srgb` for CI screenshots). |
-| `hdr` | `1` \| `0` | off | — | — | `rgba16float` canvas with `toneMapping.mode: 'extended'` **only if** the display reports `(dynamic-range: high)`; bloom composite then outputs linear HDR (`outputLinearHdr`, extended sRGB encode in-shader) instead of ACES. Ignored with `color=legacy`. |
+| `gpuPower` | `low` \| `low-power` | `high-performance` | `seg-gfx-gpu-power` | — | Adapter / WebGL2 context `powerPreference: 'low-power'` (tablet / projector carts). Unset or any other value keeps the default boot. |
+| `gpuTiming` | `1` \| `0` | off | — | — | Request the `timestamp-query` feature; enable queries in the debug panel after reload. While they are on, auto-quality judges load by GPU time. |
+| `p3` | `1` \| `0` | off | `seg-gfx-p3` | — | WebGPU canvas `colorSpace: 'display-p3'` (default `srgb` for CI screenshots). |
+| `hdr` | `1` \| `0` | off | `seg-gfx-hdr` | — | `rgba16float` canvas with `toneMapping.mode: 'extended'` **only if** the display reports `(dynamic-range: high)`; bloom composite then outputs linear HDR (`outputLinearHdr`, extended sRGB encode in-shader) instead of ACES. Ignored with `color=legacy`. |
 | `color` | `linear` \| `legacy` | **linear** | — | — | WebGPU colour pipeline (#223): float scene / TAA / bloom mip chain, composite through the canvas `-srgb` view, authored colours decoded to linear, retuned look presets. `legacy` keeps the old 8-bit, no-encode path for one release. `getRendererInfo().colorPipeline` reports the formats — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#colour-pipeline-color-223). |
-| `renderScale` | `0.5`–`1` | `1` | — | — | WebGPU backbuffer scale vs exact device pixels (`devicePixelContentBoxSize`); the canvas is also clamped to `maxTextureDimension2D` — [`WEBGPU.md`](./WEBGPU.md). Clamped; `≤ 0` or unparsable is `1`. |
+| `quality` | `auto` \| `low` \| `high` \| `ultra` | `auto` | `seg-gfx-quality` | — | WebGPU quality. `auto` lowers the resolution (to 0.6), then the effects tier, only when the GPU is the limit — a capped 30 Hz display stays at `high` ([`PERFORMANCE.md`](./PERFORMANCE.md#auto-quality)). The others are fixed: `ultra` is `high` with a 4096² shadow map and 1.5× particle caps, and `auto` never picks it. Also in the Graphics settings panel. |
+| `renderScale` | `0.5`–`1` | `1` | `seg-gfx-render-scale` | — | WebGPU backbuffer scale vs exact device pixels (`devicePixelContentBoxSize`); the canvas is also clamped to `maxTextureDimension2D` — [`WEBGPU.md`](./WEBGPU.md). Clamped; `≤ 0` or unparsable is `1`. Any given value also turns auto-quality's dynamic resolution off. |
 | `capture` | `1` \| `0` | off | — | — | WebGL2 `preserveDrawingBuffer: true` (also on when `navigator.webdriver`). |
 | `ssr` | `1` \| `0` | on | — | — | Screen-space reflections kill switch (the quality tier still gates SSR to high/ultra). `window.SEG_SSR_ENABLED` applies when the URL does not say. |
-| `taa` | `1` \| `0` | on | — | — | Temporal AA kill switch (WebGPU only; the tier still gates TAA to high/ultra focus). `window.SEG_TAA_ENABLED` applies when the URL does not say. |
-| `fxaa` | `1` \| `0` | on | — | — | FXAA kill switch (WebGPU only). FXAA smooths every frame TAA does not resolve: overview, `medium` / `low` focus, `?taa=0`; off at the `critical` tier — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#anti-aliasing). |
+| `taa` | `1` \| `0` | on | `seg-gfx-taa` | — | Temporal AA kill switch (WebGPU only; the tier still gates TAA to high/ultra focus). `window.SEG_TAA_ENABLED` applies when the URL does not say. |
+| `fxaa` | `1` \| `0` | on | `seg-gfx-fxaa` | — | FXAA kill switch (WebGPU only). FXAA smooths every frame TAA does not resolve: overview, `medium` / `low` focus, `?taa=0`; off at the `critical` tier — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#anti-aliasing). |
 | `gpuChores` | `0` \| `js` \| `wasm` \| `webgpu` | `auto` | `seg-gpu-chores` | — | Meter backend kill / force. `0` / `off` / `js` = JS goldens (stored `seg-gpu-chores=off` too). Never opens a second GPU API. |
 | `layout` | `searl` \| `roschin` \| `legacy` | preset default (`roschin` under `prototype=lab`, else `searl`) | — | yes | SEG layout pack. The layout control rewrites this param. |
 | `heronLayout` | `classic` \| `compact` \| `tower` \| `wide` \| `spiral` | `classic` | `heron-layout` | yes | Heron vessel layout. The layout control rewrites this param and the stored preset. |
@@ -538,7 +539,7 @@ switch; `#device-readout` is named `"<bench> readout"`.
 | `src/pipeline-layout-cache.ts` | Shared bind-group layouts + pipelines |
 | `src/device-instance.ts` + `devices/*` | Per-device update/render mixins, registry plugins, `device-config.ts` |
 | `src/energy-pipe.ts` | Overview Bézier energy transfer (visual; `EnergyNetwork` in `renderers/shared/`) |
-| `src/performance-profiler.ts` | FPS, auto-quality, optional GPU timestamps, per-device CPU times |
+| `src/performance-profiler.ts` | FPS, optional GPU timestamps, per-device CPU times; hands frame times to `src/auto-quality.ts` (load vs capped display, dynamic resolution — [`PERFORMANCE.md`](./PERFORMANCE.md#auto-quality)) |
 | `src/sim-rate-controller.ts` | Speed mult / substeps; couples to quality under load |
 | `src/telemetry-hub.ts` | Single telemetry write path for gauges / operator |
 | `src/analysis/*` | Recorded runs → analysis panel: run store + button in the entry chunk; uPlot panel (time / X–Y / spectrum, fits, CSV / PNG export) lazy-loaded by `window.openAnalysis()`; FFT chore in `src/gpu-chores/fft*.ts` — [`ANALYSIS.md`](./ANALYSIS.md) |

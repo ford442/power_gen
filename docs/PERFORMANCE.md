@@ -126,6 +126,36 @@ GC and a heap sample every `--soak-sample-seconds` (60): **no console / page / G
 error-boundary entry, and a flat heap** — after the first 20 % (warm-up), the last quarter's mean is
 within 10 % of the first quarter's.
 
+## Auto-quality
+
+`src/auto-quality.ts` (pure, `npm run test:auto-quality`) decides what to give up when frames are late;
+`PerformanceProfiler` feeds it and the render loop applies it. WebGPU only.
+
+A slow `requestAnimationFrame` is not proof of a slow GPU: Energy Saver, iOS Low Power Mode, remote
+desktops and 30 Hz projectors hold an idle GPU at a steady 33 ms. Frames count as late above 4/3 of the
+budget, which is 16.7 ms, or the display's own interval once it is known to be longer. A panel faster than
+60 Hz does not raise the bar. Two late windows (0.75 s each) in a row, then:
+
+| | Load is real when | Otherwise |
+|---|---|---|
+| GPU timing on (`?gpuTiming=1` + debug-panel toggle) | GPU time > 80 % of the budget | the interval is the display's; nothing changes |
+| no timing | a **probe** is faster: about a second at 0.6 resolution and 35 % particles, tier held | everything is restored and the interval becomes the budget |
+
+- **Order.** Resolution 1 → 0.85 → 0.7 → 0.6, then the tier `high` → `medium` → `low` → `critical`. Up is
+  the reverse. A hand-set `renderScale` turns the resolution steps off.
+- **Restraint.** 350 ms after each change is not measured, nor are the first 1.5 s or frames while a pipeline
+  tier compiles. A step up needs four windows on time; each one that does not hold doubles that wait (to
+  128). Resizes happen at the top of a frame, before anything is encoded.
+- **Limits.** Below 24 fps, or once load was proven on this bench, a second probe also drops the tier, since
+  few displays are capped that low. A bench held at 24–45 fps by work that neither pixels nor particles
+  affect (a solver, the main thread) is therefore taken for capped and keeps its quality; GPU timing or the
+  `low` preset settles it.
+- **Fixed presets.** `quality=low|high|ultra` never adapt. `ultra` is `high` with a 4096² shadow map (64 MiB,
+  not 16) and 1.5× particle caps. The **Graphics settings** panel (Rendering section, or
+  `window.openGraphicsSettings()`) sets these fields and remembers them.
+
+`getRendererInfo().quality` and the debug panel show the tier, resolution, display interval and reason.
+
 ## Bundle budgets
 
 `config/bundle-budget.json` keeps a gzip budget for each chunk a first visit downloads. #281 asks

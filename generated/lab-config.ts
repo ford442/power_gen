@@ -47,6 +47,7 @@ export interface LabConfig {
   p3: boolean;
   hdr: boolean;
   color: 'linear' | 'legacy';
+  quality: 'auto' | 'low' | 'high' | 'ultra';
   renderScale: number;
   capture: boolean;
   ssr: boolean;
@@ -114,16 +115,17 @@ const ROWS: readonly LabFieldRow[] = [
   { key: 'wasmPhysics', type: 'bool', default: false, url: ["wasmPhysics","wasm"], storage: { key: 'useWasmPhysics', codec: 'bool' }, share: true },
   { key: 'plantWorker', type: 'bool', default: true },
   { key: 'seed', type: 'int', default: null, min: 0, max: 4294967295, storage: { key: 'seg-sim-seed', codec: 'int' }, share: true, live: true },
-  { key: 'gpuPower', type: 'enum', default: "high-performance", values: ["high-performance","low-power"], aliases: {"low":"low-power"} },
+  { key: 'gpuPower', type: 'enum', default: "high-performance", values: ["high-performance","low-power"], aliases: {"low":"low-power"}, storage: { key: 'seg-gfx-gpu-power', codec: 'raw' } },
   { key: 'gpuTiming', type: 'bool', default: false },
-  { key: 'p3', type: 'bool', default: false },
-  { key: 'hdr', type: 'bool', default: false },
+  { key: 'p3', type: 'bool', default: false, storage: { key: 'seg-gfx-p3', codec: 'bool' } },
+  { key: 'hdr', type: 'bool', default: false, storage: { key: 'seg-gfx-hdr', codec: 'bool' } },
   { key: 'color', type: 'enum', default: "linear", values: ["linear","legacy"] },
-  { key: 'renderScale', type: 'number', default: 1, min: 0.5, max: 1, exclusiveMin: 0 },
+  { key: 'quality', type: 'enum', default: "auto", values: ["auto","low","high","ultra"], storage: { key: 'seg-gfx-quality', codec: 'raw' }, live: true },
+  { key: 'renderScale', type: 'number', default: 1, min: 0.5, max: 1, exclusiveMin: 0, storage: { key: 'seg-gfx-render-scale', codec: 'raw' }, live: true },
   { key: 'capture', type: 'bool', default: false },
   { key: 'ssr', type: 'bool', default: true },
-  { key: 'taa', type: 'bool', default: true },
-  { key: 'fxaa', type: 'bool', default: true },
+  { key: 'taa', type: 'bool', default: true, storage: { key: 'seg-gfx-taa', codec: 'bool' }, live: true },
+  { key: 'fxaa', type: 'bool', default: true, storage: { key: 'seg-gfx-fxaa', codec: 'bool' }, live: true },
   { key: 'gpuChores', type: 'enum', default: "auto", values: ["auto","js","wasm","webgpu"], aliases: {"0":"js","off":"js"}, storage: { key: 'seg-gpu-chores', codec: 'raw', values: ["js"] } },
   { key: 'layout', type: 'enum', default: null, values: ["searl","roschin","legacy"], aliases: {"lab":"roschin","godin":"roschin","showroom":"searl"}, share: true, live: true },
   { key: 'heronLayout', type: 'enum', default: "classic", values: ["classic","compact","tower","wide","spiral"], storage: { key: 'heron-layout', codec: 'raw' }, share: true, live: true },
@@ -185,4 +187,4 @@ export const LAB_CONFIG_DEFAULTS = Object.fromEntries(
 ) as unknown as Readonly<LabConfig>;
 
 /** Hash of the field specs — versions `.lab.json` and #lab2= payloads. */
-export const LAB_CONFIG_SCHEMA_HASH = '050fc20f13e5';
+export const LAB_CONFIG_SCHEMA_HASH = '858c481d0137';

@@ -52,7 +52,17 @@ export function setMaxCanvasDimension(max: number): void {
  * anything unparsable is 1.
  */
 export function renderScale(search?: string): number {
-  return labConfigFor(search).config.renderScale;
+  return (search === undefined ? dynamicScale : null) ?? labConfigFor(search).config.renderScale;
+}
+
+/** Auto-quality's resolution, while it has one (auto-quality.ts). */
+let dynamicScale: number | null = null;
+
+/** Returns whether it changed; the caller then resizes the canvas and its targets. */
+export function setDynamicRenderScale(scale: number | null): boolean {
+  if (scale === dynamicScale) return false;
+  dynamicScale = scale;
+  return true;
 }
 
 /**

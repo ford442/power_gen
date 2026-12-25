@@ -1,7 +1,7 @@
 /**
  * One key-light shadow map for the focus view (#225 §4).
  *
- * - 2048² `depth32float`, allocated by the frame graph the first frame the
+ * - 2048² `depth32float` (4096² at `ultra`), allocated by the frame graph the first frame the
  *   `shadow` pass is enabled (high tier + focus view) and released 120 unused
  *   frames later, like the other lazy post targets.
  * - Orthographic from the preset key light: pbr-eval.wgsl treats the key as
@@ -24,6 +24,8 @@ import type { RenderDevice } from './render-encode';
 type Host = MultiDeviceVisualizer;
 
 export const SHADOW_MAP_SIZE = 2048;
+/** `ultra` tier: 64 MiB instead of 16. */
+export const SHADOW_MAP_SIZE_ULTRA = 4096;
 export const SHADOW_FORMAT: GPUTextureFormat = 'depth32float';
 /** ShadowUniforms — common/shadow-pcf.wgsl (mat4 + 2 × vec4). */
 export const SHADOW_UNIFORM_FLOATS = 24;
@@ -89,6 +91,7 @@ export function fitKeyLightMatrix(fit: ShadowFit, out: Float32Array = new Float3
 }
 
 export class ShadowMap {
+  size = SHADOW_MAP_SIZE;
   texture: GPUTexture | null = null;
   attachmentView: GPUTextureView | null = null;
   private sampleViewReal: GPUTextureView | null = null;
@@ -133,6 +136,13 @@ export class ShadowMap {
     });
   }
 
+  /** Another size takes effect the next time the frame graph allocates — the same frame, if it is in use. */
+  setSize(size: number): void {
+    if (size === this.size) return;
+    this.release();
+    this.size = size;
+  }
+
   isAllocated(): boolean {
     return !!this.texture;
   }
@@ -160,13 +170,13 @@ export class ShadowMap {
     if (this.texture) return;
     this.texture = this.host.device.createTexture({
       label: 'shadow-map',
-      size: [SHADOW_MAP_SIZE, SHADOW_MAP_SIZE],
+      size: [this.size, this.size],
       format: SHADOW_FORMAT,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
     });
     this.attachmentView = this.texture.createView({ label: 'shadow-map' });
     this.sampleViewReal = this.texture.createView({ label: 'shadow-map-sample', aspect: 'depth-only' });
-    this.host.profiler?.trackTexture('shadowMap', SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, SHADOW_FORMAT);
+    this.host.profiler?.trackTexture('shadowMap', this.size, this.size, SHADOW_FORMAT);
     this.host.frameBindings?.invalidate();
   }
 
@@ -209,9 +219,9 @@ export class ShadowMap {
     if (this.enabled && fit) {
       fitKeyLightMatrix(fit, this.lightViewProj);
       u.set(this.lightViewProj, 0);
-      const texelWorld = (2 * fit.radius) / SHADOW_MAP_SIZE;
+      const texelWorld = (2 * fit.radius) / this.size;
       u[16] = 1;
-      u[17] = 1 / SHADOW_MAP_SIZE;
+      u[17] = 1 / this.size;
       u[18] = RECEIVER_BIAS;
       u[19] = Math.min(1, Math.max(0, this.host.lightingConfig.shadowStrength ?? 1));
       u[20] = texelWorld * NORMAL_OFFSET_TEXELS;

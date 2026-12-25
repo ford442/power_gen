@@ -24,6 +24,7 @@ import { labConfig, persistLabConfig } from './config/lab-config';
 import { initLabConfig } from './config/lab-config-init';
 import { reportAppError } from './app-error';
 import { installDebugPanelEntry } from './debug-panel-entry';
+import { installGraphicsPanelEntry } from './graphics-panel-entry';
 import { installLabApi } from './config/lab-api';
 import { probeWebGPU, showWebGPUHardFail, showBootWarning, type WebGPUProbeResult } from './renderers/webgpu-probe';
 import { initSEGOperatorPanel } from './seg-operator-panel';
@@ -49,7 +50,6 @@ import {
 } from './telemetry/telemetry-export';
 import type { TelemetryCsvRow } from './telemetry/telemetry-schema';
 import { drawPulseCoilOscilloscope } from './devices/quanta/pulse-coil.js';
-import { initFdtdHeatmapOverlay } from './fdtd-heatmap-overlay';
 import { initFieldPanel } from './field-panel';
 import { initMhdProfileOverlay } from './mhd-profile-overlay';
 import { initHeronLiquidNote } from './heron-liquid-note';
@@ -313,13 +313,12 @@ function bootApp(): void {
       console.warn('[main] SEG 2D diagram init failed:', e);
     }
 
-    try {
-      // WebGL2's stand-in for the WebGPU wave slice (ADR-0012). Gated on the
-      // renderer + pulse-coil focus inside, so installing it on WebGPU costs
-      // one hub subscription and nothing else.
-      initFdtdHeatmapOverlay();
-    } catch (e) {
-      console.warn('[main] FDTD micro-grid heatmap init skipped:', e);
+    // WebGL2's stand-in for the WebGPU wave slice (ADR-0012): a lazy chunk, so
+    // WebGPU visitors do not download it.
+    if (window.currentRenderer === RENDERER_WEBGL2) {
+      import('./fdtd-heatmap-overlay')
+        .then((m) => m.initFdtdHeatmapOverlay())
+        .catch((e: unknown) => console.warn('[main] FDTD micro-grid heatmap init skipped:', e));
     }
 
     try {
@@ -356,6 +355,7 @@ function bootApp(): void {
 
     // Performance panel: Ctrl+Shift+D / window.openDebugPanel(); built from a lazy chunk on first use.
     installDebugPanelEntry();
+    installGraphicsPanelEntry();
 
     try {
       // Analysis panel (#224 §4): a button + window.openAnalysis; uPlot and the

@@ -1,4 +1,5 @@
 import { getPostQualityGates, formatPostQualitySummary } from './post-processing-config';
+import { AutoQuality, TIER_LEVELS } from './auto-quality';
 import type { AdapterInfoSnapshot } from './webgpu-manager';
 import * as gpuTiming from './performance-profiler-gpu-timing';
 import * as display from './performance-profiler-display';
@@ -11,6 +12,7 @@ import type {
   BenchmarkResults,
   GpuTier,
   QualityTier,
+  QualityPreset,
   ProfilerStats,
   FpsGraphPoint,
   ParticleFpsCorrelationPoint
@@ -67,11 +69,11 @@ export class PerformanceProfiler {
 
   // Auto-quality settings
   autoQualityEnabled: boolean;
-  targetFPS: number;
-  minAcceptableFPS: number;
+  qualityPreset: QualityPreset;
+  readonly auto: AutoQuality;
+  private _loggedTier: QualityTier;
+  private _loggedScale: number;
   qualityLevel: number; // 0.0 to 1.0
-  consecutiveLowFPSFrames: number;
-  consecutiveHighFPSFrames: number;
 
   // Per-device CPU time (ms) — last completed frame
   deviceTimesMs: Record<string, number>;
@@ -173,11 +175,11 @@ export class PerformanceProfiler {
 
     // Auto-quality settings
     this.autoQualityEnabled = true;
-    this.targetFPS = 60;
-    this.minAcceptableFPS = 45;
+    this.qualityPreset = 'auto';
+    this.auto = new AutoQuality();
+    this._loggedTier = 'high';
+    this._loggedScale = 1;
     this.qualityLevel = 1.0; // 0.0 to 1.0
-    this.consecutiveLowFPSFrames = 0;
-    this.consecutiveHighFPSFrames = 0;
 
     // Per-device CPU time (ms) — last completed frame
     this.deviceTimesMs = {};
@@ -189,7 +191,7 @@ export class PerformanceProfiler {
     this.lastGpuTimeMs = 0;
 
     // Quality tier label derived from qualityLevel (for SimRate / UI)
-    this.qualityTier = 'high'; // high | medium | low | critical
+    this.qualityTier = 'high'; // ultra (by hand only) | high | medium | low | critical
     this.postTierFloor = null;
 
     this.drawCallsEstimate = 0;
@@ -241,10 +243,8 @@ export class PerformanceProfiler {
 
     // Detect GPU tier
     this.detectGPUTier();
-    if (this.gpuTier === 'low' && (this.adapterInfo?.fallback || this.adapterInfo?.software)) {
-      this.qualityLevel = 0.5;
-      this.qualityTier = 'low';
-    }
+    // Auto starts at `low` on a software adapter.
+    this.setQualityPreset('auto');
 
     // Timestamp writes require the device feature, not just a query set allocation.
     // Feature is only requested when ?gpuTiming=1 (see WebGPUManager.wantsGpuTiming).
@@ -483,7 +483,7 @@ export class PerformanceProfiler {
     if (q < 0.4) this.qualityTier = 'critical';
     else if (q < 0.6) this.qualityTier = 'low';
     else if (q < 0.85) this.qualityTier = 'medium';
-    else this.qualityTier = 'high';
+    else this.qualityTier = this.qualityPreset === 'ultra' ? 'ultra' : 'high';
   }
 
   // Record frame metrics
@@ -519,44 +519,44 @@ export class PerformanceProfiler {
 
     // Auto quality adjustment
     if (this.autoQualityEnabled && !this.benchmarkMode) {
-      this.adjustQuality(fps);
+      // A frozen scene (dt = 0) says nothing about load.
+      if (deltaTime > 0) this.auto.frame(frameMs, this.timingEnabled ? this.lastGpuTimeMs : 0);
+      this._applyAutoQuality();
+    } else {
+      this._updateQualityTier();
     }
-    this._updateQualityTier();
 
     return this.fpsIndex;
   }
 
-  adjustQuality(currentFPS: number): void {
-    if (currentFPS < this.minAcceptableFPS) {
-      this.consecutiveLowFPSFrames++;
-      this.consecutiveHighFPSFrames = 0;
+  /**
+   * Hand quality to the controller (`auto`) or fix it. `renderScale` pins the
+   * resolution under `auto`; a fixed preset never changes it.
+   */
+  setQualityPreset(preset: QualityPreset, renderScalePinned = false): void {
+    this.qualityPreset = preset;
+    this.autoQualityEnabled = preset === 'auto';
+    const software = !!(this.adapterInfo?.fallback || this.adapterInfo?.software);
+    this.auto.reset({ tier: software ? 'low' : 'high', dynamicScale: !renderScalePinned });
+    this.qualityLevel = preset === 'auto' ? this.auto.level : preset === 'low' ? TIER_LEVELS.low : 1;
+    this._updateQualityTier();
+  }
 
-      if (this.consecutiveLowFPSFrames > 30) { // 0.5 seconds at 60fps
-        const prev = this.qualityLevel;
-        this.qualityLevel = Math.max(0.3, this.qualityLevel - 0.1);
-        this.consecutiveLowFPSFrames = 0;
-        // Log only real changes — pinned at the floor this fired every 0.5 s.
-        if (this.qualityLevel !== prev) {
-          console.log(`Quality reduced to ${(this.qualityLevel * 100).toFixed(0)}%`);
-        }
-      }
-    } else if (currentFPS > this.targetFPS - 5) {
-      this.consecutiveHighFPSFrames++;
-      this.consecutiveLowFPSFrames = 0;
+  /** Resolution the controller asks for (fraction of device pixels), or null to leave it to `renderScale`. */
+  get dynamicRenderScale(): number | null {
+    return this.autoQualityEnabled && this.auto.scale < 1 ? this.auto.scale : null;
+  }
 
-      if (this.consecutiveHighFPSFrames > 120) { // 2 seconds sustained
-        const prev = this.qualityLevel;
-        this.qualityLevel = Math.min(1.0, this.qualityLevel + 0.05);
-        this.consecutiveHighFPSFrames = 0;
-        // Log only real changes — at 100% this used to print every 2 s forever.
-        if (this.qualityLevel !== prev) {
-          console.log(`Quality increased to ${(this.qualityLevel * 100).toFixed(0)}%`);
-        }
-      }
-    } else {
-      this.consecutiveLowFPSFrames = 0;
-      this.consecutiveHighFPSFrames = 0;
+  private _applyAutoQuality(): void {
+    const { tier, scale, probing } = this.auto;
+    if (!probing && (tier !== this._loggedTier || scale !== this._loggedScale)) {
+      // Only settled changes: a probe that finds a capped display logs nothing.
+      console.log(`Quality ${tier}, render scale ${scale} (${this.auto.reason})`);
+      this._loggedTier = tier;
+      this._loggedScale = scale;
     }
+    this.qualityLevel = this.auto.level;
+    this.qualityTier = tier;
   }
 
   // Start benchmark
@@ -633,6 +633,9 @@ export class PerformanceProfiler {
       maxFPS,
       qualityLevel: this.qualityLevel,
       qualityTier: this.qualityTier,
+      renderScale: this.dynamicRenderScale,
+      qualityReason: this.autoQualityEnabled ? this.auto.reason : `fixed (${this.qualityPreset})`,
+      displayRefreshMs: this.auto.capMs || this.auto.refreshMs,
       drawCallsEstimate: this.drawCallsEstimate,
       drawPrepMs: this.drawPrepMs,
       plantMs: this.plantMs,

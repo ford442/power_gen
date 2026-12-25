@@ -94,6 +94,7 @@
     "test:classroom": "node --test scripts/tests/classroom.test.mjs",
     "generate:pwa-icons": "node scripts/generate-pwa-icons.mjs",
     "test:embed": "node --test scripts/tests/embed.test.mjs",
+    "test:auto-quality": "node --test scripts/tests/auto-quality.test.mjs",
     "test:frame-clock": "node --test scripts/tests/frame-clock.test.mjs",
     "test:frame-graph": "node --test scripts/tests/frame-graph.test.mjs",
     "test:uniform-ring": "node --test scripts/tests/uniform-ring.test.mjs",

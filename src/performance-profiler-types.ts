@@ -61,7 +61,10 @@ export interface ParticleFpsCorrelationPoint {
 }
 
 export type GpuTier = 'unknown' | 'low' | 'medium' | 'high';
-export type QualityTier = 'high' | 'medium' | 'low' | 'critical';
+/** `ultra` is only ever chosen by hand (`quality=ultra`); auto-quality tops out at `high`. */
+export type QualityTier = 'ultra' | 'high' | 'medium' | 'low' | 'critical';
+/** The `quality` setting. */
+export type QualityPreset = 'auto' | 'low' | 'high' | 'ultra';
 
 export interface ProfilerStats {
   currentFPS: number;
@@ -70,6 +73,11 @@ export interface ProfilerStats {
   maxFPS: number;
   qualityLevel: number;
   qualityTier: QualityTier;
+  /** Dynamic resolution in effect (fraction of device pixels); null = the `renderScale` setting. */
+  renderScale: number | null;
+  qualityReason: string;
+  /** Frame interval of the display as far as it is known, ms (0 = not yet). */
+  displayRefreshMs: number;
   drawCallsEstimate: number;
   drawPrepMs: number;
   /** Main-thread ms in `LabSession.stepPlant` (drops when the plant worker owns the step). */

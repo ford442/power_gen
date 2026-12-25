@@ -75,7 +75,7 @@ Override: `new WebGPUManager(canvas, { alphaMode: 'premultiplied' })` if a futur
 `canvasPixelSize()` (`webgpu-init/canvas.ts`) sizes the backing store, and every post target with it:
 
 1. **Exact device pixels** from a `ResizeObserver` on the canvas with `box: 'device-pixel-content-box'`. `clientWidth × devicePixelRatio` can land a pixel off at fractional DPR (1.25 / 1.5), and the compositor then resamples the whole frame — a soft blur on every line. The observer also fires on a DPR change (window dragged to another monitor). Browsers without the box option (Safari) fall back to `clientWidth × dpr`.
-2. **`?renderScale=0.5..1`** — render at a fraction of device pixels and let the browser upscale (classroom projectors, integrated GPUs). Clamped; anything else is 1.
+2. **`?renderScale=0.5..1`** — render at a fraction of device pixels and let the browser upscale (classroom projectors, integrated GPUs). Clamped; anything else is 1. Without it, auto-quality may lower the scale to 0.6 on its own ([`PERFORMANCE.md`](./PERFORMANCE.md#auto-quality)).
 3. **Clamped to `device.limits.maxTextureDimension2D`**, one factor for both axes so the aspect ratio is unchanged.
 
 ## Colour pipeline (`?color=`)
@@ -337,7 +337,7 @@ One shadow map (#225 §4, `src/visualizer/shadow-map.ts`):
   `shadow` pipeline tier compiled. Overview never encodes the pass or compiles
   its pipelines. Other frames upload `enabled = 0` and the scene frame group
   binds a 1×1 placeholder.
-- **What.** 2048² `depth32float` (16 MiB), allocated by the frame graph and
+- **What.** 2048² `depth32float` (16 MiB; 4096² / 64 MiB at `ultra`), allocated by the frame graph and
   released 120 unused frames later; tracked as `shadowMap` in
   `gpuMemory.postTargetBytes`.
 - **Light.** Orthographic from the preset key light. `pbr-eval.wgsl` treats the

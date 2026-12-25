@@ -33,6 +33,7 @@ npm run dev          # http://localhost:5173/  (https: false; localhost is fine 
 | Mock hardware | `?mockHardware=1` (add `&mockParamError=0.2` for a ±20 % rig to **Calibrate** against — ADR-0019) |
 | Lab audio | `?audio=1` (silent until your first click/keypress; header badge mutes; the audio code is a lazy chunk fetched only with the flag) |
 | Performance panel | **Ctrl+Shift+D** or `window.openDebugPanel()` (WebGPU; add `?gpuTiming=1` for GPU time) — built on first open |
+| Graphics settings | **Graphics settings** button (Rendering section) or `?quality=auto\|low\|high\|ultra`; `auto` tells a capped display from a slow GPU (docs/PERFORMANCE.md → Auto-quality) |
 | IR view | `?thermal=1` — every bench in false colour by temperature; only Peltier, pulse-coil and drop-tube have a thermal model (docs/FLUIDS.md → IR view) |
 | Circuit Lab | `?circuit=transformer-bridge-rc` (with `&mode=transformer`); examples in `src/circuit/examples.ts`, docs/CIRCUIT.md |
 | Showroom / Lab / Twin | `?labMode=showroom\|lab\|twin` (header buttons; remembered). Explicit flags win: kiosk `?labMode=showroom&look=drama&audio=1`, class `?labMode=lab&class=1`, bench `?labMode=twin` |
@@ -141,6 +142,7 @@ npm run test:twin-snapshot # closed-loop twin: snapshot ω wins at the restore, 
 npm run test:twin       # EKF χ²-consistent, sysid within 5 % from 30 s, one Calibrate on the ±20 % mock, profile via #lab2= (ADR-0019)
 npm run check:entry-chunk # vite build → entry closure has no uPlot / experiments / analysis panel / recorder / embed; WebGPU chunk has no liquid solver
 npm run test:embed      # embed postMessage validator, origin allowlist, hz clamp, classroom channel
+npm run test:auto-quality # 30 / 60 / 120 Hz traces, capped vs overloaded, with and without GPU time; presets, settings persistence
 npm run test:frame-clock # UI frame clock: hz throttle, unsubscribe, LabSession.publishFrame tick
 npm run test:uniform-ring # per-draw uniform ring, key-light shadow fit, render-bundle replay
 npm run validate      # the whole suite, staged + parallel, per-step table — CI runs exactly this (validate.yml)

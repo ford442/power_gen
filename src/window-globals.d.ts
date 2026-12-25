@@ -106,6 +106,8 @@ export interface MultiVisualizerWindowRef {
   onModeChange?: (mode: string) => void;
   captureParticleSubset?: (deviceId: string, maxCount: number) => Promise<unknown>;
   captureOverviewCull?: () => Promise<unknown>;
+  /** WebGPU only: re-read quality / renderScale / taa / fxaa from LabConfig (graphics-panel.ts). */
+  applyGraphicsSettings?(): void;
   /** Active lighting look (`studio` | `lab` | `drama`). */
   lightingLook?: string;
   /** The lab mode's say on the liquid solver while `fluid=auto` (lab-mode.ts; read by WebGPU only). */
@@ -208,6 +210,16 @@ export interface RendererInfoSnapshot {
     textures: Record<string, number>;
     /** Scene / G-buffer / depth / bloom plus whichever lazy targets are allocated. */
     postTargetBytes: number;
+  };
+  /** WebGPU only: the quality in effect and why (auto-quality.ts). */
+  quality?: {
+    preset: string;
+    tier: string;
+    level: number;
+    renderScale: number;
+    /** Display frame interval as far as it is known, ms (0 = not yet). */
+    displayRefreshMs: number;
+    reason: string;
   };
   /** WebGPU only: the frame graph (visualizer/frame-graph.ts) as of the last frame. */
   /** Field volume (ADR-0017): build state, resolution, sweeps, probe readout. */
@@ -460,6 +472,7 @@ declare global {
     openAnalysis?: (runIds?: string[]) => Promise<void>;
     /** Toggle the WebGPU performance panel (FPS, frame / GPU time, resources; Ctrl+Shift+D). No-op on WebGL2. */
     openDebugPanel?: () => Promise<void>;
+    openGraphicsSettings?: () => Promise<void>;
     /** Run store for experiment runners, console and e2e (src/analysis/run-store.ts). */
     analysisRuns?: {
       addRun: typeof import('./analysis/run-store').addRun;
