@@ -6,7 +6,7 @@
 // under the repo's 700-line cap; see ADR-0009 for the bindHostMethods mixin
 // pattern.
 import { WebGPUManager, DEPTH_FORMAT } from '../webgpu-manager';
-import { packPostUniforms } from '../seg-lighting-presets';
+import { packPostUniforms, POST_UNIFORM_FLOATS } from '../seg-lighting-presets';
 import { MATERIAL_GBUFFER_FORMAT, type BindGroupLayoutName } from '../pipeline-layout-cache';
 import { writeQueueBuffer } from '../gpu-buffer-write';
 import { postOutputTransfer } from '../webgpu-init/color-pipeline';
@@ -20,6 +20,25 @@ export const SSR_PARAMS_BYTES = 176;
 
 /** Bytes of the TaaParams uniform block — see passes/taa-resolve.wgsl. */
 export const TAA_PARAMS_BYTES = 144;
+
+function rebuildSceneShadeBindGroups(host: Host): void {
+  host.sceneShadeBindGroup = null;
+  host.sceneShadeBindGroupResolved = null;
+  const { pipelineCache: cache, bloomSampler: sampler, bloomParamsBuffer: buffer, depthSampleView } = host;
+  // Released SSR binds the stand-in; the shader does not weight it then.
+  const ssrView = host.ssrTextureView ?? host._postPlaceholderSsr?.createView({ label: 'placeholder-ssr' });
+  if (!cache || !ssrView || !sampler || !buffer || !depthSampleView) return;
+  const group = (depth: GPUTextureView, label: string) => cache.createBindGroup('sceneShade', [
+    { binding: 0, resource: { buffer } },
+    { binding: 1, resource: depth },
+    { binding: 2, resource: ssrView },
+    { binding: 3, resource: sampler }
+  ], label);
+  host.sceneShadeBindGroup = group(depthSampleView, 'scene-shade-bg');
+  if (host.depthResolvedSampleView) {
+    host.sceneShadeBindGroupResolved = group(host.depthResolvedSampleView, 'scene-shade-bg-resolved');
+  }
+}
 
 export const scenePostBufferMethods: ThisType<Host> & {
   setupDepthBuffer(): Promise<void>;
@@ -333,10 +352,9 @@ export const scenePostBufferMethods: ThisType<Host> & {
       addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge'
     });
 
-    // 20 floats — see packPostUniforms (BloomParams gained ssrStrength + pad).
     this.bloomParamsBuffer = this.device.createBuffer({
       label: 'bloom-params',
-      size: 80,
+      size: POST_UNIFORM_FLOATS * 4,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     });
     this.bloomBlurDirXBuffer = this.device.createBuffer({
@@ -396,8 +414,19 @@ export const scenePostBufferMethods: ThisType<Host> & {
    * on resize. Two variants for the same reason SSR has two: on an MSAA frame
    * the single-sample depth texture was never written, so the pass reads the
    * manually resolved depth instead.
+   *
+   * The two passes either side of the resolve that exist for its sake are
+   * rebuilt here too: scene-shade (same two depth variants) and FXAA, which
+   * stands in for TAA on the frames without it.
    */
   _rebuildTaaBindGroups() {
+    rebuildSceneShadeBindGroups(this);
+    this.fxaaBindGroup = this.pipelineCache && this.fxaaSourceView && this.bloomSampler
+      ? this.pipelineCache.createBindGroup('fxaa', [
+        { binding: 0, resource: this.fxaaSourceView },
+        { binding: 1, resource: this.bloomSampler }
+      ], 'fxaa-bg')
+      : null;
     // TAA reads the history, so it has no bind group while history is released.
     this.taaBindGroup = null;
     this.taaBindGroupResolved = null;

@@ -34,6 +34,7 @@ import type { FieldNetwork } from './renderers/shared/field-network';
 import type { ChargeNetwork } from './renderers/shared/charge-network';
 import {
   parseSsrEnabled,
+  parseFxaaEnabled,
   parseTaaEnabled,
   parseFdtdEnabled,
   parseFdtdMaterialsEnabled,
@@ -142,6 +143,8 @@ export class MultiDeviceVisualizer implements VisualizerLike {
   ssrEnabled: boolean;
   /** `?taa=0` kill switch — independent of the tier / overview gates. */
   taaEnabled: boolean;
+  /** `?fxaa=0` kill switch — independent of the tier gate. */
+  fxaaEnabled: boolean;
   /** `?fdtd=0` kill switch for the pulse-coil wave slice (ADR-0010). */
   fdtdEnabled: boolean;
   /** `?fdtdMaterials=0` reverts the slice to the vacuum kernel (ADR-0012). */
@@ -190,6 +193,7 @@ export class MultiDeviceVisualizer implements VisualizerLike {
 
     this.ssrEnabled = parseSsrEnabled();
     this.taaEnabled = parseTaaEnabled();
+    this.fxaaEnabled = parseFxaaEnabled();
     this.fdtdEnabled = parseFdtdEnabled();
     this.fdtdMaterialsEnabled = parseFdtdMaterialsEnabled();
     this.fdtdDriveSource = parseFdtdDriveSource();

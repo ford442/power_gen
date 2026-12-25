@@ -17,7 +17,8 @@
  * scene-post-buffers.ts on a mock host and device):
  *  5. Tier × view matrix: which passes run, no order error in strict mode,
  *     and which lazy targets exist — MSAA only at high tier in focus, never
- *     in overview or below high; SSR / TAA / history follow their gates.
+ *     in overview or below high; SSR / TAA / history follow their gates;
+ *     every frame above `critical` has TAA or FXAA, never both.
  *  6. Leaving the showroom view releases the MSAA set after the hysteresis,
  *     and the profiler's tracked bytes drop with it.
  *  7. Timing on: every encoded GPU pass gets a timestamp slot.
@@ -25,6 +26,12 @@
  *     MSAA / shadow while they compile; overview never compiles MSAA or the
  *     shadow casters. Key-light shadow (#225 §4): focus/high only, depth-only
  *     casters, one 2048² depth32float map, survives a canvas resize.
+ *
+ *  9. Sub-pixel jitter: on TAA frames, and only there, the scene draws with a
+ *     view-projection moved by less than a pixel, a different one each frame;
+ *     the resolve gets the camera's own matrices.
+ * 10. SSAO / contact shadow / SSR are applied once: in scene-shade on TAA
+ *     frames, in the composite on all others.
  *
  * Usage: npm run test:frame-graph   (node --test scripts/tests/frame-graph.test.mjs)
  */
@@ -350,16 +357,17 @@ function mockHost({ tier = 'high', overview = false, readyTiers = true } = {}) {
     pipelineCache: {
       sceneFormat: 'rg11b10ufloat',
       bloomFormat: 'rg11b10ufloat',
-      colorTargets: { mode: 'linear', hdrOutput: false, outputFormat: 'bgra8unorm-srgb', shaderEncodesOutput: false },
+      colorTargets: { mode: 'linear', hdrOutput: false, canvasFormat: 'bgra8unorm', outputFormat: 'bgra8unorm-srgb', shaderEncodesOutput: false },
       createBindGroup: (_name, entries, label) => ({ label, entries }),
       ensureSkyPipeline: compile('sky'),
       ensureGridPipeline: compile('grid'),
       ensureAnomalyWallPipeline: compile('anomaly'),
       ensureEnergyPipePipeline: compile('energyPipe'),
-      ensureDepthResolvePipeline: compile('depthResolve'),
       ensureDevicePipelines: (_s, o) => compile(o?.sampleCount === 4 ? 'device_msaa4' : 'device')(),
       ensureSsrPipeline: compile('ssr'),
-      ensureTaaResolvePipeline: compile('taa'),
+      // factories/aa-pipelines.ts goes through these two.
+      shaderModule: () => ({}),
+      getOrCreatePipeline: (key) => { compiled.push(key); return Promise.resolve({ label: key }); },
       ensureShadowCasterPipelines: compile('shadowCasters')
     },
     cameraController: {
@@ -371,6 +379,9 @@ function mockHost({ tier = 'high', overview = false, readyTiers = true } = {}) {
     render() {},
     // Pipelines the gates check for (the lazy tiers set the rest).
     taaPipeline: pipeline,
+    sceneShadePipeline: pipeline,
+    fxaaPipeline: pipeline,
+    bloomCompositeFxaaPipeline: pipeline,
     ssrPipeline: pipeline,
     bloomCompositePipeline: pipeline,
     bloomSampler: {},
@@ -387,7 +398,7 @@ function mockHost({ tier = 'high', overview = false, readyTiers = true } = {}) {
   host.frameBindings = new FrameBindings(host);
   // Most sections test the graph, not compile latency: mark every tier ready.
   if (readyTiers) {
-    for (const t of ['msaa', 'ssr', 'taa', 'shadow']) host.pipelineTiers.states[t] = 'ready';
+    for (const t of ['msaa', 'ssr', 'taa', 'fxaa', 'shadow']) host.pipelineTiers.states[t] = 'ready';
     host.depthResolvePipeline = pipeline;
   }
   host.setupDepthBuffer();
@@ -404,17 +415,21 @@ const frame = (host) => host._encodeFrame(host.profiler, { label: 'globals' }, {
 describe('5. tier × view matrix', () => {
   const matrix = [
     // tier, overview, expected passes, expected lazy targets
-    ['high', false, 'compute,shadow,scene,depth-resolve,taa,ssr,bloom,composite,history', 'msaa,shadow,ssr,taa,history'],
-    ['high', true, 'compute,scene,ssr,bloom,composite', 'ssr'],
-    ['medium', false, 'compute,scene,bloom,composite', ''],
-    ['medium', true, 'compute,scene,bloom,composite', ''],
-    ['low', false, 'compute,scene,bloom,composite', ''],
+    ['high', false, 'compute,shadow,scene,ssr,scene-shade,taa,bloom,composite,history', 'shadow,ssr,taa,history'],
+    ['high ?taa=0', false, 'compute,shadow,scene,depth-resolve,ssr,bloom,composite,fxaa', 'msaa,shadow,ssr,fxaa'],
+    ['high', true, 'compute,scene,ssr,bloom,composite,fxaa', 'ssr,fxaa'],
+    ['medium', false, 'compute,scene,bloom,composite,fxaa', 'fxaa'],
+    ['medium', true, 'compute,scene,bloom,composite,fxaa', 'fxaa'],
+    ['low', false, 'compute,scene,bloom,composite,fxaa', 'fxaa'],
+    ['low', true, 'compute,scene,bloom,composite,fxaa', 'fxaa'],
     ['critical', false, 'compute,scene,composite', '']
   ];
-  for (const [tier, overview, passes, lazy] of matrix) {
-    const tag = `${tier}/${overview ? 'overview' : 'focus'}`;
+  for (const [name, overview, passes, lazy] of matrix) {
+    const [tier, taaOff] = name.split(' ');
+    const tag = `${name}/${overview ? 'overview' : 'focus'}`;
     it(`${tag}: no order error, passes, lazy targets`, () => {
       const host = mockHost({ tier, overview });
+      host.taaEnabled = !taaOff;
       let err = null;
       try { frame(host); frame(host); } catch (e) { err = e; }
       assert.ok(!err, msg(`${tag}: no order error`, err?.message));
@@ -433,11 +448,11 @@ describe('5. tier × view matrix', () => {
     const blur = (host) => host.device.writes.get('bloom-params')?.[10] ?? NaN;
     const host = mockHost({ tier: 'medium' });
     frame(host);
-    assert.ok(!host._frameGraphReport.ran.includes('history') && host._frameGraph.allocatedLifetimes().length === 0,
+    assert.ok(!host._frameGraphReport.ran.includes('history') && host._frameGraph.allocatedLifetimes().join() === 'fxaa',
       msg('medium, normal speed: no history copy, no history target'));
     host.simRateController.speedMult = 15;
     frame(host);
-    assert.ok(host._frameGraph.allocatedLifetimes().join() === 'history', msg('medium + motion blur: history allocated'));
+    assert.ok(host._frameGraph.allocatedLifetimes().sort().join() === 'fxaa,history', msg('medium + motion blur: history allocated'));
     assert.ok(blur(host) === 0, msg('…not blended the frame it was allocated (uninitialised)', `${blur(host)}`));
     frame(host);
     assert.ok(blur(host) > 0, msg('…blended from the next frame on', `${blur(host)}`));
@@ -449,9 +464,10 @@ describe('5. tier × view matrix', () => {
   });
 });
 
-describe('6. focus → overview releases the MSAA set after the hysteresis', () => {
-  it('release, destroy, rebind, reallocate, resize', () => {
+describe('6. focus → overview releases the lazy targets after the hysteresis', () => {
+  it('?taa=0: the MSAA set — release, destroy, rebind, reallocate, resize', () => {
     const host = mockHost({ tier: 'high' });
+    host.taaEnabled = false;
     frame(host);
     const bytesBefore = postTargetBytes(Object.fromEntries(host.profiler.tracked));
     const msaaTextures = [...host.device.live].filter((t) => t.sampleCount === 4);
@@ -463,8 +479,8 @@ describe('6. focus → overview releases the MSAA set after the hysteresis', () 
     assert.ok(host._frameGraph.allocatedLifetimes().includes('msaa'), msg('within the hysteresis the MSAA set is kept'));
     frame(host);
     const bytesAfter = postTargetBytes(Object.fromEntries(host.profiler.tracked));
-    assert.ok(host._frameGraph.allocatedLifetimes().join() === 'ssr',
-      msg('after it, MSAA (and TAA / history) are released', host._frameGraph.allocatedLifetimes().join()));
+    assert.ok(host._frameGraph.allocatedLifetimes().sort().join() === 'fxaa,ssr',
+      msg('after it, MSAA is released', host._frameGraph.allocatedLifetimes().join()));
     assert.ok(msaaTextures.every((t) => t.destroyed), msg('released textures are destroyed'));
     assert.ok(bytesAfter < bytesBefore, msg('postTargetBytes drops', `${bytesBefore} → ${bytesAfter}`));
     assert.ok(host.bloomCompositeBindGroup.entries.find((e) => e.binding === 5).resource.texture.label === 'placeholder-history',
@@ -479,8 +495,36 @@ describe('6. focus → overview releases the MSAA set after the hysteresis', () 
     assert.ok(host._frameGraph.allocatedLifetimes().join() === 'shadow',
       msg('resize: only the (canvas-independent) shadow map is left', host._frameGraph.allocatedLifetimes().join()));
     frame(host);
-    assert.ok(host._frameGraph.allocatedLifetimes().sort().join() === 'history,msaa,shadow,ssr,taa',
+    assert.ok(host._frameGraph.allocatedLifetimes().sort().join() === 'fxaa,msaa,shadow,ssr',
       msg('resize: next frame reallocates', host._frameGraph.allocatedLifetimes().sort().join()));
+  });
+
+  it('TAA: resolve and history go, and the history follows the format it is copied from', () => {
+    const host = mockHost({ tier: 'high' });
+    host.pipelineCache.sceneFormat = 'rg11b10ufloat';
+    frame(host);
+    const history = host.prevSceneTexture;
+    assert.equal(history.format, 'rgba16float');
+    assert.equal(host.taaResolveTexture.format, 'rgba16float');
+    frame(host);
+    assert.equal(host.prevSceneTexture, history, 'kept from frame to frame');
+
+    // Motion blur alone copies the raw scene: a copy needs equal formats.
+    host.isOverviewMode = () => true;
+    host.simRateController.speedMult = 15;
+    frame(host);
+    assert.ok(history.destroyed && host.prevSceneTexture.format === 'rg11b10ufloat');
+    assert.equal(host.device.writes.get('bloom-params')[10], 0, 'nothing in it to blend yet');
+
+    host.isOverviewMode = () => false;
+    host.simRateController.speedMult = 1;
+    frame(host);
+    assert.equal(host.prevSceneTexture.format, 'rgba16float');
+    assert.equal(host.device.writes.get('taa-params')[35], 0, 'first frame back is a reset');
+
+    host.isOverviewMode = () => true;
+    for (let i = 0; i <= POST_TARGET_RELEASE_FRAMES; i++) frame(host);
+    assert.equal(host._frameGraph.allocatedLifetimes().sort().join(), 'fxaa,ssr');
   });
 });
 
@@ -490,7 +534,7 @@ describe('7. timing', () => {
     host.profiler.timingEnabled = true;
     frame(host);
     const timed = host._frameGraphReport.timedPasses.map((t) => t.name).join();
-    assert.ok(timed === 'compute,shadow,scene,depth-resolve,taa,ssr,bloom,composite',
+    assert.ok(timed === 'compute,shadow,scene,ssr,scene-shade,taa,bloom,composite',
       msg('timing: every GPU pass is timed (history is a copy)', timed));
     assert.ok(host.profiler.lastTimed?.join() === timed, msg('timing: profiler got the slot map'));
   });
@@ -499,8 +543,16 @@ describe('7. timing', () => {
 describe('8. lazy tiers + the key-light shadow', () => {
   const settle = () => new Promise((r) => setTimeout(r, 0));
 
-  it('focus/high: compile, then shadow + MSAA; medium turns the shadow off', async () => {
+  it('focus/high never compiles MSAA while TAA is on', async () => {
     const host = mockHost({ tier: 'high', readyTiers: false });
+    frame(host); await settle(); frame(host);
+    assert.ok(host._frameGraphReport.ran.includes('taa'));
+    assert.ok(host.pipelineTiers.state('msaa') === 'idle' && !host.compiled.includes('device_msaa4'), host.compiled.join());
+  });
+
+  it('focus/high ?taa=0: compile, then shadow + MSAA; medium turns the shadow off', async () => {
+    const host = mockHost({ tier: 'high', readyTiers: false });
+    host.taaEnabled = false;
     frame(host);
     assert.ok(!host._frameGraphReport.ran.includes('shadow') && !host._frameGraphReport.ran.includes('depth-resolve'),
       msg('first focus/high frame: no MSAA, no shadow while compiling', host._frameGraphReport.ran.join()));
@@ -545,5 +597,98 @@ describe('8. lazy tiers + the key-light shadow', () => {
       && !ov.compiled.includes('device_msaa4') && !ov.compiled.includes('shadowCasters'),
     msg('overview never compiles MSAA or shadow casters', ov.compiled.join()));
     assert.ok(![...ov.device.live].some((t) => t.label === 'shadow-map'), msg('overview: no shadow map texture'));
+  });
+});
+
+describe('9. sub-pixel jitter', () => {
+  /** A camera at the origin looking down −z: x and y of the clip position come out of rows 0 and 1. */
+  const VIEW_PROJ = new Float32Array([2, 0, 0, 0, 0, 3, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0]);
+  const taaHost = (opts) => {
+    const host = mockHost({ tier: 'high', ...opts });
+    host.cameraController.getViewProjMatrix = () => Float32Array.from(VIEW_PROJ);
+    return host;
+  };
+  /** What the frame drew with, if it replaced the render loop's upload. */
+  const rasterMatrix = (host) => host.device.writes.get('globals') ?? null;
+  /** Pixel shift of the raster matrix against the camera's, for a point at view depth 1. */
+  const shift = (host) => {
+    const m = rasterMatrix(host);
+    return [(m[8] - VIEW_PROJ[8]) / m[11] * host.canvas.width / 2, -(m[9] - VIEW_PROJ[9]) / m[11] * host.canvas.height / 2];
+  };
+
+  it('TAA frames: the scene moves by under a pixel, differently each frame', () => {
+    const host = taaHost();
+    const seen = new Set();
+    for (let i = 0; i < 16; i++) {
+      frame(host);
+      const [dx, dy] = shift(host);
+      assert.ok(Math.abs(dx) < 1 && Math.abs(dy) < 1, `frame ${i}: moved by ${dx}, ${dy} px`);
+      seen.add(`${dx.toFixed(4)},${dy.toFixed(4)}`);
+    }
+    assert.equal(seen.size, 16, 'every frame of the cycle has its own offset');
+    frame(host);
+    assert.ok(seen.has(shift(host).map((v) => v.toFixed(4)).join()), 'then the cycle repeats');
+  });
+
+  it('the resolve reprojects with the camera\'s own matrices', () => {
+    const host = taaHost();
+    host.cameraController.invertMatrix = (m) => { host._inverted = Float32Array.from(m); return new Float32Array(16); };
+    frame(host);
+    frame(host);
+    assert.deepEqual([...host.device.writes.get('taa-params').slice(16, 32)], [...VIEW_PROJ], 'previous view-projection');
+    assert.deepEqual([...host._taaPrevViewProj], [...VIEW_PROJ], 'kept for the next frame');
+  });
+
+  it('no TAA, no jitter: overview, lower tiers, ?taa=0', () => {
+    for (const [name, host] of [
+      ['overview', taaHost({ overview: true })],
+      ['medium', taaHost({ tier: 'medium' })],
+      ['?taa=0', Object.assign(taaHost(), { taaEnabled: false })]
+    ]) {
+      frame(host);
+      assert.equal(rasterMatrix(host), null, `${name}: the render loop's upload stands`);
+      assert.equal(host.rasterViewProj, null, name);
+    }
+  });
+});
+
+describe('10. TAA or FXAA', () => {
+  /** BloomParams slot 20 (preShaded) and 19 (outputTransfer) as last uploaded. */
+  const post = (host) => { const p = host.device.writes.get('bloom-params'); return { preShaded: p[20], transfer: p[19] }; };
+
+  it('TAA frame: shaded before the resolve, composite straight to the canvas', () => {
+    const host = mockHost({ tier: 'high' });
+    frame(host);
+    assert.ok(!host._frameGraphReport.ran.includes('fxaa'));
+    assert.deepEqual(post(host), { preShaded: 1, transfer: 1 });
+    assert.ok(host.profiler.taaActive && !host.profiler.fxaaActive);
+  });
+
+  it('?taa=0 at high: FXAA steps in, the composite shades and encodes', () => {
+    const host = mockHost({ tier: 'high' });
+    host.taaEnabled = false;
+    frame(host);
+    assert.ok(host._frameGraphReport.ran.includes('fxaa') && !host._frameGraphReport.ran.includes('scene-shade'));
+    assert.deepEqual(post(host), { preShaded: 0, transfer: 2 });
+    assert.ok(!host.profiler.taaActive && host.profiler.fxaaActive);
+  });
+
+  it('?fxaa=0: the composite writes the canvas itself', () => {
+    const host = mockHost({ tier: 'medium', overview: true });
+    host.fxaaEnabled = false;
+    frame(host);
+    assert.ok(!host._frameGraphReport.ran.includes('fxaa') && host._frameGraph.allocatedLifetimes().length === 0);
+    assert.deepEqual(post(host), { preShaded: 0, transfer: 1 });
+  });
+
+  it('focus/high while TAA compiles: FXAA covers the gap', async () => {
+    const host = mockHost({ tier: 'high' });
+    host.pipelineTiers.states.taa = 'idle';
+    frame(host);
+    assert.ok(host._frameGraphReport.ran.includes('fxaa') && !host._frameGraphReport.ran.includes('taa'));
+    await new Promise((r) => setTimeout(r, 0));
+    frame(host);
+    assert.ok(host._frameGraphReport.ran.includes('taa') && !host._frameGraphReport.ran.includes('fxaa'));
+    assert.ok(host.compiled.includes('taa-resolve-pipeline') && host.compiled.includes('sceneShade'));
   });
 });

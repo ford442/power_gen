@@ -209,6 +209,7 @@ ADR-0016 has the why.
 ## WebGPU notes
 
 - One adapter path: `webgpu-manager.ts`. Depth: `depth24plus` (or `depth32float` when SSR is on). Canvas: `colorSpace` sRGB (`?p3=1` for Display P3).
+- Anti-aliasing: jittered TAA in focus at `high`, FXAA on every other frame down to `low` (docs/LIGHTING_RIG.md → Anti-aliasing). Only the scene pass draws with the jittered matrix (`host.rasterViewProj`); read the camera's own everywhere else.
 - GPU timing: `?gpuTiming=1` then debug panel.
 - Details: **docs/WEBGPU.md**.
 

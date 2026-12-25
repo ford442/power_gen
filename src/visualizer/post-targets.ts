@@ -4,17 +4,18 @@
 // only exist while a tier and view that uses them is active:
 //
 //   msaa     4× scene colour + G-buffer, 4× depth, resolved depth
-//            (high tier + focus — ADR-0005 WS2)
+//            (high tier + focus, only with `?taa=0` — ADR-0005 WS2)
 //   ssr      half-resolution reflection target (high/ultra tier)
 //   taa      TAA resolve target (high/ultra tier + focus)
 //   history  previous frame (TAA history, motion blur)
+//   fxaa     composited image FXAA reads (every frame without TAA, `low` and up)
 //
 // The always-on targets (scene colour, G-buffer, single-sample depth, bloom
 // chain) stay in scene-post-buffers.ts. Bind groups that would sample a
 // released target get a 1×1 placeholder instead (the composite binds SSR and
 // history whether or not it weights them).
 import { WebGPUManager, DEPTH_FORMAT } from '../webgpu-manager';
-import { SSR_FORMAT, MATERIAL_GBUFFER_FORMAT } from '../pipeline-layout-cache';
+import { SSR_FORMAT, TAA_FORMAT, MATERIAL_GBUFFER_FORMAT } from '../pipeline-layout-cache';
 import type { ResourceLifetime } from './frame-graph';
 import type { MultiDeviceVisualizer } from '../multi-device-visualizer.js';
 
@@ -23,14 +24,15 @@ type Host = MultiDeviceVisualizer;
 /** SSR runs at half resolution; the composite samples it with linear filtering. */
 export const SSR_RESOLUTION_SCALE = 0.5;
 
-export type PostTargetKind = 'msaa' | 'ssr' | 'taa' | 'history';
+export type PostTargetKind = 'msaa' | 'ssr' | 'taa' | 'history' | 'fxaa';
 
 /** Profiler names per kind — also what getRendererInfo().gpuMemory lists. */
 const TRACKED: Record<PostTargetKind, string[]> = {
   msaa: ['sceneMsaa', 'materialGBufferMsaa', 'depthMsaa', 'depthResolved'],
   ssr: ['ssrReflection'],
   taa: ['taaResolve'],
-  history: ['prevScene']
+  history: ['prevScene'],
+  fxaa: ['fxaaSource']
 };
 
 /**
@@ -77,6 +79,7 @@ export const postTargetMethods: ThisType<Host> & {
       case 'ssr': return !!this.ssrTexture;
       case 'taa': return !!this.taaResolveTexture;
       case 'history': return !!this.prevSceneTexture;
+      case 'fxaa': return !!this.fxaaSourceTexture;
     }
   },
 
@@ -139,18 +142,28 @@ export const postTargetMethods: ThisType<Host> & {
       // COPY_SRC: the resolved frame becomes next frame's history.
       this.taaResolveTexture = this.device.createTexture({
         label: 'taa-resolve',
-        size: [w, h], format: sceneFormat,
+        size: [w, h], format: TAA_FORMAT,
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
       });
       this.taaResolveView = this.taaResolveTexture.createView({ label: 'taa-resolve' });
-      profiler?.trackTexture('taaResolve', w, h, sceneFormat);
+      profiler?.trackTexture('taaResolve', w, h, TAA_FORMAT);
+    } else if (kind === 'fxaa') {
+      const format = this.pipelineCache!.colorTargets.canvasFormat;
+      this.fxaaSourceTexture = this.device.createTexture({
+        label: 'fxaa-source',
+        size: [w, h], format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+      });
+      this.fxaaSourceView = this.fxaaSourceTexture.createView({ label: 'fxaa-source' });
+      profiler?.trackTexture('fxaaSource', w, h, format);
     } else {
+      const format = this.historyFormat ?? sceneFormat;
       this.prevSceneTexture = this.device.createTexture({
         label: 'prev-scene',
-        size: [w, h], format: sceneFormat,
+        size: [w, h], format,
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
       });
-      profiler?.trackTexture('prevScene', w, h, sceneFormat);
+      profiler?.trackTexture('prevScene', w, h, format);
       // Uninitialised: neither TAA nor motion blur may blend against it yet.
       this._taaHistoryValid = false;
       this._historyValid = false;
@@ -177,6 +190,10 @@ export const postTargetMethods: ThisType<Host> & {
       this.taaResolveTexture?.destroy();
       this.taaResolveTexture = null;
       this.taaResolveView = null;
+    } else if (kind === 'fxaa') {
+      this.fxaaSourceTexture?.destroy();
+      this.fxaaSourceTexture = null;
+      this.fxaaSourceView = null;
     } else {
       this.prevSceneTexture?.destroy();
       this.prevSceneTexture = null;
@@ -203,7 +220,7 @@ export const postTargetMethods: ThisType<Host> & {
       ensure: () => this._ensurePostTarget(kind),
       release: () => this._releasePostTarget(kind)
     });
-    return { msaa: make('msaa'), ssr: make('ssr'), taa: make('taa'), history: make('history') };
+    return { msaa: make('msaa'), ssr: make('ssr'), taa: make('taa'), history: make('history'), fxaa: make('fxaa') };
   },
 
   _setupPostPlaceholders() {

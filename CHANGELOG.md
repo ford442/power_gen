@@ -10,10 +10,15 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 ### Features
 - Sixteen generator / physics benches: the core `seg`, `heron`, `kelvin`, `solar`, `peltier` and `mhd`, plus the Quanta benches. Fidelity varies by bench: SEG is the most detailed, and some benches are mostly illustrative (`docs/AGENTS.md`).
 - WebGPU renderer (WGSL) with PBR, the IR view (`?thermal=1`), the MLS-MPM liquid for Heron and the MHD lattice-Boltzmann slice.
+- Anti-aliased WebGPU rendering in every view: jittered TAA in focus at the `high` tier, FXAA in overview and at the lower tiers (`?taa=0`, `?fxaa=0`).
 - Optional C++/WASM plant (`?wasmPhysics=1`), Circuit Lab (MNA solver), snapshots, experiments, the analysis panel and telemetry CSV export.
 - Showroom / Lab / Twin modes, `#lab2=` share links and `.lab.json` drop.
 - Digital twin over mock / Web Serial / Web Bluetooth / WebUSB, with EKF estimation and calibration (ADR-0019).
 - Offline use through a service worker, plus a classroom embed.
+
+### Fixes
+- WebGPU no longer clips what is between 0.1 and 0.2 units from the camera: the projection now writes WebGPU's 0..1 clip depth.
+- Clicking the SEG housing or placing the field probe follows the pointer. The pick ray used to be the same for every pixel.
 
 ### Browser support
 - **WebGPU is required** for the default page: current Chrome or Edge, and Safari / Firefox where WebGPU is enabled. Without it a card offers WebGL2.

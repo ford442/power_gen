@@ -243,7 +243,8 @@ export class FluidSurfacePass {
 
     // Params: one copy per filter direction.
     const frameParams = {
-      viewProj: camera.getViewProjMatrix(),
+      // Rasterised into the scene, so with its jitter (TAA frames).
+      viewProj: h.rasterViewProj ?? camera.getViewProjMatrix(),
       view: camera.getViewMatrix(),
       proj: camera.getProjMatrix(),
       origin: draw.origin,

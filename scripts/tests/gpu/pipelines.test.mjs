@@ -105,7 +105,7 @@ async function buildSession(session, depthFormat) {
       const shaders = new app.MultiDeviceShaders();
       const field = shaders.fieldShaders;
       const msaa = { sampleCount: 4 };
-      // Every ensure* on the cache. A rejected one is already in rec.failures
+      // Every ensure* on the cache, and the factories lazy chunks call directly. A rejected one is already in rec.failures
       // (per pipeline); keep going so one run lists every broken pipeline.
       const jobs = [
         () => cache.ensureDevicePipelines(shaders),
@@ -124,8 +124,10 @@ async function buildSession(session, depthFormat) {
         () => cache.ensureBloomPipelines(shaders),
         () => cache.ensureSsrPipeline(shaders.ssrComputeShader),
         () => cache.ensureIblPrefilterPipeline(shaders.iblPrefilterComputeShader),
-        () => cache.ensureTaaResolvePipeline(shaders, cache.sceneFormat),
-        () => cache.ensureDepthResolvePipeline(shaders),
+        () => app.ensureTaaResolvePipeline(cache, shaders),
+        () => app.ensureSceneShadePipeline(cache, shaders),
+        () => app.ensureFxaaPipelines(cache, shaders),
+        () => app.ensureDepthResolvePipeline(cache, shaders),
         () => cache.ensureRollerComputePipeline(shaders.segRollerComputeShader),
         () => cache.ensureFieldAdvectPipeline(shaders.segFieldAdvectShader),
         () => cache.ensureChoresReducePipeline(shaders.choresReduceShader),

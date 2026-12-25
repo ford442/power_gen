@@ -52,7 +52,7 @@ const MUST_DRAW = {
     'compute:mhd-slice-reduce-columns-pipeline', 'compute:mhd-slice-reduce-electrodes-pipeline', 'compute:mhd-slice-stream-function-pipeline']
 };
 /** Every bench: its mesh, its particles, the particle compute, the post chain. */
-const EVERY_BENCH = ['particlePipeline', 'compute:compute-particle-pipeline', 'bloomPrefilter', 'bloomDownsample', 'bloomUpsample', 'bloomComposite'];
+const EVERY_BENCH = ['particlePipeline', 'compute:compute-particle-pipeline', 'bloomPrefilter', 'bloomDownsample', 'bloomUpsample', 'bloomCompositeFxaa', 'fxaa'];
 
 test.describe('WebGPU on SwiftShader', () => {
   test('1. default boot is WebGPU with zero GPU errors and a clean console', async ({ page }) => {
@@ -103,29 +103,44 @@ test.describe('WebGPU on SwiftShader', () => {
     expect(errors, 'console errors / uncaught exceptions').toEqual([]);
   });
 
-  test('3. high tier: shadow, MSAA, TAA, field volume and FDTD run on their own pipelines', async ({ page }) => {
+  test('3. high tier: shadow, TAA, field volume, FDTD — and the MSAA fallback — run on their own pipelines', async ({ page }) => {
     const errors = trackErrors(page);
     await installDrawProbe(page);
     await bootWebgpu(page);
     await pinQualityTier(page, 'high');
 
-    // SEG: showroom MSAA + key-light shadow + TAA; the field volume traces its lines.
+    // SEG: key-light shadow + TAA (shade pass, then resolve), no MSAA; the field volume traces its lines.
     await focusView(page, 'seg');
     await waitForEval(page, () => {
       const i = window.getRendererInfo?.();
-      return ['msaa', 'taa', 'shadow'].every((t) => i?.pipelineTiers?.states[t] === 'ready');
+      return ['taa', 'shadow'].every((t) => i?.pipelineTiers?.states[t] === 'ready');
     }, { timeout: 300_000 });
     await renderFrames(page, 3);
     let info = await rendererInfo(page);
-    expect(info?.frameGraph?.ran).toEqual(expect.arrayContaining(['shadow', 'scene', 'depth-resolve', 'taa', 'bloom', 'composite', 'history']));
-    expect(info?.frameGraph?.allocated).toEqual(expect.arrayContaining(['msaa', 'taa', 'history', 'shadow']));
-    expect(await missingDraws(page, ['segEnhancedPipeline_msaa4', 'segEnhancedShadowPipeline', 'coilPipeline_msaa4',
-      'particlePipeline_msaa4', 'depthResolvePipeline', 'taa-resolve-pipeline']), 'SEG at high tier: pipelines that never drew').toEqual([]);
-    const drew = await drawnPipelines(page);
-    expect(drew.filter((p) => /^(roller|segEnhanced|particle|coil)Pipeline$/.test(p)), '1× scene pipelines in an MSAA pass').toEqual([]);
+    expect(info?.frameGraph?.ran).toEqual(expect.arrayContaining(['shadow', 'scene', 'scene-shade', 'taa', 'bloom', 'composite', 'history']));
+    expect(info?.frameGraph?.allocated).toEqual(expect.arrayContaining(['taa', 'history', 'shadow']));
+    expect(info?.frameGraph?.allocated, 'TAA frames need no 4× targets').not.toEqual(expect.arrayContaining(['msaa']));
+    expect(info?.pipelineTiers?.states.msaa, 'nor the 4× pipelines').toBe('idle');
+    expect(await missingDraws(page, ['segEnhancedPipeline', 'segEnhancedShadowPipeline', 'coilPipeline',
+      'particlePipeline', 'sceneShade', 'taa-resolve-pipeline']), 'SEG at high tier: pipelines that never drew').toEqual([]);
     await expectNoGpuErrors(page, 'SEG focus at high tier');
 
-    // Pulse coil: the FDTD wave slice steps and draws; the volume owns the field lines.
+    // `?taa=0` at the same tier: 4× MSAA and FXAA take over.
+    await page.evaluate(() => { /** @type {any} */ (window.multiVisualizer).taaEnabled = false; });
+    await waitForEval(page, () => {
+      const i = window.getRendererInfo?.();
+      return ['msaa', 'fxaa'].every((t) => i?.pipelineTiers?.states[t] === 'ready');
+    }, { timeout: 300_000 });
+    await focusView(page, 'seg');
+    await renderFrames(page, 3);
+    info = await rendererInfo(page);
+    expect(info?.frameGraph?.ran).toEqual(expect.arrayContaining(['scene', 'depth-resolve', 'composite', 'fxaa']));
+    expect(info?.frameGraph?.ran).not.toEqual(expect.arrayContaining(['taa']));
+    expect(await missingDraws(page, ['segEnhancedPipeline_msaa4', 'coilPipeline_msaa4', 'particlePipeline_msaa4',
+      'depthResolvePipeline', 'bloomCompositeFxaa', 'fxaa']), 'SEG at high tier, ?taa=0: pipelines that never drew').toEqual([]);
+    await expectNoGpuErrors(page, 'SEG focus at high tier, TAA off');
+
+    // Pulse coil, still on the 4× variants: the FDTD wave slice steps and draws; the volume owns the field lines.
     await focusView(page, 'pulse-coil');
     await renderFrames(page, 3);
     // Both passes are built on the first frame their gate opens (async
@@ -133,7 +148,7 @@ test.describe('WebGPU on SwiftShader', () => {
     // itself is only re-solved when its sources change; its lines draw every frame.)
     expect(await missingDraws(page, ['compute:fdtd-updateH-pipeline', 'compute:fdtd-updateE-pipeline', 'fdtdSlicePipeline_msaa4',
       'fieldLinesPipeline_msaa4', 'rollerPipeline_msaa4', 'rollerShadowPipeline'], 300_000), 'pulse-coil at high tier: pipelines that never drew').toEqual([]);
-    expect((await rendererInfo(page))?.frameGraph?.ran, 'frame-graph passes at pulse-coil focus').toEqual(expect.arrayContaining(['shadow', 'depth-resolve', 'taa']));
+    expect((await rendererInfo(page))?.frameGraph?.ran, 'frame-graph passes at pulse-coil focus').toEqual(expect.arrayContaining(['shadow', 'depth-resolve', 'fxaa']));
     await expectNoGpuErrors(page, 'pulse-coil focus at high tier');
 
     // Back in overview nothing tier-gated runs, and the lazy targets are released later, not kept busy.
@@ -142,6 +157,7 @@ test.describe('WebGPU on SwiftShader', () => {
     info = await rendererInfo(page);
     expect(info?.frameGraph?.ran).not.toEqual(expect.arrayContaining(['shadow']));
     expect(info?.frameGraph?.ran).not.toEqual(expect.arrayContaining(['depth-resolve']));
+    expect(info?.frameGraph?.ran, 'overview is smoothed by FXAA').toEqual(expect.arrayContaining(['fxaa']));
     await expectNoGpuErrors(page, 'back in overview');
     expect(errors, 'console errors / uncaught exceptions').toEqual([]);
   });
@@ -166,7 +182,7 @@ test.describe('WebGPU on SwiftShader', () => {
     const e = await gpuErrors(page);
     expect(e?.lost).toBe(1);
     expect(e?.messages.filter((m) => m.startsWith('uncaptured')) ?? [], 'validation errors during / after recovery').toEqual([]);
-    expect(await drawnPipelines(page)).toEqual(expect.arrayContaining(['segEnhancedPipeline', 'bloomComposite']));
+    expect(await missingDraws(page, ['segEnhancedPipeline', 'bloomCompositeFxaa', 'fxaa'], 60_000), 'pipelines missing after recovery').toEqual([]);
   });
 
   test('5. showroom drama look encodes the post chain; overview allocates no shadow / MSAA targets', async ({ page }) => {
@@ -179,7 +195,7 @@ test.describe('WebGPU on SwiftShader', () => {
 
     const info = await rendererInfo(page);
     expect(info?.frameGraph?.ran).toEqual(expect.arrayContaining(['scene', 'bloom', 'composite']));
-    expect(await drawnPipelines(page)).toEqual(expect.arrayContaining(['bloomPrefilter', 'bloomDownsample', 'bloomUpsample', 'bloomComposite']));
+    expect(await missingDraws(page, ['bloomPrefilter', 'bloomDownsample', 'bloomUpsample', 'bloomCompositeFxaa', 'fxaa'], 60_000), 'post pipelines that never drew').toEqual([]);
     expect(await page.evaluate(() => /** @type {any} */ (window.multiVisualizer).lightingLook)).toBe('drama');
     // Even at `high`: overview never encodes the shadow pass or the MSAA path, so their targets stay unallocated.
     expect(info?.frameGraph?.allocated ?? [], 'lazy targets in overview').not.toEqual(expect.arrayContaining(['shadow']));

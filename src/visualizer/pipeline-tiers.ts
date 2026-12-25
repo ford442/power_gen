@@ -6,25 +6,29 @@
  *           before the first frame.
  *   msaa    the `_msaa4` variant of every scene pipeline + the depth resolve
  *   ssr     SSR compute
- *   taa     TAA resolve
+ *   taa     TAA resolve + the shade pass that feeds it
+ *   fxaa    FXAA + the composite that feeds it
  *   shadow  depth-only key-light casters (roller, seg-enhanced)
  *
  * The non-boot tiers compile on first use: `ready(tier)` is asked by the
  * frame's gates only once everything else says the feature is on, starts the
  * compile the first time, and returns false until it lands. Those frames run
- * without the feature (1× scene, no SSR / TAA / shadow) — never a stall, and
- * overview at mid tier never compiles any of it.
+ * without the feature (1× scene, no SSR / TAA / FXAA / shadow) — never a stall,
+ * and overview at mid tier compiles only `fxaa`.
  */
+import {
+  ensureDepthResolvePipeline, ensureFxaaPipelines, ensureSceneShadePipeline, ensureTaaResolvePipeline
+} from '../pipeline-layout/factories/aa-pipelines';
 import type { MultiDeviceVisualizer } from '../multi-device-visualizer.js';
 
 type Host = MultiDeviceVisualizer;
 
-export type PipelineTier = 'msaa' | 'ssr' | 'taa' | 'shadow';
+export type PipelineTier = 'msaa' | 'ssr' | 'taa' | 'fxaa' | 'shadow';
 export type TierState = 'idle' | 'compiling' | 'ready' | 'failed';
 
 export class PipelineTiers {
   private readonly states: Record<PipelineTier, TierState> = {
-    msaa: 'idle', ssr: 'idle', taa: 'idle', shadow: 'idle'
+    msaa: 'idle', ssr: 'idle', taa: 'idle', fxaa: 'idle', shadow: 'idle'
   };
   /** ms from first use to ready, per tier (getRendererInfo). */
   readonly compileMs: Partial<Record<PipelineTier | 'boot', number>> = {};
@@ -88,7 +92,7 @@ export class PipelineTiers {
           cache.ensureGridPipeline(shaders, msaa),
           cache.ensureAnomalyWallPipeline(shaders, msaa),
           cache.ensureEnergyPipePipeline(shaders, msaa),
-          cache.ensureDepthResolvePipeline(shaders),
+          ensureDepthResolvePipeline(cache, shaders),
           cache.ensureDevicePipelines(shaders, msaa)
         ]);
         h.skyPipelineMsaa4 = sky;
@@ -103,8 +107,17 @@ export class PipelineTiers {
         h.ssrPipeline = await cache.ensureSsrPipeline(shaders.ssrComputeShader);
         return;
       case 'taa':
-        h.taaPipeline = await cache.ensureTaaResolvePipeline(shaders, cache.sceneFormat);
+        [h.taaPipeline, h.sceneShadePipeline] = await Promise.all([
+          ensureTaaResolvePipeline(cache, shaders),
+          ensureSceneShadePipeline(cache, shaders)
+        ]);
         return;
+      case 'fxaa': {
+        const { composite, fxaa } = await ensureFxaaPipelines(cache, shaders);
+        h.bloomCompositeFxaaPipeline = composite;
+        h.fxaaPipeline = fxaa;
+        return;
+      }
       case 'shadow':
         await cache.ensureShadowCasterPipelines(shaders);
         return;

@@ -230,6 +230,8 @@ export interface VisualizerHostFields {
   bloomBlurTexture?: GPUTexture | null;
   bloomTempTexture?: GPUTexture | null;
   prevSceneTexture?: GPUTexture | null;
+  /** Format the history copy needs this frame: TAA_FORMAT, or the scene's for motion blur alone. */
+  historyFormat?: GPUTextureFormat;
   bloomExtractPipeline?: GPURenderPipeline | null;
   bloomBlurPipeline?: GPURenderPipeline | null;
   bloomCompositePipeline?: GPURenderPipeline | null;
@@ -256,6 +258,27 @@ export interface VisualizerHostFields {
   _taaPrevViewProj?: Float32Array | null;
   /** Whether the TAA pass actually ran this frame (picks the bloom bind groups). */
   _taaActive?: boolean;
+  /**
+   * View-projection the scene is drawn with on TAA frames: the camera's, moved
+   * by this frame's sub-pixel jitter (taa-jitter.ts). Null = the camera's own.
+   * Only for what rasterises into the scene targets.
+   */
+  rasterViewProj?: Float32Array<ArrayBuffer> | null;
+  /** Frames drawn with jitter so far; picks the entry of the jitter cycle. */
+  _taaJitterFrame?: number;
+  /** SSAO / contact shadow / SSR into the scene ahead of the resolve (passes/scene-shade.wgsl). */
+  sceneShadePipeline?: GPURenderPipeline | null;
+  sceneShadeBindGroup?: GPUBindGroup | null;
+  sceneShadeBindGroupResolved?: GPUBindGroup | null;
+
+  // ── FXAA: every frame TAA did not resolve (passes/fxaa.wgsl) ────────────
+  /** Tonemapped, display-encoded image the composite writes for FXAA to read. */
+  fxaaSourceTexture?: GPUTexture | null;
+  fxaaSourceView?: GPUTextureView | null;
+  fxaaPipeline?: GPURenderPipeline | null;
+  /** The composite again, writing encoded values into `fxaaSourceTexture`. */
+  bloomCompositeFxaaPipeline?: GPURenderPipeline | null;
+  fxaaBindGroup?: GPUBindGroup | null;
   /** False until prevSceneTexture holds a copied frame — motion blur waits for it. */
   _historyValid?: boolean;
 

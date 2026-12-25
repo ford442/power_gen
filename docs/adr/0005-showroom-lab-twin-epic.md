@@ -110,7 +110,10 @@ Foundation issues (WASM flags, TS Wave 2, device strategies, LED-solar naga, Ene
 - [x] **Temporal AA** — `passes/taa-resolve.wgsl`, reprojected with the camera's
       own view-projection plus the previous frame's, neighbourhood-clamped, with
       `prevSceneTexture` as the history. `high`/`ultra` + focus only; `?taa=0`
-      disables; WebGL2 skips it (`docs/WEBGL2.md`).
+      disables; WebGL2 skips it (`docs/WEBGL2.md`). Since then the scene is
+      jittered under it, which replaced the 4× MSAA showroom pass (now only with
+      `?taa=0`), and FXAA covers every other frame — `docs/LIGHTING_RIG.md` →
+      Anti-aliasing.
 - [x] **Metalness/roughness G-buffer** — second `rg8unorm` color target on the
       scene render pass (r=metallic, g=roughness), written by
       `seg-enhanced-frag.wgsl`/`roller-frag.wgsl`; `passes/ssr-compute.wgsl`

@@ -20,7 +20,7 @@
 //   4 reflection output (storage, half-res) 5 metalness/roughness G-buffer (full-res)
 
 struct SsrParams {
-  invProj      : mat4x4f,  // clip → view (matches the camera's GL-style proj)
+  invProj      : mat4x4f,  // clip → view (inverse of the camera's projection)
   proj         : mat4x4f,  // view → clip
   outSize      : vec2f,    // reflection target size in texels
   depthSize    : vec2f,    // depth / scene texture size in texels
@@ -42,13 +42,15 @@ struct SsrParams {
 @group(0) @binding(5) var ssrMaterialTex: texture_2d<f32>;
 
 const SSR_MAX_STEPS: i32 = 64;
+/// Raw depth from here on is background, not a surface (≈ 180 units away).
+const SSR_SKY_DEPTH: f32 = 0.99995;
 
 fn hash21(p: vec2f) -> f32 {
   let h = dot(p, vec2f(127.1, 311.7));
   return fract(sin(h) * 43758.5453123);
 }
 
-/** Load raw depth (NDC z, as written by the camera's GL-style projection). */
+/** Load raw depth (NDC z, 0 at the near plane and 1 at the far one). */
 fn loadDepth(uv: vec2f) -> f32 {
   let dim = vec2f(ssr.depthSize);
   let c = vec2i(clamp(uv * dim, vec2f(0.0), dim - vec2f(1.0)));
@@ -113,7 +115,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let depth = loadDepth(uv);
 
   // Far plane / sky — nothing to reflect from.
-  if (depth >= 0.9999) {
+  if (depth >= SSR_SKY_DEPTH) {
     textureStore(ssrOut, coord, vec4f(0.0));
     return;
   }
@@ -161,7 +163,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0) { break; }
 
     let sceneDepth = loadDepth(proj.xy);
-    if (sceneDepth < 0.9999) {
+    if (sceneDepth < SSR_SKY_DEPTH) {
       let scenePos = viewPosFromUv(proj.xy, sceneDepth);
       // Positive delta ⇒ the ray is behind the depth-buffer surface.
       let delta = scenePos.z - samplePos.z;

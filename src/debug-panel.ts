@@ -168,6 +168,9 @@ export class DebugPanel {
       <div style="color: #888;">TAA (ADR-0005 WS2):</div>
       <div style="color: ${stats.taaActive ? '#4f4' : '#888'};">${stats.taaActive ? 'on' : 'off'}</div>
 
+      <div style="color: #888;">FXAA:</div>
+      <div style="color: ${stats.fxaaActive ? '#4f4' : '#888'};">${stats.fxaaActive ? 'on' : 'off'}</div>
+
       <div style="color: #888;">FDTD slice (ADR-0010):</div>
       <div style="color: ${stats.fdtdActive ? '#4f4' : '#888'};">${stats.fdtdActive ? 'on' : 'off'}</div>
 

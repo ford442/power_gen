@@ -122,6 +122,14 @@ export const ADDITIVE_SRC_ALPHA: GPUBlendState = {
 
 export const SSR_FORMAT: GPUTextureFormat = 'rgba16float';
 
+/**
+ * TAA resolve target, and the history copied from it. Not the scene format:
+ * the blend moves a pixel by 8 % of its distance to the new sample, and the
+ * 5–6 mantissa bits of `rg11b10ufloat` round that to nothing, so edges freeze
+ * short of their average (twice the error at a still edge).
+ */
+export const TAA_FORMAT: GPUTextureFormat = 'rgba16float';
+
 /** Metalness (r) / roughness (g) G-buffer packed into the scene render pass's second color target. */
 export const MATERIAL_GBUFFER_FORMAT: GPUTextureFormat = 'rg8unorm';
 

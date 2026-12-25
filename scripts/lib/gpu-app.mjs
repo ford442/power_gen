@@ -33,7 +33,11 @@ const ENTRY = `
   export { MultiDeviceCamera } from './src/multi-device-camera.ts';
   export * as ibl from './src/ibl-prefilter.ts';
   export { IblPrefilterCompute } from './src/ibl-prefilter-gpu.ts';
-  export { getLightingPreset, LIGHTING_LOOKS } from './src/seg-lighting-presets.ts';
+  export { getLightingPreset, LIGHTING_LOOKS, packPostUniforms, POST_UNIFORM_FLOATS } from './src/seg-lighting-presets.ts';
+  export { TAA_HISTORY_WEIGHT, TAA_JITTER_SEQUENCE } from './src/visualizer/taa-jitter.ts';
+  export { TAA_PARAMS_BYTES } from './src/visualizer/scene-post-buffers.ts';
+  export { TAA_FORMAT } from './src/pipeline-layout/helpers.ts';
+  export { ensureDepthResolvePipeline, ensureFxaaPipelines, ensureSceneShadePipeline, ensureTaaResolvePipeline } from './src/pipeline-layout/factories/aa-pipelines.ts';
   export { DEVICE_CATALOG } from './generated/device-catalog.ts';
   export { mhdParcelPosition, MHD_DUCT } from './src/devices/core/mhd-parcels.ts';
   export { integratePeltier } from './src/renderers/shared/particle-orbits.ts';

@@ -55,6 +55,9 @@ the before/after comparisons made impossible to ignore.
 
 - Highlights, plasma and corona survive into bloom and TAA. TAA blends
   luminance-weighted (Karis) so a single HDR texel cannot ghost.
+- Later: the TAA resolve and its history moved to `rgba16float` once the scene
+  was jittered; `rg11b10ufloat` rounds away the last steps of the blend
+  (`docs/LIGHTING_RIG.md` → Anti-aliasing).
 - Memory: `rg11b10ufloat` costs the same 4 bytes/px as the old targets. The
   `rgba16float` fallback doubles scene, MSAA, TAA and history. The bloom chain
   (half resolution plus mips, about 1/3 of a full-res target) replaces two

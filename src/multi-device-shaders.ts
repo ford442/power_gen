@@ -9,6 +9,8 @@ import segAnomalyWallsWgsl from './shaders/passes/seg-anomaly-walls.wgsl?raw';
 import ssrComputeWgsl from './shaders/passes/ssr-compute.wgsl?raw';
 import iblPrefilterComputeWgsl from './shaders/passes/ibl-prefilter-compute.wgsl?raw';
 import taaResolveWgsl from './shaders/passes/taa-resolve.wgsl?raw';
+import sceneShadeWgsl from './shaders/passes/scene-shade.wgsl?raw';
+import fxaaWgsl from './shaders/passes/fxaa.wgsl?raw';
 import depthResolveWgsl from './shaders/passes/depth-resolve.wgsl?raw';
 import fdtdTmzComputeWgsl from './shaders/passes/fdtd-tmz-compute.wgsl?raw';
 import fdtdSliceWgsl from './shaders/passes/fdtd-slice.wgsl?raw';
@@ -204,15 +206,26 @@ export class MultiDeviceShaders {
     return getBloomUpsampleShader();
   }
 
-  /** Screen-space reflections compute pass (ADR-0005 WS2). */
+  /** Temporal AA resolve (ADR-0005 WS2). */
   get taaResolveShader(): string {
     return taaResolveWgsl;
+  }
+
+  /** SSAO / contact shadow / SSR into the scene colour before the TAA resolve. */
+  get sceneShadeShader(): string {
+    return sceneShadeWgsl;
+  }
+
+  /** FXAA over the composited image, on frames without TAA. */
+  get fxaaShader(): string {
+    return fxaaWgsl;
   }
 
   get iblPrefilterComputeShader(): string {
     return iblPrefilterComputeWgsl;
   }
 
+  /** Screen-space reflections compute pass (ADR-0005 WS2). */
   get ssrComputeShader(): string {
     return ssrComputeWgsl;
   }

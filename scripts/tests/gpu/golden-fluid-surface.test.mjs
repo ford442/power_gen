@@ -34,7 +34,7 @@ const PROJ_Y = 1 / Math.tan((FOV_DEG * Math.PI) / 360);
 function perspective() {
   const nf = 1 / (0.1 - Z_FAR);
   const m = new Float32Array(16);
-  m[0] = PROJ_Y / (W / H); m[5] = PROJ_Y; m[10] = (Z_FAR + 0.1) * nf; m[11] = -1; m[14] = 2 * Z_FAR * 0.1 * nf;
+  m[0] = PROJ_Y / (W / H); m[5] = PROJ_Y; m[10] = Z_FAR * nf; m[11] = -1; m[14] = Z_FAR * 0.1 * nf;
   return m;
 }
 const PROJ = perspective();

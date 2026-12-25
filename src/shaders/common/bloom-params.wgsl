@@ -1,4 +1,4 @@
-// Bloom post uniform block — shared by extract, blur, composite passes.
+// Bloom post uniform block — shared by extract, blur, scene-shade, composite passes.
 // Must stay in lockstep with packPostUniforms() (npm run check:post).
 
 struct BloomParams {
@@ -30,4 +30,10 @@ struct BloomParams {
   //   1 srgbView canvas -srgb view encodes in hardware; grading runs encoded
   //   2 shader   composite applies the sRGB OETF (float HDR canvas)
   outputTransfer: f32,
+  // 1 = SSAO, contact shadow and SSR are already in the scene colour
+  // (passes/scene-shade.wgsl, TAA frames); the composite must not repeat them.
+  preShaded: f32,
+  pad0: f32,
+  pad1: f32,
+  pad2: f32,
 }

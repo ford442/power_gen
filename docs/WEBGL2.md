@@ -49,7 +49,7 @@ Do **not** expect these under WebGL2:
 | Full energy-pipe **particle** billboards | `EnergyPipe` + WGSL (WebGL2 uses lines) |
 | GPU timestamp queries | `?gpuTiming=1` |
 | Key-light shadow map (focus, `high` tier) | `visualizer/shadow-map.ts` + `common/shadow-pcf.wgsl` — **skipped**; WebGL2 keeps its unshadowed rig (`intentionalGaps`: `key-light shadow map`) |
-| **Temporal AA** | `passes/taa-resolve.wgsl` — **skipped**, see below |
+| **Temporal AA**, **FXAA** | `passes/taa-resolve.wgsl`, `passes/fxaa.wgsl` — **skipped**, see below |
 | **FDTD wave slice** (pulse-coil focus) | `passes/fdtd-tmz-compute.wgsl` + `fdtd-slice.wgsl` — GPU panel **skipped**; a CPU micro-grid readout stands in, see below (ADR-0010/0012) |
 | Hardware bridge / electromagnet coils | CPU twin + panel work on WebGL2 (`?mockHardware=1`); **coil GPU viz** is WebGPU-only |
 | **Field volume** (ADR-0017): volume field lines, slice arrows / LIC, \|B\| isosurfaces, charged particles | `visualizer/field-volume-pass.ts` — **skipped**; the field panel's probe readout and a CPU \|B\| slice (32² exact samples, same colour ramp) stand in (`intentionalGaps`) |
@@ -113,7 +113,8 @@ TAA is **WebGPU-only** and deliberately not ported. It needs a history target,
 a per-frame reprojection against the previous view-projection, and a resolve
 pass slotted between the scene and bloom — none of which the WebGL2 path has,
 since it has no bloom stack to slot into in the first place (see the row above).
-`?taa=0` is accepted and ignored on WebGL2.
+`?taa=0` and `?fxaa=0` are accepted and ignored on WebGL2: FXAA smooths the
+composite's output, and there is no composite here.
 
 Neither does WebGL2 need `preserveDrawingBuffer` for it: TAA keeps its history
 in an offscreen texture, so the documented context attributes

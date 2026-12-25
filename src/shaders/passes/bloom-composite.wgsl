@@ -1,5 +1,6 @@
 #include "common/bloom-params.wgsl"
 #include "common/color.wgsl"
+#include "common/screen-occlusion.wgsl"
 
 @group(0) @binding(0) var sceneTexC  : texture_2d<f32>;
 @group(0) @binding(1) var bloomTexC  : texture_2d<f32>;
@@ -26,49 +27,6 @@ fn filmicTonemap(x: vec3f) -> vec3f {
 
 fn acesTonemap(x: vec3f) -> vec3f {
   return filmicTonemap(x);
-}
-
-fn hash21(p: vec2f) -> f32 {
-  let h = dot(p, vec2f(127.1, 311.7));
-  return fract(sin(h) * 43758.5453123);
-}
-
-fn sampleDepth(uv: vec2f) -> f32 {
-  let texDim = textureDimensions(depthTexC, 0);
-  let coord = vec2i(clamp(uv * vec2f(texDim), vec2f(0.0), vec2f(texDim) - vec2f(1.0)));
-  return textureLoad(depthTexC, coord, 0);
-}
-
-fn contactShadow(uv: vec2f, depth: f32) -> f32 {
-  if (params.contactShadow < 0.01) { return 0.0; }
-  let texDim = textureDimensions(depthTexC, 0);
-  let ts = vec2f(1.0 / f32(texDim.x), 1.0 / f32(texDim.y));
-  let r = max(params.radius * 1.4, 1.5);
-  let dx1 = sampleDepth(uv + vec2f(ts.x * r, 0.0));
-  let dx2 = sampleDepth(uv - vec2f(ts.x * r, 0.0));
-  let dy1 = sampleDepth(uv + vec2f(0.0, ts.y * r));
-  let dy2 = sampleDepth(uv - vec2f(0.0, ts.y * r));
-  let grad = abs(depth - dx1) + abs(depth - dx2) + abs(depth - dy1) + abs(depth - dy2);
-  let crease = smoothstep(0.006, 0.055, grad) * (1.0 - smoothstep(0.92, 0.999, depth));
-  let ground = smoothstep(0.55, 0.92, depth) * 0.35;
-  return clamp(crease + ground, 0.0, 1.0) * params.contactShadow;
-}
-
-fn ssao(uv: vec2f, depth: f32) -> f32 {
-  if (params.ssaoStrength < 0.01) { return 1.0; }
-  let texDim = textureDimensions(depthTexC, 0);
-  let ts = vec2f(1.0 / f32(texDim.x), 1.0 / f32(texDim.y));
-  let r = max(params.radius * 2.2, 2.0);
-  var occ = 0.0;
-  let seed = hash21(uv * vec2f(1920.0, 1080.0));
-  for (var i = 0; i < 6; i++) {
-    let angle = seed * 6.28318 + f32(i) * 1.047197;
-    let offset = vec2f(cos(angle), sin(angle)) * ts * r;
-    let dSample = sampleDepth(uv + offset);
-    if (dSample > depth + 0.0015) { occ += 1.0; }
-  }
-  let ao = 1.0 - (occ / 6.0) * params.ssaoStrength * 0.55;
-  return clamp(ao, 0.45, 1.0);
 }
 
 /** Legacy 3-pass bloom target: widen it here with five taps. */
@@ -107,16 +65,21 @@ fn main(input: FragInput) -> @location(0) vec4f {
     scene = mix(scene, prev, params.motionBlur);
   }
 
-  let depth = sampleDepth(input.uv);
-  let shadow = contactShadow(input.uv, depth);
-  let ao = ssao(input.uv, depth);
-  scene *= ao * (1.0 - shadow);
+  // On TAA frames passes/scene-shade.wgsl put these in the image ahead of the
+  // resolve; only the constant part of the contact shadow is left.
+  if (params.preShaded > 0.5) {
+    scene *= contactFloor(params);
+  } else {
+    let depth = sampleDepth(depthTexC, input.uv);
+    let shadow = contactShadow(depthTexC, input.uv, depth, params);
+    let ao = ssao(depthTexC, input.uv, depth, params);
+    scene *= ao * (1.0 - shadow);
 
-  // Screen-space reflections, composited after AO so cavities stay dark.
-  // The reflection is already confidence-weighted, so this is a plain add.
-  if (params.ssrStrength > 0.001) {
-    let refl = textureSample(ssrTexC, compSampler, input.uv);
-    scene += refl.rgb * params.ssrStrength * ao;
+    // Screen-space reflections, composited after AO so cavities stay dark.
+    // The reflection is already confidence-weighted, so this is a plain add.
+    if (params.ssrStrength > 0.001) {
+      scene += textureSampleLevel(ssrTexC, compSampler, input.uv, 0.0).rgb * params.ssrStrength * ao;
+    }
   }
 
   let bloom = bloomAt(input.uv);

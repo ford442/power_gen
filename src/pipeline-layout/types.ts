@@ -25,6 +25,8 @@ export type BindGroupLayoutName =
   | 'ssr'
   | 'iblPrefilter'
   | 'taaResolve'
+  | 'sceneShade'
+  | 'fxaa'
   | 'depthResolve'
   | 'fdtdCompute'
   | 'fdtdSlice'

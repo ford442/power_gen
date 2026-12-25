@@ -54,7 +54,7 @@ function check(label, condition, detail) {
 
 // ── 2. BloomParams ↔ packPostUniforms ───────────────────────────────────────
 {
-  const { packPostUniforms, getLightingPreset } =
+  const { packPostUniforms, getLightingPreset, POST_UNIFORM_FLOATS } =
     await importTs('src/seg-lighting-presets.ts');
   const packed = packPostUniforms({ preset: getLightingPreset('studio') }).length;
 
@@ -75,11 +75,15 @@ function check(label, condition, detail) {
   }
 
   const scenePostBuffers = read('src/visualizer/scene-post-buffers.ts');
-  const bloomBuf = /bloom-params'[\s\S]{0,120}?size:\s*(\d+)/.exec(scenePostBuffers);
   check(
-    `bloomParamsBuffer sized for ${packed} floats`,
-    bloomBuf && Number(bloomBuf[1]) === packed * 4,
-    `buffer is ${bloomBuf ? bloomBuf[1] : '?'} B, expected ${packed * 4} B`
+    `POST_UNIFORM_FLOATS = ${packed}`,
+    POST_UNIFORM_FLOATS === packed,
+    `the constant says ${POST_UNIFORM_FLOATS}`
+  );
+  check(
+    'bloomParamsBuffer sized from POST_UNIFORM_FLOATS',
+    /bloom-params'[\s\S]{0,120}?size: POST_UNIFORM_FLOATS \* 4/.test(scenePostBuffers),
+    'scene-post-buffers.ts sizes the buffer some other way'
   );
 }
 
@@ -153,6 +157,12 @@ function check(label, condition, detail) {
   for (const tier of ['high', 'ultra']) {
     check(`taa on at ${tier} tier`, gateFor(tier) === 1, `gate is ${gateFor(tier)}`);
   }
+  // FXAA covers what TAA does not, down to `low`.
+  for (const [tier, want] of [['high', 1], ['medium', 1], ['low', 1], ['critical', 0]]) {
+    const row = new RegExp(`\\n  ${tier}: \\{([\\s\\S]*?)\\n  \\}`).exec(config);
+    const got = Number(/fxaa:\s*(\d+)/.exec(row?.[1] ?? '')?.[1] ?? NaN);
+    check(`fxaa ${want ? 'on' : 'off'} at ${tier} tier`, got === want, `gate is ${got}`);
+  }
   const loop = read('src/visualizer/render-encode.ts');
   check(
     'TAA gate also requires focus mode and ?taa',
@@ -161,6 +171,17 @@ function check(label, condition, detail) {
       && /const taa = !!postGates\.taa && !overview && host\.taaEnabled !== false/.test(loop),
     'render-encode.ts frameContext() TAA gate does not check overview mode and the ?taa kill switch'
   );
+
+  // The composite applies SSAO / contact shadow / SSR unless scene-shade did:
+  // both must read them from the one shared include, and only one may run.
+  const composite = read('src/shaders/passes/bloom-composite.wgsl');
+  const shade = read('src/shaders/passes/scene-shade.wgsl');
+  const include = '#include "common/screen-occlusion.wgsl"';
+  check('scene-shade and composite share the occlusion terms',
+    composite.includes(include) && shade.includes(include), `one of them does not ${include}`);
+  check('composite skips them on pre-shaded frames',
+    /if \(params\.preShaded > 0\.5\)/.test(composite) && /preShaded: ctx\.shade/.test(read('src/visualizer/render-passes.ts')),
+    'BloomParams.preShaded is not both set from ctx.shade and tested in the composite');
 }
 
 // ── 5. IBL compute prefilter ↔ ibl-prefilter.ts ─────────────────────────────
