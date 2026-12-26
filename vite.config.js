@@ -9,6 +9,18 @@ import { simCoreSourceHash } from './scripts/sim-core-source-hash.mjs'
 // without hard-coding a deploy path. Override: VITE_BASE_PATH=/custom/ npm run build
 const base = process.env.VITE_BASE_PATH || './'
 
+/**
+ * The bench drawings (`DevicePlugin.loadDraw`) share one lazy chunk. The
+ * overview draws about ten benches at once, and a chunk each cost ten requests
+ * on every visit (docs/PERFORMANCE.md → Bundle budgets). Only the drawing files:
+ * what they import stays where the entry already has it.
+ */
+const benchDraws = {
+  name: 'bench-draws',
+  test: /[\\/]src[\\/]devices[\\/](?:core|quanta)[\\/](?:[\w-]+-draw|e-scooter-mesh|e-scooter-paths)\.ts$/
+}
+const chunking = { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [benchDraws] } } }
+
 export default defineConfig({
   root: 'src',
   base,
@@ -31,9 +43,11 @@ export default defineConfig({
     sourcemap: 'hidden',
     // Emits dist/.vite/manifest.json (bundle-budget baseline).
     manifest: true,
+    rolldownOptions: chunking,
   },
   worker: {
     format: 'es',
+    rolldownOptions: chunking,
   },
   server: {
     https: false,

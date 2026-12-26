@@ -1,8 +1,9 @@
 /**
- * Lazy drawing code: one chunk per bench, fetched the first time something
- * draws it (`DevicePlugin.loadDraw`, contract in types.ts). Both renderers go
- * through here; until the chunk lands — a frame or two — the bench is a pad
- * and has no parcels or sprites.
+ * Lazy drawing code: a module per bench (`DevicePlugin.loadDraw`, contract in
+ * types.ts), bundled into one `bench-draws` chunk (vite.config.js) and fetched
+ * the first time something draws a bench. Both renderers go through here; until
+ * the chunk lands — a frame or two — the bench is a pad and has no parcels or
+ * sprites.
  */
 
 import { packInstance, type DeviceMeshLayout, type InstanceArray } from '../device-mesh-layouts';

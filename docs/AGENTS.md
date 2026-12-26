@@ -538,7 +538,7 @@ switch; `#device-readout` is named `"<bench> readout"`.
 | `src/webgpu-manager.ts` + `src/webgpu-init/*` | Single adapter/device/canvas/depth path: `adapter.ts` (request + feature/limit negotiation), `canvas.ts` (sizing + `configure`), `device-lost.ts` (hooks + reload overlay); the manager owns `init()` / `reinit()` |
 | `src/pipeline-layout-cache.ts` | Shared bind-group layouts + pipelines |
 | `src/device-instance.ts` + `devices/*` | Per-device update/render mixins, registry plugins, `device-config.ts` |
-| `src/devices/device-draw.ts` + `quanta/*-draw.ts` | Lazy drawing per bench (mesh, effects, CPU particle path), one chunk each — [Add a bench](#add-a-bench) |
+| `src/devices/device-draw.ts` + `quanta/*-draw.ts` | Lazy drawing per bench (mesh, effects, CPU particle path), all in one `bench-draws` chunk — [Add a bench](#add-a-bench) |
 | `src/session/wasm-plant-hooks.ts` | Per-bench half of the C++ plant hand-over (write-back + knobs), used by the main thread and the plant worker |
 | `src/energy-pipe.ts` | Overview Bézier energy transfer (visual; `EnergyNetwork` in `renderers/shared/`) |
 | `src/performance-profiler.ts` | FPS, optional GPU timestamps, per-device CPU times; hands frame times to `src/auto-quality.ts` (load vs capped display, dynamic resolution — [`PERFORMANCE.md`](./PERFORMANCE.md#auto-quality)) |
@@ -753,8 +753,8 @@ both renderers and fails on a new per-id branch):
    | `loadDraw` | `() => import('./<bench>-draw')` |
 
    `<bench>-draw.ts` exports `mesh`, `updateEffects` and `particlePosition`
-   (`DeviceDrawModule`). It is its own chunk, fetched on first draw by
-   `src/devices/device-draw.ts`; until it lands the bench is a pad. Import it
+   (`DeviceDrawModule`). It is fetched on first draw by
+   `src/devices/device-draw.ts`, in one chunk with the other benches' (`vite.config.js`); until it lands the bench is a pad. Import it
    nowhere else — `check:entry-chunk` fails if it reaches the entry or WebGPU chunk.
 3. **Shader path** — a `pos<Bench>` function and its `MODE_*` line in
    `passes/particle-compute.wgsl`; `particlePosition` is the same path on the CPU.

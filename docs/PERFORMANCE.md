@@ -168,7 +168,7 @@ chunk is above 95 %. Moves that bought it, none of which changes what a visitor 
 | The performance panel (`debug-panel*`, ~20 kB) is built on first **Ctrl+Shift+D** / `window.openDebugPanel()` | WebGPU chunk | one small fetch on first open |
 | Hardware links (Web Serial, Bluetooth, WebUSB, mock board) load when someone connects | entry | the first connect fetches one chunk; a failed fetch is a failed connect, reported like any other |
 | Lab sonification (`src/audio/`, ~30 kB of source) loads only under `?audio=1` | entry | nothing without the flag |
-| Each bench's drawing (`devices/**/*-draw.ts`: mesh, effects, CPU particle path) loads on its first draw ([Add a bench](./AGENTS.md#add-a-bench)) | entry + WebGL2 chunk | one 1–5 kB fetch per bench on show; a plain pad for the frame or two until it lands |
+| The benches' drawings (`devices/**/*-draw.ts`: mesh, effects, CPU particle path) load on the first draw of any of them ([Add a bench](./AGENTS.md#add-a-bench)). One shared `bench-draws` chunk (`vite.config.js`): the overview shows about ten benches at once, and a chunk each cost ten requests per visit | entry + WebGL2 chunk | one 10 kB fetch; a plain pad for the frame or two until it lands. The overview needs it straight away, so this buys entry headroom, not a smaller first visit |
 | The KTX2 parser and upload (`ktx2-gpu.ts`, `ktx-parse`) load with the first GLB that carries textures; only the format choice stays | entry | nothing without a textured GLB |
 | `//` comments inside the WebGL2 GLSL strings are dropped by the production build (`scripts/vite-plugin-glsl-strip.mjs`; line numbers stay) | WebGL2 chunk | nothing |
 
@@ -200,10 +200,10 @@ drawings and the KTX2 parser out (2026-12-26):
 
 | | Before | After |
 |--|--------|-------|
-| entry chunk, gzip | 150.2 kB (99 % of 152) | 142.0 kB (93 % of 152) |
+| entry chunk, gzip | 150.2 kB (99 % of 152) | 141.6 kB (93 % of 152) |
 | WebGPU chunk, gzip | 132.5 kB (98 % of 135) | 132.2 kB (98 % of 135) |
 | WebGL2 chunk, gzip | 19.7 kB (94 % of 21) | 17.0 kB (81 % of 21) |
-| entry closure | 24 chunks, 195.1 kB gzip | 23 chunks, 186.3 kB gzip |
+| entry closure | 24 chunks, 195.1 kB gzip | 23 chunks, 186.2 kB gzip |
 
 A new JS-only bench now adds its plant and its description to the entry, not its drawing. The WebGPU
 chunk is the one nearest its budget. If the next change pushes one over, move something else out (the candidates still in the entry: the hardware bridge itself, the SEG tour and
