@@ -134,10 +134,8 @@ export interface PlantWorkerResult {
   physics: DevicePhysicsState;
   /** Packed plant snapshot — layout above. */
   plant: Float32Array;
-  /** Worker-side `syncWasmFocusKnobs` verdict (stale binary without Hall coupling). */
-  hallCouplingIgnored: boolean;
-  /** Same verdict for the Kelvin charge-bus seed (`setKelvinSeedV`). */
-  kelvinSeedIgnored: boolean;
+  /** Worker-side `syncWasmFocusKnobs` verdict: the binary refused a knob in use, the JS plant keeps the focus. */
+  focusRefused: boolean;
   /** Wall time the worker spent stepping this batch. */
   stepMs: number;
 }

@@ -9,14 +9,18 @@
 
 import { applyAutoLayout } from './layout-packer';
 import { wasmModeForDevice } from '../../generated/device-catalog';
+import { deviceDraw, PAD_LAYOUT } from './device-draw';
 import type {
+  DeviceDrawModule,
   DeviceEffectContext,
   DeviceEnergyContext,
   DeviceFlowPathContext,
   DeviceInstanceLike,
   DevicePlugin,
   DeviceUniformExtras,
-  DeviceUpdateContext
+  DeviceUpdateContext,
+  ParticleParams,
+  ParticleUniformContext
 } from './types';
 import type { DevicePhysicsState } from '../renderers/shared/device-physics';
 import type { DeviceDashboardEntry, DeviceDashboardDefaults } from './device-config';
@@ -122,6 +126,7 @@ export function getPluginMeshLayouts(): Record<string, NonNullable<DevicePlugin[
   const layouts: Record<string, NonNullable<DevicePlugin['meshLayout']>> = {};
   for (const [id, plugin] of plugins) {
     if (plugin.meshLayout) layouts[id] = plugin.meshLayout;
+    else if (plugin.loadDraw) layouts[id] = PAD_LAYOUT;
   }
   return layouts;
 }
@@ -185,8 +190,22 @@ export function runUpdateDynamics(instance: DeviceInstanceLike, ctx: DeviceUpdat
   plugins.get(instance.id)?.updateDynamics?.(instance, ctx);
 }
 
-export function runUpdateMesh(instance: DeviceInstanceLike): void {
-  plugins.get(instance.id)?.updateMesh?.(instance);
+/** The bench's lazy drawing, or null while it loads / when it has none (device-draw.ts). */
+export function getDeviceDraw(id: string): DeviceDrawModule | null {
+  return deviceDraw(plugins.get(id));
+}
+
+const NO_PARTICLE_UNIFORMS: ParticleParams = [0, 0, 0, 0];
+
+/** `physics0..3` for the bench's particle path — the same four on the GPU and in its CPU twin. */
+export function getParticleUniforms(state: DevicePhysicsState | null | undefined, ctx: ParticleUniformContext): ParticleParams {
+  if (!state) return NO_PARTICLE_UNIFORMS;
+  return plugins.get(state.deviceId)?.particleUniforms?.(state, ctx) ?? NO_PARTICLE_UNIFORMS;
+}
+
+/** Starting xyz of one of the bench's particles. */
+export function seedParticlePosition(id: string, rand: () => number): [number, number, number] {
+  return plugins.get(id)?.seedParticle?.(rand) ?? [0, (rand() - 0.5) * 6, 0];
 }
 
 export function runComputeRawEnergy(
@@ -212,7 +231,8 @@ export function runUpdateEffects(
   instance: DeviceInstanceLike,
   ctx: DeviceEffectContext
 ): boolean {
-  const fn = plugins.get(instance.id)?.updateEffects;
+  const plugin = plugins.get(instance.id);
+  const fn = plugin?.updateEffects ?? deviceDraw(plugin)?.updateEffects;
   return fn ? fn(instance, ctx) === true : false;
 }
 

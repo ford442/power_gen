@@ -9,9 +9,6 @@
  *   - Passive magnetic levitation with diamagnetic/eddy stabilization (Berry, Eur. J. Phys., 1996)
  */
 
-import { packInstance, type InstanceArray } from '../../device-mesh-layouts';
-import { MATERIAL_QUANTA_COIL, MATERIAL_QUANTA_FLOATER, MATERIAL_QUANTA_FLOATER_POST, MATERIAL_STEEL_BASE } from '../material-roles';
-import { writeMeshCylinders } from '../update-helpers';
 import { estimateHalbachFieldT, MAGNET_BR } from './halbach-field';
 import { MAGLEV, PHYSICAL_CONSTANTS } from '../../../generated/physics-constants';
 import type { DevicePlugin } from '../types';
@@ -24,54 +21,6 @@ import { catalogIdentity } from '../../../generated/device-catalog';
  * and `power_gen::MaglevConstants` (C++). Do not re-literal SI numbers here.
  */
 export { MAGLEV };
-
-/** Ring magnet segments in a simplified Halbach-like azimuthal pattern. */
-function buildHalbachRingInstances(): InstanceArray {
-  const segments = 12;
-  const majorR = 2.8;
-  const out: InstanceArray = [];
-  for (let i = 0; i < segments; i++) {
-    const angle = (i / segments) * Math.PI * 2;
-    const x = Math.cos(angle) * majorR;
-    const z = Math.sin(angle) * majorR;
-    // Alternate pole colours + slight tilt for Halbach visual cue
-    const isNorth = i % 2 === 0;
-    const color = isNorth ? [0.15, 0.55, 0.95] : [0.85, 0.25, 0.2];
-    const emissive = isNorth ? 0.35 : 0.22;
-    const yaw = angle + Math.PI / 2;
-    const rot = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
-    out.push(packInstance([x, 0.35, z], MATERIAL_QUANTA_COIL, rot, color, emissive));
-  }
-  return out;
-}
-
-function buildBaseInstances(): InstanceArray {
-  const steel = [0.45, 0.48, 0.52];
-  return [
-    packInstance([0, -0.6, 0], MATERIAL_STEEL_BASE, [0, 0, 0, 1], steel, 0.04),
-    packInstance([0, 0.05, 0], MATERIAL_STEEL_BASE, [0, 0, 0, 1], [0.35, 0.38, 0.42], 0.02)
-  ];
-}
-
-/** Levitating disc + centre post (updated each frame via physics gap). */
-function buildFloaterInstances(gapM: number = MAGLEV.gapInitialM): InstanceArray {
-  const discColor = [0.72, 0.74, 0.78];
-  const y = 0.55 + gapM;
-  return [
-    packInstance([0, y, 0], MATERIAL_QUANTA_FLOATER, [0, 0, 0, 1], discColor, 0.18),
-    packInstance([0, y - 0.12, 0], MATERIAL_QUANTA_FLOATER_POST, [0, 0, 0, 1], [0.55, 0.58, 0.62], 0.08)
-  ];
-}
-
-export function buildMagLevMesh(gapM: number = MAGLEV.gapInitialM): { cylinders: () => InstanceArray } {
-  return {
-    cylinders: (): InstanceArray => [
-      ...buildBaseInstances(),
-      ...buildHalbachRingInstances(),
-      ...buildFloaterInstances(gapM)
-    ]
-  };
-}
 
 /**
  * Estimate surface B for a Halbach-like ring (order-of-magnitude, educational).
@@ -144,32 +93,21 @@ export const MAGLEV_REFERENCES = [
   }
 ];
 
-const maglevUpdateMesh: NonNullable<DevicePlugin['updateMesh']> = (instance) => {
-  const gap = instance.physicsState?.maglevGap ?? MAGLEV.gapInitialM;
-  writeMeshCylinders(instance, buildMagLevMesh(gap));
-};
-
 const maglevComputeRawEnergy: NonNullable<DevicePlugin['computeRawEnergy']> = (instance, ctx) => {
   const gapN = instance.physicsState?.energyLevel ?? instance.energyLevel;
   return Math.min(1.0, gapN * 0.7 + ctx.speedNorm * 0.3);
 };
 
-const maglevUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (instance, ctx) => {
-  const { budget, energy, gate, pushParticle, time } = ctx;
-  const fieldGate = Math.pow(gate(energy, 0.2, 0.75), 1.3);
-  const gap = instance.physicsState?.maglevGap ?? MAGLEV.gapInitialM;
-  const orbitCount = Math.floor(budget * 0.42 * fieldGate);
-  for (let i = 0; i < orbitCount; i++) {
-    const a = (i / Math.max(1, orbitCount)) * Math.PI * 2 + time * 1.2;
-    const r = 1.0 + Math.random() * 2.0;
-    const y = 0.55 + gap + Math.sin(time * 4 + i * 0.31) * 0.12;
-    pushParticle(Math.cos(a) * r, y, Math.sin(a) * r, 3.0 + Math.random());
-  }
-  return true;
-};
-
 export const magneticLevitationPlugin: DevicePlugin = {
   ...catalogIdentity('maglev'),
+  description: 'Quanta Magnetics — Magnetic Levitation: Halbach ring stack lifts a conductive floater; eddy-current damping stabilises the gap. Watch air gap, B-field estimate, and lift proxy in telemetry.',
+  particleUniforms: (s) => [s.maglevGap ?? 0.018, s.maglevFieldT ?? 0.5, 0, 0],
+  seedParticle: (rand) => {
+    const r = 0.8 + rand() * 2.2;
+    const a = rand() * Math.PI * 2;
+    return [Math.cos(a) * r, 0.6 + rand() * 0.8, Math.sin(a) * r];
+  },
+  loadDraw: () => import('./magnetic-levitation-draw'),
   needsPhysicsState: true,
   wasmSkipsJsPhysics: true,
   defaults: {
@@ -184,13 +122,8 @@ export const magneticLevitationPlugin: DevicePlugin = {
     maglevLiftN: { label: 'Lift proxy', unit: 'N', source: 'sim' },
     maglevRpm: { label: 'Floater spin', unit: 'RPM', source: 'sim' }
   },
-  meshLayout: {
-    cylinders: () => buildMagLevMesh(MAGLEV.gapInitialM).cylinders()
-  },
   createPhysicsState: createMagLevPhysicsState,
   stepPhysics: stepMagLevPhysics,
-  updateMesh: maglevUpdateMesh,
   computeRawEnergy: maglevComputeRawEnergy,
-  updateEffects: maglevUpdateEffects,
   wantsThermalHaze: true
 };

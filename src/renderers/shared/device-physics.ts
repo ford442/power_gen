@@ -176,7 +176,7 @@ export interface PeltierPhysicsExtension {
   peltierStepErrOld?: number;
   /**
    * Air-parcel drift beside the sink / the block and the scene time it was
-   * advanced to — devices/core/peltier-mesh.ts. View state, not plant state.
+   * advanced to — devices/core/peltier-air.ts. View state, not plant state.
    */
   _peltierAirSink?: number;
   _peltierAirBlock?: number;

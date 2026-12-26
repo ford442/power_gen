@@ -1,16 +1,15 @@
 /**
- * Shared WASM plant apply — one focus ladder for WebGPU and WebGL2.
- * A new wasmMode device edits this file once (not both orchestrators).
+ * Shared WASM plant apply — one path for WebGPU, WebGL2 and the plant worker.
+ * What is particular to a bench is its row in wasm-plant-hooks.ts.
  */
 import { segOperator } from '../seg-operator-state';
 import { segWasm } from '../wasm/seg-physics-bridge';
-import { getHeronLayout } from '../heron-layout';
-import { PHYSICAL_CONSTANTS } from '../../generated/physics-constants';
 import {
   stepDevicePhysicsBatch,
   type DevicePhysicsState,
   type StepDevicePhysicsOpts
 } from '../renderers/shared/device-physics';
+import { WASM_PLANT_HOOKS } from './wasm-plant-hooks';
 import { DEVICE_CATALOG, WASM_DEVICE_IDS } from '../../generated/device-catalog';
 
 /** Every device with a `wasmMode` in physics/devices.json (ADR-0008). */
@@ -106,15 +105,11 @@ export interface WasmModePlant {
 }
 
 /**
- * True when field coupling is on for `hall` but the loaded `sim_core.wasm`
- * predates `setHallFieldCoupledT` (the artefact is committed by CI on main, so
- * a branch checkout can lag the C++ source). The JS plant then keeps the frame.
+ * Focus plants whose loaded `sim_core.wasm` refused a knob in use — a coupled
+ * Hall field (ADR-0011) or Kelvin seed (ADR-0013). The JS plant keeps them.
  */
-let _hallCouplingIgnoredByWasm = false;
-let _warnedHallCouplingUnsupported = false;
-/** Same, for the Kelvin seed on the lab charge bus (ADR-0013). */
-let _kelvinSeedIgnoredByWasm = false;
-let _warnedKelvinSeedUnsupported = false;
+const _refusedByWasm = new Set<string>();
+const _warnedRefused = new Set<string>();
 
 export function devicePhysics(device: SessionDevice | undefined | null): DevicePhysicsState | null {
   return device?.physicsState ?? device?.physics ?? null;
@@ -134,9 +129,9 @@ export function wasmOwnsJsDevicePhysics(
   physics: { _wasmPlantActive?: boolean } | null | undefined
 ): boolean {
   if (!useWasm || deviceId !== focus) return false;
-  // A binary that cannot take the charge-bus seed leaves Kelvin to the JS
-  // plant, which does honor it (see syncWasmFocusKnobs).
-  if (deviceId === 'kelvin' && _kelvinSeedIgnoredByWasm) return false;
+  // A binary that cannot take a knob in use leaves the bench to the JS plant,
+  // which does honor it (see syncWasmFocusKnobs).
+  if (_refusedByWasm.has(deviceId)) return false;
   if (CORE_WASM_OWNED_IDS.has(deviceId)) return true;
   return QUANTA_WASM_OWNED_IDS.has(deviceId) && !!physics?._wasmPlantActive;
 }
@@ -161,23 +156,19 @@ export function stepJsDevicePlant(
   if (physics._wasmPlantActive) physics._wasmPlantActive = false;
 }
 
-/** Whether the last `syncWasmFocusKnobs` left Hall to the JS plant (see above). */
-export function hallCouplingIgnoredByWasm(): boolean {
-  return _hallCouplingIgnoredByWasm;
-}
-
-/** Whether the last `syncWasmFocusKnobs` left Kelvin to the JS plant (ADR-0013). */
-export function kelvinSeedIgnoredByWasm(): boolean {
-  return _kelvinSeedIgnoredByWasm;
+/** Whether the last `syncWasmFocusKnobs` left this focus to the JS plant. */
+export function focusRefusedByWasm(focus: string): boolean {
+  return _refusedByWasm.has(focus);
 }
 
 /**
- * Main thread: adopt the plant worker's Kelvin-seed verdict. The worker's
- * module flag does not exist here, and `wasmOwnsJsDevicePhysics` reads this
- * one to decide whether the JS Kelvin plant still steps.
+ * Main thread: adopt the plant worker's verdict. The worker's module state
+ * does not exist here, and `wasmOwnsJsDevicePhysics` reads this one to decide
+ * whether the JS plant still steps.
  */
-export function reportKelvinSeedIgnored(ignored: boolean): void {
-  _kelvinSeedIgnoredByWasm = ignored;
+export function reportFocusRefused(focus: string, refused: boolean): void {
+  _refusedByWasm.clear();
+  if (refused) _refusedByWasm.add(focus);
 }
 
 function applyPlantToPhysics(
@@ -198,272 +189,51 @@ function applyPlantToPhysics(
 /**
  * Write a non-SEG C++ mode plant into the session devices. The in-loop path
  * reads the plant straight from `segWasm`; the plant worker decodes it from
- * its packed snapshot and passes the worker's own Hall-coupling verdict.
+ * its packed snapshot and passes the worker's own verdict on the knobs.
  */
 export function applyModePlantToDevices(
   focus: string,
   devices: SessionDeviceMap,
   plant: WasmModePlant | null,
-  hallCouplingIgnored = _hallCouplingIgnoredByWasm,
-  kelvinSeedIgnored = _kelvinSeedIgnoredByWasm
+  refused = _refusedByWasm.has(focus)
 ): void {
-  if (!plant) return;
+  const hooks = WASM_PLANT_HOOKS[focus];
+  const device = devices[focus];
+  if (!plant || !hooks || !device) return;
+  const state = devicePhysics(device);
   // Wired into the Circuit Lab: the circuit host owns this bench's state.
-  if (devicePhysics(devices[focus])?._circuitOwned) return;
+  if (state?._circuitOwned) return;
+  // A Quanta plant reports which mode it stepped; ignore a frame from another.
+  if (QUANTA_WASM_OWNED_IDS.has(focus) && plant.mode !== focus) return;
 
-  if (focus === 'heron') {
-    const heron = devicePhysics(devices.heron);
-    if (!heron) return;
-    heron.heronHead = plant.head ?? heron.heronHead;
-    heron.heronVExit = plant.vExit ?? heron.heronVExit;
-    heron.heronFlowRateLmin = plant.flowLmin ?? 0;
-    heron.heronPressureKPa = plant.pressureKPa ?? 0;
-    heron.heronJetIdealM = (heron.heronVExit * heron.heronVExit) / (2 * PHYSICAL_CONSTANTS.G);
-    // Same normalisation as the JS plant: the exit speed over the preset's
-    // frictionless ceiling C_d·√(2·g·H_max).
-    const layout = getHeronLayout(heron.heronLayoutId);
-    heron.heronHeadMax = layout.headMaxM;
-    const vRef = Math.sqrt(2 * PHYSICAL_CONSTANTS.G * layout.headMaxM) * (layout.dischargeCoeff ?? 0.35);
-    heron.energyLevel = Math.min(1, heron.heronVExit / Math.max(vRef, 0.5));
+  // A binary too old for a coupled knob would report its own value while the
+  // panel names the coupled source — a visible lie. Leave the frame to the JS
+  // plant, which does honor the setpoint. Clear the ownership flag on the way
+  // out rather than relying on a backend to clear it later: WebGL2 clears it
+  // for every unculled device, WebGPU only when WASM actually owned the step,
+  // so a stale `true` would cost the JS fallback its first frame.
+  if (refused) {
+    if (state) state._wasmPlantActive = false;
     return;
   }
-  if (focus === 'kelvin') {
-    if (kelvinSeedIgnored) return;
-    const kelvin = devicePhysics(devices.kelvin);
-    if (!kelvin) return;
-    kelvin.kelvinV = plant.voltage ?? 0;
-    kelvin.kelvinVoltageN = plant.voltageN ?? 0;
-    kelvin.kelvinE = plant.E ?? 0;
-    kelvin.kelvinSparkTimer = plant.sparkTimer ?? 0;
-    kelvin.kelvinLandedShare = plant.landedShare ?? 1;
-    kelvin.energyLevel = kelvin.kelvinVoltageN;
-    return;
-  }
-  if (focus === 'solar') {
-    const solarDev = devices.solar;
-    const solar = devicePhysics(solarDev);
-    if (!solarDev || typeof plant.battery !== 'number') return;
-    solarDev.batteryCharge = plant.battery;
-    if (solar) {
-      solar.batteryCharge = plant.battery;
-      solar.energyLevel = plant.battery;
-    }
-    return;
-  }
-  if (focus === 'peltier') {
-    const peltier = devicePhysics(devices.peltier);
-    if (!peltier) return;
-    peltier.peltierHotK = plant.hotK ?? peltier.peltierHotK;
-    peltier.peltierColdK = plant.coldK ?? peltier.peltierColdK;
-    peltier.peltierDeltaT = plant.deltaT ?? 0;
-    peltier.peltierVoltage = plant.voltage ?? 0;
-    peltier.peltierCurrent = plant.current ?? 0;
-    peltier.peltierPowerW = plant.powerW ?? 0;
-    peltier.peltierCOP = plant.cop ?? 0;
-    peltier.peltierQcW = plant.qcW ?? 0;
-    peltier.peltierQhW = plant.qhW ?? 0;
-    writePeltierProfile(peltier, plant);
-    peltier.energyLevel = plant.energyLevel ?? 0;
-    peltier._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'mhd') {
-    const mhd = devicePhysics(devices.mhd);
-    if (!mhd) return;
-    mhd.mhdFlowU = plant.flowU ?? 0;
-    mhd.mhdBFieldT = plant.bFieldT ?? 0;
-    mhd.mhdHartmann = plant.hartmann ?? 0;
-    mhd.mhdVoltage = plant.voltage ?? 0;
-    mhd.mhdCurrent = plant.current ?? 0;
-    mhd.mhdPowerW = plant.powerW ?? 0;
-    mhd.energyLevel = plant.energyLevel ?? 0;
-    mhd._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'maglev' && plant.mode === 'maglev') {
-    const maglev = devicePhysics(devices.maglev);
-    if (!maglev) return;
-    maglev.maglevGap = plant.gap ?? maglev.maglevGap;
-    maglev.maglevGapVel = plant.gapVel ?? maglev.maglevGapVel;
-    maglev.maglevGapMm = plant.gapMm ?? 0;
-    maglev.maglevFieldT = plant.fieldT ?? 0;
-    maglev.maglevLiftN = plant.liftN ?? 0;
-    maglev.maglevRpm = plant.rpm ?? 0;
-    maglev.energyLevel = plant.energyLevel ?? 0;
-    maglev._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'homopolar' && plant.mode === 'homopolar') {
-    const homo = devicePhysics(devices.homopolar);
-    if (!homo) return;
-    homo.homopolarOmega = plant.omega ?? 0;
-    homo.homopolarAngle = plant.angle ?? 0;
-    homo.homopolarRpm = plant.rpm ?? 0;
-    homo.homopolarEmfV = plant.emfV ?? 0;
-    homo.homopolarCurrentA = plant.currentA ?? 0;
-    homo.homopolarCurrent = plant.currentA ?? 0;
-    homo.homopolarFieldT = plant.fieldT ?? 0;
-    homo.energyLevel = plant.energyLevel ?? 0;
-    homo._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'transformer' && plant.mode === 'transformer') {
-    const xfmr = devicePhysics(devices.transformer);
-    if (!xfmr) return;
-    xfmr.transformerIpA = plant.i1 ?? 0;
-    xfmr.transformerIsA = plant.i2 ?? 0;
-    xfmr.transformerVp = plant.v1 ?? 0;
-    xfmr.transformerVs = plant.v2 ?? 0;
-    xfmr.transformerK = plant.k ?? xfmr.transformerK;
-    xfmr.transformerFluxN = plant.fluxN ?? 0;
-    xfmr.energyLevel = plant.energyLevel ?? 0;
-    xfmr._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'vdg' && plant.mode === 'vdg') {
-    const vdg = devicePhysics(devices.vdg);
-    if (!vdg) return;
-    vdg.vdgVoltage = plant.voltage ?? 0;
-    vdg.vdgBeltMps = plant.beltMps ?? 0;
-    vdg.vdgChargeC = plant.chargeC ?? 0;
-    vdg.vdgSparkHz = plant.sparkHz ?? 0;
-    vdg.energyLevel = plant.energyLevel ?? 0;
-    vdg._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'hall' && plant.mode === 'hall') {
-    // A binary too old for setHallFieldCoupledT would report its own
-    // drive-derived B while the panel names a coupled source — a visible lie.
-    // Leave the frame to the JS plant instead, which does honor the setpoint.
-    // Clear the ownership flag on the way out rather than relying on a backend
-    // to clear it later: WebGL2 clears it for every unculled device, WebGPU only
-    // when WASM actually owned the step, so a stale `true` would cost the JS
-    // fallback its first frame.
-    if (hallCouplingIgnored) {
-      const stale = devicePhysics(devices.hall);
-      if (stale) stale._wasmPlantActive = false;
-      return;
-    }
-    const hall = devicePhysics(devices.hall);
-    if (!hall) return;
-    hall.hallVoltage = plant.voltage ?? 0;
-    hall.hallCurrent = plant.current ?? 0;
-    hall.hallFieldT = plant.fieldT ?? 0;
-    hall.hallCoeff = plant.coeff ?? 0;
-    hall.energyLevel = plant.energyLevel ?? 0;
-    hall._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'lorentz-sled' && plant.mode === 'lorentz-sled') {
-    const sled = devicePhysics(devices['lorentz-sled']);
-    if (!sled) return;
-    sled.lorentzSledVms = plant.sledVms ?? 0;
-    sled.lorentzCurrentA = plant.currentA ?? 0;
-    sled.lorentzFieldT = plant.fieldT ?? 0;
-    sled.lorentzForceN = plant.forceN ?? 0;
-    sled.lorentzPositionM = plant.positionM ?? 0;
-    sled.energyLevel = plant.energyLevel ?? 0;
-    sled._wasmPlantActive = true;
-    return;
-  }
-  if (focus === 'jumping-ring' && plant.mode === 'jumping-ring') {
-    const ring = devicePhysics(devices['jumping-ring']);
-    if (!ring) return;
-    ring.ringHeightM = plant.ringHeightM ?? 0;
-    ring.ringCurrentA = plant.ringCurrentA ?? 0;
-    ring.ringPrimaryIA = plant.ringPrimaryIA ?? 0;
-    ring.ringForceN = plant.ringForceN ?? 0;
-    ring.ringCouplingK = plant.ringCouplingK ?? 0;
-    ring.energyLevel = plant.energyLevel ?? 0;
-    ring._wasmPlantActive = true;
-  }
-}
-
-/**
- * Mirror the C++ cooler's temperatures into `peltierNodesK` for the mesh.
- * Only the four end nodes cross the bridge each frame; the leg cells between
- * the plates are filled with the straight line joining them — what the mesh
- * needs, not the plant's state (a snapshot reads the C++ vector itself).
- */
-function writePeltierProfile(peltier: DevicePhysicsState, plant: WasmModePlant): void {
-  const nodes = peltier.peltierNodesK;
-  if (!nodes || nodes.length < 4) return;
-  const n = nodes.length;
-  const cold = plant.coldK ?? nodes[1];
-  const hot = plant.hotK ?? nodes[n - 2];
-  nodes[0] = plant.blockK || cold;
-  nodes[1] = cold;
-  nodes[n - 2] = hot;
-  nodes[n - 1] = plant.sinkK || hot;
-  const cells = n - 4;
-  for (let i = 0; i < cells; i++) nodes[2 + i] = cold + ((hot - cold) * (i + 0.5)) / cells;
+  if (!state) return;
+  hooks.write(state, plant, device);
+  state._wasmPlantActive = true;
 }
 
 export function syncWasmFocusKnobs(devices: SessionDeviceMap, focus: string): void {
   if (isWasmPlantMode(focus)) {
     segWasm.setMode(focus);
   }
-  if (focus === 'kelvin') {
-    // ChargeNetwork already wrote the seed (null when uncoupled); a negative V
-    // clears it in the C++ plant (ADR-0013).
-    const seedV = devicePhysics(devices.kelvin)?.kelvinSeedCoupledV;
-    const wantsSeed = typeof seedV === 'number' && Number.isFinite(seedV);
-    const accepted = segWasm.setKelvinSeedV?.(wantsSeed ? seedV : -1) ?? false;
-    // What the liquid picture measured landing in the collectors; absent = everything.
-    const landed = devicePhysics(devices.kelvin)?.kelvinCollectionEff;
-    segWasm.setKelvinCollectionEfficiency?.(typeof landed === 'number' && Number.isFinite(landed) ? landed : -1);
-    _kelvinSeedIgnoredByWasm = wantsSeed && !accepted;
-    if (_kelvinSeedIgnoredByWasm && !_warnedKelvinSeedUnsupported) {
-      _warnedKelvinSeedUnsupported = true;
-      console.warn(
-        '[LabSession] sim_core.wasm predates setKelvinSeedV — keeping the JS Kelvin '
-        + 'plant while charge coupling is on, so the reported V matches the coupled seed. '
-        + 'Rebuild the WASM artefact (npm run wasm:build) to run the C++ plant coupled.'
-      );
-    }
-  } else {
-    _kelvinSeedIgnoredByWasm = false;
-  }
-  if (focus === 'transformer') {
-    const leak = !!devicePhysics(devices.transformer)?.transformerLeakage;
-    segWasm.setTransformerLeakage?.(leak);
-  }
-  if (focus === 'hall') {
-    const hall = devicePhysics(devices.hall);
-    segWasm.setHallCarrierMetal?.(hall?.hallCarrierType === 'metal');
-    // FieldNetwork already wrote this (null when uncoupled); a negative T tells
-    // the C++ plant to fall back to its own drive-derived B (ADR-0011).
-    const coupledT = hall?.hallFieldCoupledT;
-    const wantsCoupling = typeof coupledT === 'number' && Number.isFinite(coupledT);
-    const accepted = segWasm.setHallFieldCoupledT?.(wantsCoupling ? coupledT : -1) ?? false;
-    _hallCouplingIgnoredByWasm = wantsCoupling && !accepted;
-    if (_hallCouplingIgnoredByWasm && !_warnedHallCouplingUnsupported) {
-      _warnedHallCouplingUnsupported = true;
-      console.warn(
-        '[LabSession] sim_core.wasm predates setHallFieldCoupledT — keeping the JS Hall '
-        + 'plant while field coupling is on, so the reported B matches the coupled setpoint. '
-        + 'Rebuild the WASM artefact (npm run wasm:build) to run the C++ plant coupled.'
-      );
-    }
-  } else {
-    _hallCouplingIgnoredByWasm = false;
-  }
-  if (focus === 'peltier') {
-    // Catalog setpoints: the load slider and the current direction.
-    const peltier = devicePhysics(devices.peltier);
-    segWasm.setPeltierLoadW?.(peltier?.peltierLoadW ?? 0);
-    segWasm.setPeltierPolarity?.(peltier?.peltierPolarity ?? 1);
-  }
-  if (focus === 'heron') {
-    // The layout preset's pipe, nozzle and head ceiling: the C++ plant has
-    // only the classic numbers built in.
-    segWasm.setHeronLayout?.(getHeronLayout(devicePhysics(devices.heron)?.heronLayoutId));
-  }
-  if (focus === 'lorentz-sled') {
-    // Local bench slider or FieldNetwork setpoint — both land in lorentzFieldT,
-    // so the C++ plant and the JS fallback step from the same B either way.
-    const fieldT = devicePhysics(devices['lorentz-sled'])?.lorentzFieldT;
-    if (fieldT != null) segWasm.setLorentzFieldT?.(fieldT);
+  const hooks = WASM_PLANT_HOOKS[focus];
+  const accepted = hooks?.syncKnobs?.(devicePhysics(devices[focus])) ?? true;
+  reportFocusRefused(focus, !accepted);
+  if (!accepted && hooks?.refusedWarning && !_warnedRefused.has(focus)) {
+    _warnedRefused.add(focus);
+    console.warn(
+      `[LabSession] ${hooks.refusedWarning} `
+      + 'Rebuild the WASM artefact (npm run wasm:build) to run the C++ plant coupled.'
+    );
   }
 }
 

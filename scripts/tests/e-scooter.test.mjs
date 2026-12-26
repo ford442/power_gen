@@ -27,6 +27,7 @@ const sc = await bundleTs('src/devices/quanta/e-scooter.ts');
 const plant = await bundleTs('src/devices/quanta/e-scooter-plant.ts');
 const gens = await bundleTs('src/devices/quanta/e-scooter-generators.ts');
 const mesh = await bundleTs('src/devices/quanta/e-scooter-mesh.ts');
+const paths = await bundleTs('src/devices/quanta/e-scooter-paths.ts');
 const C = plant.SCOOTER;
 const DT = 1 / 60;
 
@@ -235,11 +236,20 @@ describe('e-scooter robustness and drawing', () => {
     }
   });
 
-  it('the plugin draws its pad until the mesh chunk lands, then the scooter', async () => {
-    const before = sc.scooterPlugin.meshLayout.cylinders();
-    assert.equal(before.length, 1, 'placeholder pad only');
-    await sc.loadScooterMesh();
-    assert.ok(sc.scooterPlugin.meshLayout.cylinders().length > 60);
+  it('the plugin draws nothing of its own until the drawing chunk lands, then the scooter', async () => {
+    const lazy = await bundleTs({
+      contents: `
+        export { deviceDraw, loadDeviceDraw, PAD_LAYOUT } from './src/devices/device-draw.ts';
+        export { scooterPlugin } from './src/devices/quanta/e-scooter.ts';
+      `,
+      sourcefile: 'scooter-draw-entry.ts'
+    });
+    assert.equal(lazy.scooterPlugin.meshLayout, undefined);
+    assert.equal(lazy.PAD_LAYOUT.cylinders().length, 1, 'placeholder pad only');
+    assert.equal(lazy.deviceDraw(lazy.scooterPlugin), null, 'the first call starts the fetch');
+    const draw = await lazy.loadDeviceDraw(lazy.scooterPlugin);
+    assert.equal(lazy.deviceDraw(lazy.scooterPlugin), draw);
+    assert.ok(draw.mesh(null, { time: 0 }).cylinders().length > 60);
   });
 
   it('draws a mesh for every generator and keeps particle uniforms in range', () => {
@@ -255,19 +265,19 @@ describe('e-scooter robustness and drawing', () => {
     const flows = [0, 0, 0.5, -0.8];
     let onRim = 0;
     for (let i = 3; i < 400; i += 4) {
-      const p = sc.scooterPacketPosition(i, (i * 0.618) % 1, 2.3, flows);
+      const p = paths.scooterPacketPosition(i, (i * 0.618) % 1, 2.3, flows);
       assert.ok(p && p.every(Number.isFinite));
-      const d = Math.hypot(p[0] - sc.SCOOTER_PIPES.motor[0], p[1] - sc.SCOOTER_PIPES.motor[1]);
+      const d = Math.hypot(p[0] - paths.SCOOTER_PIPES.motor[0], p[1] - paths.SCOOTER_PIPES.motor[1]);
       if (d > 0.5) onRim++;
     }
     assert.ok(onRim > 0);
-    assert.equal(sc.scooterPacketPosition(0, 0.2, 1, [0, 0, 0, 0]), null);
+    assert.equal(paths.scooterPacketPosition(0, 0.2, 1, [0, 0, 0, 0]), null);
   });
 
   it('keeps the WGSL packet points in step with SCOOTER_PIPES', () => {
     const wgsl = readFileSync(new URL('../../src/shaders/passes/particle-compute.wgsl', import.meta.url), 'utf8');
     const body = wgsl.slice(wgsl.indexOf('fn posScooter'), wgsl.indexOf('@compute'));
-    const P = sc.SCOOTER_PIPES;
+    const P = paths.SCOOTER_PIPES;
     for (const name of ['solar', 'controller', 'battery', 'motor']) {
       const m = body.match(new RegExp(`let ${name} = vec3f\\(([^)]*)\\)`));
       assert.ok(m, `posScooter has no ${name}`);
@@ -279,6 +289,6 @@ describe('e-scooter robustness and drawing', () => {
       assert.deepEqual(m[1].split(',').map(Number), [...P.aux[gi]], `aux ${gi}`);
     }
     const r = body.match(/let r = ([0-9.]+) \* \(1\.0 - k\)/);
-    assert.ok(r && Number(r[1]) === sc.SCOOTER_SCENE.wheelR, 'regen spiral radius = wheelR');
+    assert.ok(r && Number(r[1]) === paths.SCOOTER_SCENE.wheelR, 'regen spiral radius = wheelR');
   });
 });

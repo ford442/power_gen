@@ -129,8 +129,8 @@ fn posSolar(phase: f32, t: f32, idx: u32, speedMult: f32) -> vec3f {
 /// solve, and the air does not feed back into the plant.
 ///   physics0  sink-side travel, fractional (rises when > 0 over time)
 ///   physics1  block-side travel, fractional
-/// 2.5 / 2.6 / 0.95 / 0.5 mirror PELTIER_AIR in devices/core/peltier-mesh.ts;
-/// integratePeltier (particle-orbits.ts) is the CPU twin.
+/// 2.5 / 2.6 / 0.95 / 0.5 mirror PELTIER_AIR in devices/core/peltier-air.ts;
+/// integratePeltier (devices/core/peltier-draw.ts) is the CPU twin.
 fn posPeltier(phase: f32, t: f32, idx: u32) -> vec3f {
   let onBlock = (idx % 2u) == 1u;
   let travel = select(uniforms.physics0, uniforms.physics1, onBlock);
@@ -282,7 +282,7 @@ fn posLorentzSled(phase: f32, t: f32, idx: u32) -> vec3f {
   let posN = uniforms.physics1;
   let bN = uniforms.physics2;
   // 12 / 2.6 mirror LORENTZ_SCENE.railLenU / railHalfGapU in
-  // devices/quanta/lorentz-sled.ts (device-local render units, not metres).
+  // devices/quanta/lorentz-sled-draw.ts (device-local render units, not metres).
   let railLen = 12.0;
   let railHalf = 2.6;
   let xSled = mix(-railLen * 0.5, railLen * 0.5, posN);
@@ -315,7 +315,7 @@ fn posJumpingRing(phase: f32, t: f32, idx: u32) -> vec3f {
   let hN = uniforms.physics1;
   let kN = uniforms.physics2;
   // -4 / 12.5 / 2.8 mirror RING_SCENE baseY / poleU / ringRadiusU in
-  // devices/quanta/jumping-ring.ts (device-local render units, not metres).
+  // devices/quanta/jumping-ring-draw.ts (device-local render units, not metres).
   let baseY = -4.0;
   let poleU = 12.5;
   let ringR = 2.8;
@@ -365,7 +365,7 @@ fn posDropTube(phase: f32, t: f32, idx: u32) -> vec3f {
   let aheadN = uniforms.physics2;
   let behindN = uniforms.physics3;
   // 9.6 / -6.08 / 2.6 / 1.25 / 1.8 mirror DROP_Y_TOP / DROP_Y_BOTTOM /
-  // hoopRadiusU / magnetHalfU / loopOffsetU in devices/quanta/drop-tube.ts
+  // hoopRadiusU / magnetHalfU / loopOffsetU in devices/quanta/drop-tube-draw.ts
   // (device-local render units, not metres).
   let yMag = mix(9.6, -6.08, travelN);
   let hoopR = 2.6;
@@ -409,7 +409,7 @@ fn posDropTube(phase: f32, t: f32, idx: u32) -> vec3f {
 /// normalised PV, battery (signed: + charging), load and grid (signed: +
 /// import) flows; a packet moves with its pipe's sign at a speed set by its
 /// size. Idle pipes park their packets inside the inverter. Scene points
-/// mirror HOME_SOLAR_SCENE in devices/quanta/home-solar.ts (render units).
+/// mirror HOME_SOLAR_SCENE in devices/quanta/home-solar-draw.ts (render units).
 fn posHomeSolar(phase: f32, t: f32, idx: u32) -> vec3f {
   let pipe = idx % 4u;
   let flows = vec4f(uniforms.physics0, uniforms.physics1, uniforms.physics2, uniforms.physics3);

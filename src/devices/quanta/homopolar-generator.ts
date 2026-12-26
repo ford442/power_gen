@@ -9,8 +9,6 @@
  *   - J. A. Wheeler, R. P. Feynman — homopolar generator literature
  */
 
-import { packInstance, type InstanceArray } from '../../device-mesh-layouts';
-import { writeMeshCylinders } from '../update-helpers';
 import type { DevicePlugin } from '../types';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
 import { catalogIdentity } from '../../../generated/device-catalog';
@@ -41,67 +39,13 @@ import {
  */
 export { HOMOPOLAR };
 
-const DISC_RADIUS = HOMOPOLAR.discRadiusM;
+export const DISC_RADIUS = HOMOPOLAR.discRadiusM;
 const B_AXIAL = HOMOPOLAR.bAxialT;
 const R_COIL = HOMOPOLAR.rOhm;
 const L_COIL = HOMOPOLAR.lHenry;
 const J_DISC = HOMOPOLAR.inertiaKgM2;
 const B_DRAG = HOMOPOLAR.dragNmsPerRad;
 const TAU_DRIVE_MAX = HOMOPOLAR.tauDriveMaxNm;
-
-function yawQuat(angleRad: number): number[] {
-  const half = angleRad * 0.5;
-  return [0, Math.sin(half), 0, Math.cos(half)];
-}
-
-function buildBaseInstances(): InstanceArray {
-  const steel = [0.42, 0.44, 0.48];
-  return [
-    packInstance([0, -0.55, 0], 1, [0, 0, 0, 1], steel, 0.04),
-    packInstance([0, -0.35, 0], 1, [0, 0, 0, 1], [0.32, 0.34, 0.38], 0.02)
-  ];
-}
-
-function buildMagnetPoleInstances(): InstanceArray {
-  const north = [0.18, 0.48, 0.92];
-  const south = [0.88, 0.22, 0.18];
-  return [
-    packInstance([0, 0.42, 0], 17, [0, 0, 0, 1], north, 0.28),
-    packInstance([0, -0.08, 0], 17, [0, 0, 0, 1], south, 0.22)
-  ];
-}
-
-function buildBrushInstances(): InstanceArray {
-  const brush = [0.62, 0.64, 0.68];
-  const rim = DISC_RADIUS * 3.2;
-  return [
-    packInstance([rim * 0.02, 0.18, 0], 18, [0, 0, 0, 1], brush, 0.08),
-    packInstance([0, 0.18, 0], 18, [0, 0, 0, 1], brush, 0.06),
-    packInstance([rim, 0.18, 0], 18, [0, 0, 0, 1], brush, 0.1)
-  ];
-}
-
-/** Rotating copper disc + axle; angle in radians about Y. */
-function buildDiscInstances(angleRad = 0): InstanceArray {
-  const copper = [0.86, 0.56, 0.24];
-  const axle = [0.55, 0.58, 0.62];
-  const rot = yawQuat(angleRad);
-  return [
-    packInstance([0, 0.16, 0], 16, rot, copper, 0.14),
-    packInstance([0, 0.16, 0], 15, rot, axle, 0.05)
-  ];
-}
-
-export function buildHomopolarMesh(angleRad = 0): { cylinders: () => InstanceArray } {
-  return {
-    cylinders: (): InstanceArray => [
-      ...buildBaseInstances(),
-      ...buildMagnetPoleInstances(),
-      ...buildBrushInstances(),
-      ...buildDiscInstances(angleRad)
-    ]
-  };
-}
 
 /**
  * Faraday disc EMF (uniform axial B, solid disc): ε = ½ B ω r².
@@ -234,33 +178,21 @@ export const HOMOPOLAR_REFERENCES = [
   }
 ];
 
-const homopolarUpdateMesh: NonNullable<DevicePlugin['updateMesh']> = (instance) => {
-  const angle = instance.physicsState?.homopolarAngle ?? 0;
-  writeMeshCylinders(instance, buildHomopolarMesh(angle));
-};
-
 const homopolarComputeRawEnergy: NonNullable<DevicePlugin['computeRawEnergy']> = (instance, ctx) => {
   const spinN = (instance.physicsState?.homopolarRpm ?? 0) / HOMOPOLAR.rpmMax;
   return Math.min(1.0, spinN * 0.75 + ctx.speedNorm * 0.25);
 };
 
-const homopolarUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (instance, ctx) => {
-  const { budget, energy, gate, pushParticle, time } = ctx;
-  const currentGate = Math.pow(gate(energy, 0.18, 0.8), 1.25);
-  const arcCount = Math.floor(budget * 0.38 * currentGate);
-  const rim = 0.45;
-  for (let i = 0; i < arcCount; i++) {
-    const frac = i / Math.max(1, arcCount);
-    const x = frac * rim;
-    const y = 0.18 + Math.sin(time * 6 + i * 0.4) * 0.05;
-    const z = Math.sin(frac * Math.PI * 2 + time * 2) * 0.08;
-    pushParticle(x, y, z, 3.0 + Math.random());
-  }
-  return true;
-};
-
 export const homopolarGeneratorPlugin: DevicePlugin = {
   ...catalogIdentity('homopolar'),
+  description: 'Quanta Magnetics — Homopolar Generator: rotating copper disc in an axial magnetic field. Brushed radial path produces EMF ∝ ω×B×r. Watch disc RPM, EMF, current proxy, and B-field in telemetry.',
+  particleUniforms: (s) => [(s.homopolarRpm ?? 0) / 3600, Math.min(1, (s.homopolarEmfV ?? 0) / 2), s.homopolarAngle ?? 0, 0],
+  seedParticle: (rand) => {
+    const r = 0.2 + rand() * 0.9;
+    const a = rand() * Math.PI * 2;
+    return [Math.cos(a) * r, 0.14 + rand() * 0.06, Math.sin(a) * r];
+  },
+  loadDraw: () => import('./homopolar-generator-draw'),
   needsPhysicsState: true,
   wasmSkipsJsPhysics: true,
   defaults: {
@@ -275,13 +207,8 @@ export const homopolarGeneratorPlugin: DevicePlugin = {
     homopolarCurrentA: { label: 'Disc current', unit: 'A', source: 'sim' },
     homopolarFieldT: { label: 'B-field (axial)', unit: 'T', source: 'sim' }
   },
-  meshLayout: {
-    cylinders: () => buildHomopolarMesh(0).cylinders()
-  },
   createPhysicsState: createHomopolarPhysicsState,
   stepPhysics: stepHomopolarPhysics,
-  updateMesh: homopolarUpdateMesh,
   computeRawEnergy: homopolarComputeRawEnergy,
-  updateEffects: homopolarUpdateEffects,
   wantsThermalHaze: true
 };

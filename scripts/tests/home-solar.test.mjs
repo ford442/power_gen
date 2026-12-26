@@ -17,6 +17,7 @@ import { describe, it } from 'node:test';
 import { bundleTs } from '../test-harness.mjs';
 
 const hs = await bundleTs('src/devices/quanta/home-solar.ts');
+const draw = await bundleTs('src/devices/quanta/home-solar-draw.ts');
 const C = hs.HOME_SOLAR;
 
 describe('home-solar plant', () => {
@@ -92,7 +93,7 @@ describe('home-solar plant', () => {
   });
 
   it('draws a mesh and its particle uniforms stay in range', () => {
-    const mesh = hs.homeSolarMeshFromState(hs.createHomeSolarPhysicsState()).cylinders();
+    const mesh = draw.homeSolarMeshFromState(hs.createHomeSolarPhysicsState()).cylinders();
     assert.ok(mesh.length > 40);
     const u = hs.homeSolarParticleUniforms({ homeSolarPvW: 1e9, homeSolarBatteryW: -1e9, homeSolarLoadW: 1e9, homeSolarGridW: -1e9 });
     assert.deepEqual(u, [1, -1, 1, -1]);
@@ -100,7 +101,7 @@ describe('home-solar plant', () => {
 
   it('keeps the WGSL scene points in step with HOME_SOLAR_SCENE', () => {
     const wgsl = readFileSync(new URL('../../src/shaders/passes/particle-compute.wgsl', import.meta.url), 'utf8');
-    const S = hs.HOME_SOLAR_SCENE;
+    const S = draw.HOME_SOLAR_SCENE;
     for (const name of ['panel', 'inverter', 'battery', 'house', 'grid']) {
       const m = wgsl.match(new RegExp(`let ${name} = vec3f\\(([^)]*)\\)`));
       assert.ok(m, `posHomeSolar has no ${name}`);

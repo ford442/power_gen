@@ -1,10 +1,8 @@
 /**
- * E-scooter scene points and energy-packet paths — the small, eager half of
- * the drawing (the CPU particle path and the GPU uniforms need it at boot).
- * The mesh itself is e-scooter-mesh.ts, loaded on first draw.
+ * E-scooter scene points and energy-packet paths — part of the lazy drawing
+ * (e-scooter-draw.ts), as is the mesh (e-scooter-mesh.ts).
  */
 
-import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
 import { SCOOTER_GENERATORS } from './e-scooter-generators';
 
 /**
@@ -55,23 +53,6 @@ export const SCOOTER_PIPES = Object.freeze({
 });
 
 const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
-const clamp01 = (x: number): number => clamp(x, 0, 1);
-
-/**
- * The four packet flows: deck solar (0..1), generator (index + 0..0.99),
- * battery (−1..1, + charging), hub (−1..1, + motoring).
- */
-export function scooterParticleUniforms(
-  s: Partial<Pick<DevicePhysicsState, 'scooterSolarW' | 'scooterAuxW' | 'scooterGeneratorIndex' | 'scooterBatteryW' | 'scooterMotorW'>>
-): [number, number, number, number] {
-  const gi = clamp(Math.round(s.scooterGeneratorIndex ?? 0), 0, SCOOTER_GENERATORS.length - 1);
-  return [
-    clamp01((s.scooterSolarW ?? 0) / 40),
-    gi + Math.min(0.99, Math.max(0, (s.scooterAuxW ?? 0) / 400)),
-    clamp((s.scooterBatteryW ?? 0) / 600, -1, 1),
-    clamp((s.scooterMotorW ?? 0) / 800, -1, 1)
-  ];
-}
 
 /**
  * Energy packet `idx` on its pipe, or null when that pipe carries nothing.

@@ -12,7 +12,7 @@
  *
  * Dimensions track `VDG.columnHeightM` (1.05 m) and `VDG.gapM` (0.05 m) from
  * physics/constants.json, and `buildVdgMesh` in
- * src/devices/quanta/van-de-graaff.ts, so the CAD and the procedural fallback
+ * src/devices/quanta/van-de-graaff-draw.ts, so the CAD and the procedural fallback
  * occupy the same space. Device-local units, origin at the bench floor plane,
  * Y up.
  *

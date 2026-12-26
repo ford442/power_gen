@@ -1,14 +1,13 @@
 /**
- * E-scooter mesh — the lazy half of the drawing (fetched on the bench's first
- * draw by e-scooter.ts; the WebGL2 renderer imports it directly).
+ * E-scooter mesh — part of the lazy drawing (e-scooter-draw.ts).
  */
 
 import { packInstance, type InstanceArray } from '../../device-mesh-layouts';
 import { MATERIAL_COPPER, MATERIAL_LAB_BASE, MATERIAL_STRUCTURAL } from '../material-roles';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
-import { SCOOTER } from './e-scooter-plant';
+import { SCOOTER, scooterParticleUniforms } from './e-scooter-plant';
 import { SCOOTER_GENERATORS } from './e-scooter-generators';
-import { SCOOTER_PIPES, SCOOTER_SCENE, scooterParticleUniforms } from './e-scooter-paths';
+import { SCOOTER_PIPES, SCOOTER_SCENE } from './e-scooter-paths';
 
 const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
 const clamp01 = (x: number): number => clamp(x, 0, 1);

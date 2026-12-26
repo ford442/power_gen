@@ -25,7 +25,7 @@ import { box, cylinder, merge, writePlaceholderGlb } from './lib/seg-placeholder
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'src', 'public', 'assets', 'quanta', 'transformer-core.glb');
 
-// Matches buildTransformerMesh in src/devices/quanta/transformer.ts: the primary
+// Matches buildTransformerMesh in src/devices/quanta/transformer-draw.ts: the primary
 // winding sits at x ≈ −0.55, the secondary at x ≈ +0.55, flux bridges at y ≈ 0.55.
 const LEG_X = 0.55;
 const CORE_DEPTH = 0.34;

@@ -9,8 +9,6 @@
  *   - M. V. Berry — levitation of spinning magnets (1996)
  */
 
-import { packInstance, type InstanceArray, type InstanceFloats } from '../../device-mesh-layouts';
-import { writeMeshCylinders } from '../update-helpers';
 import {
   buildHalbachSegments,
   estimatePeakFieldT,
@@ -34,14 +32,9 @@ export { HALBACH_VIZ };
  * only: physics/constants.json (`halbachViz` block) → `HALBACH_VIZ`.
  * SCENE_SCALE stays local — it is a render scale, not a physical constant.
  */
-const SCENE_SCALE = 10;
-const RADIUS_M = HALBACH_VIZ.radiusM;
-const THICKNESS_M = HALBACH_VIZ.thicknessM;
-
-function yawQuat(angleRad: number): number[] {
-  const half = angleRad * 0.5;
-  return [0, Math.sin(half), 0, Math.cos(half)];
-}
+export const SCENE_SCALE = 10;
+export const RADIUS_M = HALBACH_VIZ.radiusM;
+export const THICKNESS_M = HALBACH_VIZ.thicknessM;
 
 export function halbachConfigFromState(state: Partial<DevicePhysicsState> | null | undefined): HalbachConfig {
   const segmentCount = state?.halbachSegmentCount ?? 8;
@@ -54,66 +47,6 @@ export function halbachConfigFromState(state: Partial<DevicePhysicsState> | null
     radiusM: RADIUS_M,
     thicknessM: THICKNESS_M,
     remanenceT: MAGNET_BR
-  };
-}
-
-function magnetColor(i: number, n: number, magAngleDeg: number): number[] {
-  const hue = (i / n + magAngleDeg / 360) % 1;
-  const north = hue < 0.5;
-  return north
-    ? [0.12 + hue * 0.4, 0.45 + hue * 0.3, 0.92]
-    : [0.82, 0.22 + hue * 0.2, 0.18];
-}
-
-/** Build magnet segment cylinders for ring or linear Halbach layout. */
-function buildSegmentInstances(config: HalbachConfig): InstanceArray {
-  const segments = buildHalbachSegments(config);
-  const out: InstanceArray = [];
-  const majorR = RADIUS_M * SCENE_SCALE;
-  const thick = THICKNESS_M * SCENE_SCALE * 3.5;
-
-  if (config.layout === 'linear') {
-    for (const seg of segments) {
-      const x = seg.position.x * SCENE_SCALE;
-      const mAngle = Math.atan2(seg.moment.z, seg.moment.x);
-      const rot = yawQuat(mAngle);
-      const color = magnetColor(seg.index, segments.length, config.magAngleDeg);
-      out.push(packInstance([x, 0.2, 0], thick, rot, color, 0.32));
-    }
-    return out;
-  }
-
-  for (const seg of segments) {
-    const x = seg.position.x * SCENE_SCALE;
-    const z = seg.position.z * SCENE_SCALE;
-    const mAngle = Math.atan2(seg.moment.z, seg.moment.x);
-    const rot = yawQuat(mAngle);
-    const color = magnetColor(seg.index, segments.length, config.magAngleDeg);
-    out.push(packInstance([x, 0.2, z], thick, rot, color, 0.3));
-  }
-  return out;
-}
-
-function buildBaseInstances(): InstanceArray {
-  const steel = [0.4, 0.42, 0.46];
-  return [
-    packInstance([0, -0.5, 0], 1, [0, 0, 0, 1], steel, 0.04),
-    packInstance([0, 0.05, 0], 1, [0, 0, 0, 1], [0.3, 0.32, 0.36], 0.02)
-  ];
-}
-
-/** Slice plane marker (thin disc) for |B| heatmap reference. */
-function buildSlicePlaneInstance(): InstanceFloats {
-  return packInstance([0, 0.02, 0], 20, [0, 0, 0, 1], [0.2, 0.55, 0.9], 0.08);
-}
-
-export function buildHalbachVizMesh(config: HalbachConfig): { cylinders: () => InstanceArray } {
-  return {
-    cylinders: (): InstanceArray => [
-      ...buildBaseInstances(),
-      ...buildSegmentInstances(config),
-      buildSlicePlaneInstance()
-    ]
   };
 }
 
@@ -225,31 +158,21 @@ export const HALBACH_VIZ_REFERENCES = [
   }
 ];
 
-const halbachUpdateMesh: NonNullable<DevicePlugin['updateMesh']> = (instance) => {
-  const config = halbachConfigFromState(instance.physicsState);
-  writeMeshCylinders(instance, buildHalbachVizMesh(config));
-};
-
 const halbachComputeRawEnergy: NonNullable<DevicePlugin['computeRawEnergy']> = (instance, ctx) => {
   const fieldN = Math.min(1, (instance.physicsState?.halbachPeakBT ?? 0) / 0.8);
   return Math.min(1.0, fieldN * 0.8 + ctx.speedNorm * 0.2);
 };
 
-const halbachUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (instance, ctx) => {
-  const { budget, energy, gate, pushParticle, time } = ctx;
-  const fieldGate = Math.pow(gate(energy, 0.15, 0.85), 1.2);
-  const sparkCount = Math.floor(budget * 0.45 * fieldGate);
-  for (let i = 0; i < sparkCount; i++) {
-    const a = (i / Math.max(1, sparkCount)) * Math.PI * 2 + time * 0.8;
-    const r = 0.8 + Math.random() * 2.2;
-    const y = 0.2 + Math.sin(time * 3 + i * 0.2) * 0.1;
-    pushParticle(Math.cos(a) * r, y, Math.sin(a) * r, 3.0 + Math.random());
-  }
-  return true;
-};
-
 export const halbachVizPlugin: DevicePlugin = {
   ...catalogIdentity('halbach-viz'),
+  description: 'Quanta Magnetics — Halbach Field Visualizer: configurable N-segment ring or linear array. Speed slider adjusts segment count and magnetization angle; field lines and |B| slice heatmap update in real time. Telemetry: peak B, period, dipole force proxy.',
+  particleUniforms: (s) => [(s.halbachSegmentCount ?? 8) / 24, Math.min(1, (s.halbachPeakBT ?? 0) / 0.8), 0, 0],
+  seedParticle: (rand) => {
+    const r = 0.6 + rand() * 2.0;
+    const a = rand() * Math.PI * 2;
+    return [Math.cos(a) * r, 0.2 + rand() * 0.6, Math.sin(a) * r];
+  },
+  loadDraw: () => import('./halbach-viz-draw'),
   needsPhysicsState: true,
   defaults: {
     particleCount: 4500,
@@ -264,15 +187,8 @@ export const halbachVizPlugin: DevicePlugin = {
     halbachPeriodM: { label: 'Period', unit: 'm', source: 'sim' },
     halbachDipoleForceN: { label: 'Dipole force', unit: 'N', source: 'fallback-physics' }
   },
-  meshLayout: {
-    cylinders: () => buildHalbachVizMesh(halbachConfigFromState({ halbachSegmentCount: 8, halbachMagAngleDeg: 45 })).cylinders()
-  },
   createPhysicsState: createHalbachVizPhysicsState,
   stepPhysics: stepHalbachVizPhysics,
-  updateMesh: halbachUpdateMesh,
   computeRawEnergy: halbachComputeRawEnergy,
-  updateEffects: halbachUpdateEffects,
   wantsThermalHaze: true
 };
-
-export { SCENE_SCALE, RADIUS_M };

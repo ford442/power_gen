@@ -5,7 +5,8 @@
  * pack under the deck, a solar panel on the deck, the controller between them,
  * and one optional extra generator (canopy, stem turbine, regen wheel, crank,
  * range extender). The plant is e-scooter-plant.ts; the generators are
- * e-scooter-generators.ts (the extension point). This file draws it.
+ * e-scooter-generators.ts (the extension point); the drawing is
+ * e-scooter-draw.ts, fetched on first draw. This file is the registration.
  *
  * Energy packets (particles) ride four pipes: deck → controller, generator →
  * controller, controller ↔ battery (+ charging), controller ↔ hub (+ motoring;
@@ -13,40 +14,11 @@
  * Shader index: physics/devices.json (codegen) — do not hardcode.
  */
 
-
-import type { InstanceArray } from '../../device-mesh-layouts';
-import { packInstance } from '../../device-mesh-layouts';
-import { MATERIAL_LAB_BASE } from '../material-roles';
-import { writeMeshCylinders } from '../update-helpers';
 import type { DevicePlugin } from '../types';
-import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
 import { catalogIdentity } from '../../../generated/device-catalog';
-import { createScooterPhysicsState, stepScooterPhysics } from './e-scooter-plant';
-import { SCOOTER_SCENE, scooterPacketPosition, scooterParticleUniforms } from './e-scooter-paths';
+import { createScooterPhysicsState, scooterParticleUniforms, stepScooterPhysics } from './e-scooter-plant';
 
-export { SCOOTER, createScooterPhysicsState, stepScooterPhysics } from './e-scooter-plant';
-export { SCOOTER_PIPES, SCOOTER_SCENE, scooterPacketPosition, scooterParticleUniforms } from './e-scooter-paths';
-
-type MeshModule = typeof import('./e-scooter-mesh');
-
-/** The mesh module once fetched; until then the bench draws only its pad. */
-let meshModule: MeshModule | null = null;
-let meshLoading: Promise<void> | null = null;
-
-/** Fetch the mesh chunk (once). Resolves when `scooterMeshFromState` is ready. */
-export function loadScooterMesh(): Promise<void> {
-  meshLoading ??= import('./e-scooter-mesh').then((m) => {
-    meshModule = m;
-  });
-  return meshLoading;
-}
-
-const PLACEHOLDER: InstanceArray = [packInstance([0, -0.6, 0], MATERIAL_LAB_BASE, [0, 0, 0, 1], [0.2, 0.22, 0.24], 0.02)];
-
-function meshFromState(s: Partial<DevicePhysicsState> | null | undefined, time: number): { cylinders: () => InstanceArray } {
-  if (meshModule) return meshModule.scooterMeshFromState(s, time);
-  return { cylinders: () => PLACEHOLDER };
-}
+export { SCOOTER, createScooterPhysicsState, scooterParticleUniforms, stepScooterPhysics } from './e-scooter-plant';
 
 export const SCOOTER_REFERENCES = [
   { title: 'Electric Motor Drives: Modeling, Analysis, and Control', authors: 'R. Krishnan', year: 2001, note: 'BLDC as a DC equivalent: back-EMF k_e·ω, torque k_t·I; maximum generated power at I = k_e·ω / 2R' },
@@ -54,45 +26,16 @@ export const SCOOTER_REFERENCES = [
   { title: 'Wind Energy Explained', authors: 'Manwell, McGowan & Rogers', year: 2009, note: 'Actuator disc: Cp = 4a(1−a)², Ct = 4a(1−a) — why a turbine on a moving vehicle is a net loss' }
 ];
 
-let meshClock = 0;
-
-const scooterUpdateMesh: NonNullable<DevicePlugin['updateMesh']> = (instance) => {
-  meshClock = typeof performance !== 'undefined' ? performance.now() / 1000 : meshClock + 1 / 60;
-  if (!meshModule) {
-    // Boot-optional drawing code: the pad stands in until the chunk lands (one
-    // or two frames); the instance buffer grows when the full mesh arrives.
-    loadScooterMesh().catch((err: unknown) => console.error('[e-scooter] mesh chunk failed to load', err));
-  }
-  writeMeshCylinders(instance, meshFromState(instance.physicsState, meshClock));
-};
-
 const scooterComputeRawEnergy: NonNullable<DevicePlugin['computeRawEnergy']> = (instance) => {
   return instance.physicsState?.energyLevel ?? instance.energyLevel;
 };
 
-/** CPU packets along the pipes, plus sparks off a working friction disc. */
-const scooterUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (instance, ctx) => {
-  const { budget, pushParticle, time } = ctx;
-  const st: Partial<DevicePhysicsState> = instance.physicsState ?? {};
-  const flows = scooterParticleUniforms(st);
-  const count = Math.floor(budget * 0.35);
-  for (let k = 0; k < count; k++) {
-    const pos = scooterPacketPosition(k, (k * 0.618) % 1, time, flows);
-    if (pos) pushParticle(pos[0], pos[1], pos[2], 2.0 + Math.random());
-  }
-  const sparks = Math.floor(Math.min(budget * 0.15, (st.scooterBrakeHeatW ?? 0) / 20));
-  const h = SCOOTER_SCENE.frontHub;
-  for (let k = 0; k < sparks; k++) {
-    // Thrown back and down off the disc's trailing edge.
-    const th = -Math.PI * (0.55 + 0.35 * Math.random());
-    const r = 2.2 + Math.random() * 3;
-    pushParticle(h[0] + r * Math.cos(th), h[1] + r * Math.sin(th), 1.6, 1.5 + Math.random() * 2);
-  }
-  return true;
-};
-
 export const scooterPlugin: DevicePlugin = {
   ...catalogIdentity('e-scooter'),
+  description: 'E-Scooter Energy System: a commuter scooter with a regenerating hub motor, a 48 V NMC pack and deck solar. The brake lever first turns the hub into a generator — limited by its current, the pack\'s charge current, a full pack, and low speed — then the friction disc heats. Rider slider: throttle (+) / brake (−); Auto rides a 60 s loop at up to drive × 25 km/h. Extra generator: canopy, stem turbine (a net loss while riding), regen wheel, crank or range extender. Real-time energy model, not a design tool; JS plant only.',
+  controlsPanelId: 'e-scooter-controls',
+  particleUniforms: scooterParticleUniforms,
+  loadDraw: () => import('./e-scooter-draw'),
   needsPhysicsState: true,
   defaults: {
     particleCount: 2400,
@@ -115,13 +58,8 @@ export const scooterPlugin: DevicePlugin = {
     scooterWhPerKm: { label: 'Consumption', unit: 'Wh/km', source: 'sim' },
     scooterRegenEff: { label: 'Braking energy recovered', unit: '', source: 'sim' }
   },
-  meshLayout: {
-    cylinders: () => meshFromState(null, 0).cylinders()
-  },
   createPhysicsState: createScooterPhysicsState,
   stepPhysics: stepScooterPhysics,
-  updateMesh: scooterUpdateMesh,
   computeRawEnergy: scooterComputeRawEnergy,
-  updateEffects: scooterUpdateEffects,
   wantsThermalHaze: false
 };

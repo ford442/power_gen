@@ -690,7 +690,7 @@ or induction-heating sources are used or intended.
 
 - Plugin: `src/devices/quanta/drop-tube.ts` (registered via `quanta/index.ts`)
 - WGSL mode index: `16` (`posDropTube` in `shaders/passes/particle-compute.wgsl`;
-  `integrateDropTube` mirrors it on WebGL2)
+  `integrateDropTube` in `drop-tube-draw.ts` mirrors it on WebGL2)
 - WASM `SimMode`: **none** (`wasmMode: null`) — the answer is algebraic, and a
   C++ mirror would only add a second copy of one exponential to keep in sync
 - Constants: `physics/constants.json` → `dropTube` → `DROP_TUBE`
@@ -776,10 +776,10 @@ point to `SCOOTER_SCENE.generator` (`e-scooter-paths.ts`) and its feed point to
 match), and draw it in `pushGenerator` (`e-scooter-mesh.ts`).
 
 **Files:** `e-scooter-plant.ts` (the model), `e-scooter-generators.ts` (the
-extension point), `e-scooter-paths.ts` (scene points, packet paths, particle
-uniforms — eager), `e-scooter-mesh.ts` (the mesh — a lazy chunk fetched on the
-bench's first draw, so the entry chunk carries only the plant), `e-scooter.ts`
-(the plugin).
+extension point), `e-scooter.ts` (the plugin); `e-scooter-draw.ts` with
+`e-scooter-mesh.ts` (the mesh) and `e-scooter-paths.ts` (scene points, packet
+paths) is a lazy chunk fetched on the bench's first draw, so the entry chunk
+carries only the plant.
 
 **Drawn:** rolling wheels (a marker segment shows the spin) over road dashes
 that scroll with distance (amber uphill, blue downhill); the battery cells lit

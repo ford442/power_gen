@@ -28,22 +28,10 @@
  * Electric Currents".
  */
 
-import { packInstance, type InstanceArray } from '../../device-mesh-layouts';
-import {
-  MATERIAL_STEEL_BASE,
-  MATERIAL_STRUCTURAL,
-  MATERIAL_QUANTA_COIL,
-  MATERIAL_QUANTA_BRUSH
-} from '../material-roles';
-import { writeMeshCylinders } from '../update-helpers';
 import type { DevicePlugin } from '../types';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
 import { catalogIdentity } from '../../../generated/device-catalog';
-import {
-  HALL,
-  HALL_CARRIER_PROFILES,
-  PHYSICAL_CONSTANTS
-} from '../../../generated/physics-constants';
+import { HALL, HALL_CARRIER_PROFILES, PHYSICAL_CONSTANTS } from '../../../generated/physics-constants';
 
 export { HALL, HALL_CARRIER_PROFILES };
 
@@ -68,28 +56,6 @@ export function setHallCarrierType(
 ): void {
   if (!state) return;
   state.hallCarrierType = carrier;
-}
-
-/** Strip + current leads + a probe pair reading the transverse Hall voltage. */
-export function buildHallMesh(currentNorm = 0, fieldNorm = 0): { cylinders: () => InstanceArray } {
-  const strip = [0.55, 0.58, 0.62];
-  const leadGlow = 0.05 + currentNorm * 0.5;
-  const probeGlow = 0.05 + fieldNorm * 0.4;
-  const L = HALL.stripLengthM;
-  const w = HALL.stripWidthM;
-  return {
-    cylinders: (): InstanceArray => [
-      packInstance([0, -0.35, 0], MATERIAL_STEEL_BASE, [0, 0, 0, 1], [0.4, 0.42, 0.46], 0.03),
-      // Conducting strip, laid along X
-      packInstance([0, 0, 0], MATERIAL_STRUCTURAL, [0, 0.7071, 0, 0.7071], strip, 0.04),
-      // Current leads at each end
-      packInstance([-L * 0.5 - 0.06, 0, 0], MATERIAL_QUANTA_COIL, [0, 0, 0, 1], [0.85, 0.55, 0.2], leadGlow),
-      packInstance([L * 0.5 + 0.06, 0, 0], MATERIAL_QUANTA_COIL, [0, 0, 0, 1], [0.85, 0.55, 0.2], leadGlow),
-      // Hall-voltage probe pair, perpendicular to the strip (Z axis)
-      packInstance([0, 0, w * 0.5 + 0.05], MATERIAL_QUANTA_BRUSH, [0, 0, 0, 1], [0.3, 0.75, 0.95], probeGlow),
-      packInstance([0, 0, -w * 0.5 - 0.05], MATERIAL_QUANTA_BRUSH, [0, 0, 0, 1], [0.3, 0.75, 0.95], probeGlow)
-    ]
-  };
 }
 
 /** The B this step aims for: the coupled setpoint when one is present, else drive. */
@@ -155,39 +121,17 @@ export const HALL_REFERENCES = [
   }
 ];
 
-const hallUpdateMesh: NonNullable<DevicePlugin['updateMesh']> = (instance) => {
-  const s = instance.physicsState;
-  const iNorm = Math.min(1, (s?.hallCurrent ?? 0) / HALL.iMaxA);
-  const bNorm = Math.min(1, (s?.hallFieldT ?? 0) / HALL.bMaxT);
-  writeMeshCylinders(instance, buildHallMesh(iNorm, bNorm));
-};
-
 const hallComputeRawEnergy: NonNullable<DevicePlugin['computeRawEnergy']> = (instance, ctx) => {
   const e = instance.physicsState?.energyLevel ?? instance.energyLevel;
   return Math.min(1.0, e * 0.7 + ctx.speedNorm * 0.3);
 };
 
-const hallUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (instance, ctx) => {
-  const { budget, energy, gate, pushParticle, time } = ctx;
-  const flowGate = Math.pow(gate(energy, 0.05, 0.6), 1.1);
-  const count = Math.floor(budget * 0.6 * flowGate);
-  const L = HALL.stripLengthM;
-  const w = HALL.stripWidthM;
-  const fieldT = instance.physicsState?.hallFieldT ?? 0;
-  const deflect = Math.min(1, fieldT / HALL.bMaxT);
-  // Carriers drifting along the strip, visually deflected toward one edge
-  // by the field (illustrative — not a real per-particle Lorentz integrator).
-  for (let i = 0; i < count; i++) {
-    const u = (i / Math.max(1, count) + time * 0.5) % 1;
-    const x = -L * 0.5 + u * L;
-    const z = (u - 0.5) * w * deflect;
-    pushParticle(x, Math.sin(time * 3 + i) * 0.02, z, 3.0 + Math.random());
-  }
-  return true;
-};
-
 export const hallPlugin: DevicePlugin = {
   ...catalogIdentity('hall'),
+  description: 'Quanta Magnetics — Hall-Effect Bench: current-carrying strip in a transverse B field. Toggle semiconductor vs. metal carrier density; watch Hall voltage, current, field, and Hall coefficient. Educational model — not a calibrated metrology instrument. JS algebraic fallback; `?wasmPhysics=1` uses the C++ plant.',
+  controlsPanelId: 'hall-controls',
+  particleUniforms: (s) => [Math.min(1, (s.hallCurrent ?? 0) / HALL.iMaxA), Math.min(1, (s.hallFieldT ?? 0) / HALL.bMaxT), 0, 0],
+  loadDraw: () => import('./hall-effect-draw'),
   needsPhysicsState: true,
   wasmSkipsJsPhysics: true,
   defaults: {
@@ -202,13 +146,8 @@ export const hallPlugin: DevicePlugin = {
     hallFieldT: { label: 'Field B', unit: 'T', source: 'sim' },
     hallCoeff: { label: 'Hall coefficient R_H', unit: 'm³/C', source: 'sim' }
   },
-  meshLayout: {
-    cylinders: () => buildHallMesh(0, 0).cylinders()
-  },
   createPhysicsState: createHallPhysicsState,
   stepPhysics: stepHallPhysics,
-  updateMesh: hallUpdateMesh,
   computeRawEnergy: hallComputeRawEnergy,
-  updateEffects: hallUpdateEffects,
   wantsThermalHaze: false
 };

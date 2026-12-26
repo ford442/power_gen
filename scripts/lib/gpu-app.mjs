@@ -20,7 +20,7 @@ const ENTRY = `
     sceneColorAttachmentLimit
   } from './src/webgpu-init/adapter.ts';
   export { colorAttachmentBytesPerSample } from './src/color-attachment-cost.ts';
-  export { selectTextureCompression } from './src/assets/gltf/ktx2-gpu.ts';
+  export { selectTextureCompression } from './src/assets/gltf/texture-compression.ts';
 
   export * as fdtd from './src/physics/fdtd-tmz.ts';
   export { pulseCoilFdtdSources, pulseCoilFdtdMaterials } from './src/devices/quanta/pulse-coil.ts';
@@ -40,7 +40,7 @@ const ENTRY = `
   export { ensureDepthResolvePipeline, ensureFxaaPipelines, ensureSceneShadePipeline, ensureTaaResolvePipeline } from './src/pipeline-layout/factories/aa-pipelines.ts';
   export { DEVICE_CATALOG } from './generated/device-catalog.ts';
   export { mhdParcelPosition, MHD_DUCT } from './src/devices/core/mhd-parcels.ts';
-  export { integratePeltier } from './src/renderers/shared/particle-orbits.ts';
+  export { integratePeltier } from './src/devices/core/peltier-draw.ts';
   export * as mpm from './src/fluids/mpm-params.ts';
   export { MpmCpu, mpmTotals, mpmLayerProfile, mpmProfileTop, mpmProfileMass, mpmDensityRatio } from './src/fluids/mpm-cpu.ts';
   export { bakeMpmBoundary, mpmSolidDistance } from './src/fluids/mpm-boundary.ts';

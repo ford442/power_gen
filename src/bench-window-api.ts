@@ -8,6 +8,7 @@
  * `wire*` helpers once the renderer has booted.
  */
 
+import { getDevicePlugin, getPluginDeviceIds } from './devices/device-registry';
 import { showSetpointPanel, paintFocusedSetpoints } from './setpoint-sliders';
 import { telemetryHub } from './telemetry-hub';
 import { deviceLabel } from './telemetry/telemetry-fields';
@@ -21,27 +22,6 @@ const SEG_LAYOUT_DESCRIPTIONS: Record<string, string> = {
   searl: 'Searl documented configuration: 10 / 25 / 35 rollers on three rings, gap-derived proportions (~3 mm air gap).',
   roschin: 'Roschin–Godin 1 m converter: single ring of 12 rollers with 1 mm measured air gap; pairs with lab material preset.',
   legacy: 'Legacy 8 / 12 / 16 layout at 2.5 / 4.0 / 5.5 radii — retained for regression comparison.'
-};
-
-const MODE_DESCRIPTIONS: Record<string, string> = {
-  seg: 'Searl Effect Generator: literature-grounded 10/25/35 or Roschin–Godin 12-roller layouts with gap-derived proportions, pole-banded rollers, and RK4 flux lines.',
-  heron: "Heron's Fountain: Fluid dynamics with siphon-driven water jets. Particles simulate hydraulic pressure differentials.",
-  kelvin: "Kelvin's Thunderstorm: Electrostatic induction with falling water droplets charging conductors.",
-  solar: 'LEDs & Solar Cells: LEDs drain a battery while shining on solar panels that recharge it. Watch the charge level change.',
-  mhd: 'MHD Generator: Hartmann-channel flow with transverse B. Watch flow U, B-field, Hartmann number, and induced power. Particles advect along the duct with Lorentz swirl (`?wasmPhysics=1` for C++ plant).',
-  peltier: 'Peltier cooler: a current pumps heat from the block to the sink through a resolved 1-D leg. Watch ΔT, heat pumped and COP; add a cold-side load or reverse the current with the setpoint sliders. WASM plant with `?wasmPhysics=1`; JS fallback otherwise.',
-  maglev: 'Quanta Magnetics — Magnetic Levitation: Halbach ring stack lifts a conductive floater; eddy-current damping stabilises the gap. Watch air gap, B-field estimate, and lift proxy in telemetry.',
-  homopolar: 'Quanta Magnetics — Homopolar Generator: rotating copper disc in an axial magnetic field. Brushed radial path produces EMF ∝ ω×B×r. Watch disc RPM, EMF, current proxy, and B-field in telemetry.',
-  'halbach-viz': 'Quanta Magnetics — Halbach Field Visualizer: configurable N-segment ring or linear array. Speed slider adjusts segment count and magnetization angle; field lines and |B| slice heatmap update in real time. Telemetry: peak B, period, dipole force proxy.',
-  'pulse-coil': 'Quanta Magnetics — Pulse Coil (classroom R–L): capacitor-bank discharge through a series inductor. Watch coil current, cap voltage, peak B from amp-turns, and armature travel proxy. JS plant only (no WASM SimMode). Educational model — not a projectile or weapons simulation.',
-  transformer: 'Quanta Magnetics — Mutual Induction: two-winding classroom transformer with coupling k, primary drive, and secondary load. Toggle leakage vs ideal coupling; watch Vp/Vs/Ip/Is and flux. Coupled-inductor RK4 ODE; the JS fallback mirrors the C++ plant `?wasmPhysics=1` runs.',
-  vdg: 'Quanta Magnetics — Van de Graaff Generator: belt-charged isolated sphere with leakage and a spark gap. Watch sphere voltage, belt speed, charge, and spark rate. Educational model — classroom electrostatics, not a high-voltage engineering design. JS charge/voltage fallback; `?wasmPhysics=1` uses the C++ belt-charge ODE.',
-  hall: 'Quanta Magnetics — Hall-Effect Bench: current-carrying strip in a transverse B field. Toggle semiconductor vs. metal carrier density; watch Hall voltage, current, field, and Hall coefficient. Educational model — not a calibrated metrology instrument. JS algebraic fallback; `?wasmPhysics=1` uses the C++ plant.',
-  'lorentz-sled': 'Quanta Magnetics — Lorentz Rail Sled: a sliding armature bridges two rails in a transverse B field, so the drive current pushes it with F = I ℓ × B against friction and its own back-EMF. Set the bench field with the B slider; watch sled speed, armature current, force, and position. Educational Lorentz-force model — a low-voltage bench rail motor, not a railgun design tool. JS fallback mirrors the C++ plant; `?wasmPhysics=1` uses the C++ ODE.',
-  'jumping-ring': 'Quanta Magnetics — Thomson Jumping Ring: an aluminium ring sits on an AC-driven iron core as a shorted single turn. The induced ring current opposes the primary (Lenz), the two repel, and the ring jumps — then hovers, because the coupling k(h) and so the lift fall off with height. Watch ring height, induced ring current, primary current, net force, and k(h). Educational Thomson-ring model — no projectile, and no thermal state at all: this ring never heats, glows or melts. JS fallback mirrors the C++ plant; `?wasmPhysics=1` uses the C++ coupled L–M(h) ODE.',
-  'drop-tube': 'Quanta Magnetics — Lenz Drop Tube: a strong magnet falls down a copper tube. Every slice of the wall sees the falling flux change, carries a current that opposes the change (Lenz), and pushes back — so the drag grows with speed until it equals the weight, and the magnet falls at a constant terminal velocity v_t = m·g/k. The drive slider opens the release clamp and sets its height; the σ slider swaps copper for aluminium, brass, stainless or plastic. Watch speed, v_t, eddy drag, the eddy loop current, and depth. Educational point-dipole model — not a brake-design tool or a launcher, and no thermal state: the heat the drag puts into the tube is not tracked. JS plant only (algebraic; no WASM SimMode).',
-  'home-solar': 'Home Solar + Battery: a 6 kW rooftop array feeds a hybrid inverter that charges a 13.5 kWh LFP battery, runs the house, and trades the rest with the grid, over a day compressed into two minutes. The drive slider sets sky clarity (overcast … clear); the House load slider pins demand (Auto follows a morning / evening profile). Watch PV output, battery SoC, pack voltage and current, load, grid import/export, system efficiency, and today\'s yield against the day forecast. Educational energy balance — clear-sky sun, NOCT panel temperature, flat inverter efficiency, lumped LFP pack; no shading, weather, season, ageing or clipping. Not a sizing tool. JS plant only (no WASM SimMode).',
-  'e-scooter': 'E-Scooter Energy System: a commuter scooter with a regenerating hub motor, a 48 V NMC pack and deck solar. The brake lever first turns the hub into a generator — limited by its current, the pack\'s charge current, a full pack, and low speed — then the friction disc heats. Rider slider: throttle (+) / brake (−); Auto rides a 60 s loop at up to drive × 25 km/h. Extra generator: canopy, stem turbine (a net loss while riding), regen wheel, crank or range extender. Real-time energy model, not a design tool; JS plant only.'
 };
 
 /**
@@ -66,26 +46,16 @@ window.setMode = (mode: string): void => {
   document.body.classList.toggle('overview-mode', mode === 'overview');
 
   const info = document.getElementById('info');
-  if (info && MODE_DESCRIPTIONS[mode]) info.textContent = MODE_DESCRIPTIONS[mode];
+  const description = getDevicePlugin(mode)?.description;
+  if (info && description) info.textContent = description;
 
   syncModeChrome(mode);
 
-  const xfmrPanel = document.getElementById('transformer-controls');
-  if (xfmrPanel) xfmrPanel.style.display = mode === 'transformer' ? 'block' : 'none';
-  const scope = document.getElementById('pulse-coil-scope-wrap');
-  if (scope) scope.style.display = mode === 'pulse-coil' ? 'block' : 'none';
-  const hallPanel = document.getElementById('hall-controls');
-  if (hallPanel) hallPanel.style.display = mode === 'hall' ? 'block' : 'none';
-  const sledPanel = document.getElementById('lorentz-sled-controls');
-  if (sledPanel) sledPanel.style.display = mode === 'lorentz-sled' ? 'block' : 'none';
-  const ringPanel = document.getElementById('jumping-ring-controls');
-  if (ringPanel) ringPanel.style.display = mode === 'jumping-ring' ? 'block' : 'none';
-  const tubePanel = document.getElementById('drop-tube-controls');
-  if (tubePanel) tubePanel.style.display = mode === 'drop-tube' ? 'block' : 'none';
-  const homeSolarPanel = document.getElementById('home-solar-controls');
-  if (homeSolarPanel) homeSolarPanel.style.display = mode === 'home-solar' ? 'block' : 'none';
-  const scooterPanel = document.getElementById('e-scooter-controls');
-  if (scooterPanel) scooterPanel.style.display = mode === 'e-scooter' ? 'block' : 'none';
+  for (const id of getPluginDeviceIds()) {
+    const panelId = getDevicePlugin(id)?.controlsPanelId;
+    const panel = panelId ? document.getElementById(panelId) : null;
+    if (panel) panel.style.display = id === mode ? 'block' : 'none';
+  }
   showSetpointPanel(mode);
   syncFieldCouplingUI();
 };
@@ -292,10 +262,10 @@ window.syncSEGLayoutUI = syncSEGLayoutUI;
 
 export function syncLayoutPanelsVisibility(): void {
   const view = window.multiVisualizer?.currentView || 'overview';
-  const segSec = document.getElementById('seg-layout-section');
-  const heronSec = document.getElementById('heron-layout-section');
-  if (segSec) segSec.style.display = view === 'seg' ? '' : 'none';
-  if (heronSec) heronSec.style.display = view === 'heron' ? '' : 'none';
+  // `<bench id>-layout-section`: the preset pickers of the benches that have one.
+  document.querySelectorAll<HTMLElement>('[id$="-layout-section"]').forEach((section) => {
+    section.style.display = section.id === `${view}-layout-section` ? '' : 'none';
+  });
 }
 
 window.syncLayoutPanelsVisibility = syncLayoutPanelsVisibility;

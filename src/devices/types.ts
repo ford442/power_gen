@@ -480,21 +480,69 @@ export interface DeviceInstanceLike {
   _rollerBindGroup: (instanceBuffer: GPUBuffer, keySuffix?: string) => GPUBindGroup;
 }
 
-/** Mesh builder surface used by hot-update paths (see device-mesh-layouts). */
-export interface DeviceMeshSource {
-  cylinders?: () => number[][];
+// ── Plugin contract ────────────────────────────────────────────────
+
+/** The bench's four particle uniforms, `physics0..3` in common/compute-uniforms.wgsl. */
+export type ParticleParams = readonly [number, number, number, number];
+
+/** What `particleUniforms` may read besides the plant state. */
+export interface ParticleUniformContext {
+  /** Scene time, s (follows the speed slider). */
+  time: number;
+  /** Operator drive this frame, 0..1. */
+  drive: number;
 }
 
-// ── Plugin contract ────────────────────────────────────────────────
+/**
+ * The half of a bench that is only needed once it is on screen: its instanced
+ * mesh, its effect sprites and the CPU twin of its shader path. Lives in the
+ * bench's own `*-draw.ts`, fetched through `DevicePlugin.loadDraw` on first
+ * draw (device-draw.ts), so a new bench does not grow the entry chunk by it.
+ */
+export interface DeviceDrawModule {
+  /**
+   * Cylinder instances for a plant state (null before the first step).
+   * `time` is a wall-clock second counter for idle motion; `ir` is `?thermal=1`.
+   */
+  mesh: (
+    state: Partial<DevicePhysicsState> | null | undefined,
+    view: { time: number; ir?: boolean }
+  ) => { cylinders: () => InstanceArray };
+
+  /** Populate the effect particle buffer; return true if handled. */
+  updateEffects?: (instance: DeviceInstanceLike, ctx: DeviceEffectContext) => boolean;
+
+  /**
+   * CPU twin of the bench's `pos*` function in particle-compute.wgsl (WebGL2):
+   * where parcel `idx` is, from the same `particleUniforms` the shader gets.
+   * An optional fourth value is a 0..1 speed the WebGL2 shader tints by.
+   */
+  particlePosition?: (idx: number, phase: number, time: number, p: ParticleParams) => readonly number[];
+}
+
+/** Default roller-pipeline material of a bench (device-uniforms.ts); unset fields keep the shared cyan glow. */
+export interface DeviceMaterial {
+  baseColor?: readonly [number, number, number];
+  glowColor?: readonly [number, number, number];
+  emission?: number;
+}
 
 /**
  * Registry plugin contract — built-in core devices and Quanta catalog entries.
  * Mixins delegate per-device logic to these hooks instead of id branches.
+ *
+ * A JS-only bench is its catalog row (physics/devices.json), a plugin with
+ * these fields, and a `pos*` path function in particle-compute.wgsl
+ * (docs/AGENTS.md → Add a bench).
  */
 export interface DevicePlugin {
   id: string;
   label?: string;
   category?: string;
+  /** What the info panel says when the bench is entered (text, not HTML). */
+  description?: string;
+  /** Element id of the bench's own controls in index.html, shown only while it is in focus. */
+  controlsPanelId?: string;
   /** WGSL / uniform shaderMode (from physics/devices.json). Not SimMode. */
   modeIndex?: number;
   /** C++ SimMode when a WASM plant exists. Omit or undefined for JS-only. */
@@ -503,7 +551,20 @@ export interface DevicePlugin {
   defaults?: DeviceDashboardDefaults;
   references?: unknown[];
   telemetrySchema?: Record<string, { label: string; unit?: string; source?: string }>;
+  /** Static boot-time mesh (core benches). With `loadDraw`, leave it out: a pad stands in until the chunk lands. */
   meshLayout?: DeviceMeshLayout;
+  material?: DeviceMaterial;
+  /** Animated flow-path parcels to allocate (WebGPU); written by `updateFlowPaths`. */
+  flowPathCount?: number;
+
+  /** Drawing code, fetched on first draw. */
+  loadDraw?: () => Promise<DeviceDrawModule>;
+
+  /** `physics0..3` for the bench's particle path, on the GPU and its CPU twin alike. Default zeros. */
+  particleUniforms?: (state: DevicePhysicsState, ctx: ParticleUniformContext) => ParticleParams;
+
+  /** Starting xyz of one particle; draw every random number from `rand`. Default: a line up the axis. */
+  seedParticle?: (rand: () => number) => [number, number, number];
 
   createPhysicsState?: () => Partial<DevicePhysicsState>;
   stepPhysics?: (state: DevicePhysicsState, dt: number, drive: number, opts?: object) => void;
@@ -523,9 +584,6 @@ export interface DevicePlugin {
   /** Per-frame dynamics not covered by stepPhysics (SEG rollers, coils, frame vibration). */
   updateDynamics?: (instance: DeviceInstanceLike, ctx: DeviceUpdateContext) => void;
 
-  /** Hot-update instanced mesh buffers from physics state. */
-  updateMesh?: (instance: DeviceInstanceLike) => void;
-
   /** Raw device energy 0..1 before exponential smoothing. */
   computeRawEnergy?: (instance: DeviceInstanceLike, ctx: DeviceEnergyContext) => number;
 
@@ -535,7 +593,7 @@ export interface DevicePlugin {
   /** Animate device-specific flow-path particles; return true if handled. */
   updateFlowPaths?: (instance: DeviceInstanceLike, ctx: DeviceFlowPathContext) => boolean;
 
-  /** Populate effect particle buffer; return true if handled. */
+  /** Populate effect particle buffer; return true if handled. A `loadDraw` bench has this in its draw module. */
   updateEffects?: (instance: DeviceInstanceLike, ctx: DeviceEffectContext) => boolean;
 
   /** Whether subtle thermal haze billboards apply at high energy. */
