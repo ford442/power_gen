@@ -100,7 +100,7 @@ export const DeviceUpdateMixin = {
       runSyncAfterPhysics(this, ctx);
       // Null until the bench's drawing chunk lands: the boot-time pad stays up.
       const mesh = getDeviceDraw(this.id)?.mesh(this.physicsState, {
-        time: performance.now() / 1000,
+        time: this.visualizer.simClock ?? 0,
         ir: !!this.visualizer.thermalView
       });
       if (mesh) writeMeshCylinders(this, mesh);
@@ -118,7 +118,8 @@ export const DeviceUpdateMixin = {
     if (typeof this.updateDeviceFlowPaths === 'function') {
       this.updateDeviceFlowPaths(deltaTime);
     }
-    if (typeof this.updateEmitterEffects === 'function') {
+    // Spawned at random each call, so a paused frame keeps the last set.
+    if (typeof this.updateEmitterEffects === 'function' && !this.visualizer.plantBatch?.held) {
       this.updateEmitterEffects(deltaTime, qualityScale);
     }
   },

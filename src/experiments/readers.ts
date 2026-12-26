@@ -12,7 +12,7 @@
  * `circuit.elem.<id>.i`, …, src/circuit/keys.ts) read the wired circuit (#256).
  */
 import { DEVICE_CATALOG } from '../../generated/device-catalog';
-import { SEG_SPEC } from '../seg-operator-state';
+import { SEG_READERS } from './seg-readers';
 import type { SegOperatorTelemetry } from '../telemetry/types';
 import { knobSpec, type KnobTarget } from './knobs';
 import { FIELD_RECORD_KEYS, readFieldRecordKey } from '../physics/field-probe';
@@ -22,19 +22,6 @@ import { isCircuitKey, parseCircuitKey } from '../circuit/keys';
 export const TELEMETRY_KEY_DEVICE: ReadonlyMap<string, string> = new Map(
   DEVICE_CATALOG.flatMap((d) => d.telemetryKeys.map((k) => [k, d.id] as [string, string]))
 );
-
-/** SEG catalog keys → the operator telemetry field each one reads. */
-const SEG_READERS: Record<string, (t: SegOperatorTelemetry) => number> = {
-  rpm: (t) => t.rpmInner,
-  omega: (t) => t.segOmega,
-  corona: (t) => t.corona,
-  voltage: (t) => t.voltage,
-  current: (t) => t.current,
-  power: (t) => t.power,
-  fieldSim: (t) => t.fieldSim,
-  // Same surface-density scaling the hub uses for avgEnergyDensity.
-  energyDensity: (t) => SEG_SPEC.ENERGY_DENSITY_SURFACE_JM3 * Math.min(1, Math.max(0, t.segOmega))
-};
 
 /** A plant a record step can read: knob target + the last SEG telemetry. */
 export interface PlantView extends KnobTarget {

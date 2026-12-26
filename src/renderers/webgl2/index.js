@@ -209,8 +209,8 @@ export class WebGL2MultiDeviceVisualizer {
           wireframe: this.debug.wireframe,
           debugParticles: this.debug.debugParticles,
           debugMode: this.debug.debugMode,
-          paused: this.debug.paused,
-          slowMo: this.debug.slowMotion
+          paused: this.session.clock.paused,
+          slowMo: this.session.clock.rate
         },
         intentionalGaps: [
           'bloom/post-process',
@@ -282,7 +282,7 @@ export class WebGL2MultiDeviceVisualizer {
       if (typeof window.syncSEGLayoutUI === 'function') window.syncSEGLayoutUI();
       if (typeof window.syncLayoutPanelsVisibility === 'function') window.syncLayoutPanelsVisibility();
       console.log(
-        '[webgl2] Ready. Keys: W=wireframe P=particle debug N=normals Space=pause .=step [/]=slow-mo. ' +
+        '[webgl2] Ready. Keys: W=wireframe P=particle debug N=normals. ' +
         'Telemetry via TelemetryHub; ?wasmPhysics=1 for C++ plant.'
       );
     } catch (e) {

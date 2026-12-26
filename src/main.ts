@@ -365,6 +365,15 @@ function bootApp(): void {
       console.warn('[main] analysis panel entry skipped:', e);
     }
 
+    // Transport bar and rewind timeline (docs/TIMELINE.md) — a lazy chunk that
+    // starts recording as soon as it lands.
+    const session = window.multiVisualizer?.session;
+    if (session) {
+      import('./timeline/install')
+        .then((m) => m.installTransport(session))
+        .catch((e: unknown) => reportAppError('main', e));
+    }
+
     // Offline PWA + Record control (#224 §5, docs/CLASSROOM.md) — a lazy chunk;
     // registers a service worker only on production http(s) boots.
     const { offline, recordControl } = labConfig();

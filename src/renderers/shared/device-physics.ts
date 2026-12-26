@@ -533,10 +533,23 @@ export function stepDevicePhysicsBatch(
   drive: number,
   opts: StepDevicePhysicsOpts = {}
 ): void {
+  const done = plantStepTap.current?.(state, simSteps, drive, opts);
   for (const dt of simSteps) {
     if (dt > 0) stepDevicePhysics(state, dt, drive, opts);
   }
+  done?.();
 }
+
+/** Sees each plant batch before it steps; may return a callback for after. */
+export type PlantStepTap = (
+  state: DevicePhysicsState,
+  simSteps: readonly number[],
+  drive: number,
+  opts: StepDevicePhysicsOpts
+) => (() => void) | undefined;
+
+/** The timeline recorder (src/timeline/, a lazy chunk) listens here. */
+export const plantStepTap: { current: PlantStepTap | null } = { current: null };
 
 export function stepDevicePhysics(
   state: DevicePhysicsState,

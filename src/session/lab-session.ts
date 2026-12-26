@@ -32,6 +32,7 @@ import {
 import type { PrototypePreset } from '../renderers/shared/url-params';
 import { stepDevicePhysics, type HeronLayout } from '../renderers/shared/device-physics';
 import { SimRateController, type SimRateLoad } from '../sim-rate-controller';
+import { SessionClock } from './session-clock';
 import { segOperator } from '../seg-operator-state';
 import { telemetryHub, TelemetryHub } from '../telemetry-hub';
 import { tickFrameClock } from '../frame-clock';
@@ -74,6 +75,16 @@ export interface LabCircuitStepper extends CircuitAccess {
   stepBatch(simSteps: readonly number[], drive: number): void;
   /** Whether the circuit steps this bench (its own plant skips it). */
   owns(deviceId: string): boolean;
+  /** Back to the netlist's initial conditions (a timeline branch cannot rewind the solver). */
+  reset?(): void;
+}
+
+/** What the session tells the timeline recorder (src/timeline/, a lazy chunk). */
+export interface LabTimelineTap {
+  /** Start of `stepPlant`, before this frame changes any plant. */
+  frameStart(): void;
+  /** End of `publishFrame`; `dt` is the frame's lab seconds. */
+  frameEnd(dt: number): void;
 }
 
 export interface LabExperimentClock {
@@ -97,6 +108,8 @@ export interface PlantBatch {
   replayLocked: boolean;
   useWasm: boolean;
   drive: number;
+  /** The clock held this frame (paused, not a step): nothing simulated moves. */
+  held: boolean;
 }
 
 export class LabSession {
@@ -120,6 +133,8 @@ export class LabSession {
   camera = new CameraController();
   cameraController: MultiDeviceCamera | null = null;
   simRateController = new SimRateController();
+  /** Pause / step / slow motion (session-clock.ts). Backends call `clock.frame(wallDt)`. */
+  clock = new SessionClock();
 
   hardwareBridge: HardwareBridge;
   hardwareTargetPhase = 0;
@@ -165,6 +180,9 @@ export class LabSession {
 
   /** The running live experiment, if any — see {@link LabExperimentClock}. */
   experimentClock: LabExperimentClock | null = null;
+
+  /** Records frames for rewind (docs/TIMELINE.md); null until that chunk loads. */
+  timeline: LabTimelineTap | null = null;
 
   /**
    * The wired Circuit Lab netlist (#256, ADR-0018), if one is loaded — a
@@ -229,8 +247,10 @@ export class LabSession {
    */
   stepPlant(deltaTime: number, speed: number, quality: LabSessionQuality = {}): PlantBatch {
     const t0 = performance.now();
+    this.timeline?.frameStart();
     this.speedMult = speed;
-    const load: SimRateLoad = {
+    // A single step is the same plant step on any machine: no load-based caps.
+    const load: SimRateLoad = this.clock.stepping ? {} : {
       qualityLevel: quality.qualityLevel,
       frameTimeMs: quality.frameTimeMs,
       gpuTimeMs: quality.gpuTimeMs
@@ -302,7 +322,7 @@ export class LabSession {
         ? worker.stats()
         : { workerMs: 0, pendingSteps: 0, droppedResults: 0, wasmInWorker: false })
     };
-    this.plantBatch = { simSteps, replayLocked, useWasm, drive };
+    this.plantBatch = { simSteps, replayLocked, useWasm, drive, held: this.clock.held };
     return this.plantBatch;
   }
 
@@ -366,7 +386,8 @@ export class LabSession {
    */
   private applyClosedLoop(): void {
     const hw = this.hardwareBridge;
-    if (!hw?.isConnected) return;
+    // A paused plant stays as it was: the rig's rotor is not written into it.
+    if (!hw?.isConnected || this.clock.held) return;
     const held = this.closedLoopHeldAt !== null && hw.lastSensorUpdate <= this.closedLoopHeldAt;
     if (!held) this.closedLoopHeldAt = null;
     if (hw.twinMode !== TWIN_MODES.CLOSED || hw.isSensorStale || held) return;
@@ -378,7 +399,12 @@ export class LabSession {
     segOperator.physics.corona = this.corona;
   }
 
-  syncHardwareTwin(deltaTime: number): void {
+  /**
+   * @param wallDt Real seconds: the rig is physical, so slow motion does not
+   * slow its phase reference. While the clock is paused the rig is told to
+   * coast (a running calibration and manual mode carry on).
+   */
+  syncHardwareTwin(wallDt: number): void {
     const hw = this.hardwareBridge;
     if (!hw?.isConnected) {
       this.hardwareTwinTelemetry = null;
@@ -395,15 +421,19 @@ export class LabSession {
     // setTarget, so every bridge clamp and watchdog still applies).
     const excite = this.twin.excitationRpm(performance.now());
     const cmdRpm = excite ?? simRpm;
-    if (!hw.manualMode && hw.controlMode === 0) {
-      this.hardwareTargetPhase += cmdRpm * 6.0 * Math.max(0, deltaTime);
+    const paused = this.clock.paused;
+    if (!hw.manualMode && hw.controlMode === 0 && !(paused && excite === null)) {
+      this.hardwareTargetPhase += cmdRpm * 6.0 * Math.max(0, wallDt);
       this.hardwareTargetSpeed = cmdRpm;
     }
     const simPhase = ((this.hardwareTargetPhase % 360) + 360) % 360;
 
     if (!hw.manualMode) {
       if (excite !== null) hw.setTarget(simPhase, excite, 0);
-      else hw.setTarget(simPhase, segOperator.isRunning ? simRpm : 0, segOperator.isRunning ? 0 : 2);
+      else {
+        const drive = segOperator.isRunning && !paused;
+        hw.setTarget(simPhase, drive ? simRpm : 0, drive ? 0 : 2);
+      }
     }
 
     hw.update({ simPhase, simRpm, simVoltage, simCurrent });
@@ -439,7 +469,9 @@ export class LabSession {
    */
   publishFrame(dt: number, totalParticles: number, extraScientific: PublishFrameScientific = {}): PublishFrameScientific {
     try {
-      return this._publishFrame(dt, totalParticles, extraScientific);
+      const published = this._publishFrame(dt, totalParticles, extraScientific);
+      this.timeline?.frameEnd(dt);
+      return published;
     } finally {
       // UI on its own cadence (src/frame-clock.ts) repaints after this frame's publish.
       tickFrameClock();

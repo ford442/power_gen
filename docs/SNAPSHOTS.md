@@ -226,6 +226,12 @@ at or before the scrub cursor, leaves replay and runs live from there. Files
 without keyframes (every older replay) load and play exactly as before; the
 button just stays disabled. `REPLAY_VERSION` is still 1.
 
+## Timeline
+
+The rewind buffer ([`TIMELINE.md`](./TIMELINE.md)) is built on these vectors:
+a keyframe about once a second, plus a log of the steps after it. It lives in
+memory only and writes no snapshot JSON.
+
 ## Tests — `npm run test:snapshots`
 
 Part of `npm run validate` and the `native-cpp` CI job.

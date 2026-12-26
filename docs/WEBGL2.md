@@ -155,8 +155,10 @@ const frame = window.captureCanvasFrame({ flipY: true });
 // frame.view — current focused mode
 ```
 
-Debug keys (WebGL2 only): `W` wireframe, `P` particle debug, `N` normals,
-`Space` pause, `.` step, `[` / `]` slow-mo.
+Debug keys (WebGL2 only): `W` wireframe, `P` particle debug, `N` normals.
+Pause, step, slow motion and rewind are shared with WebGPU
+([`TIMELINE.md`](./TIMELINE.md)); a script pauses with
+`multiVisualizer.session.clock.setPaused(true)`.
 
 Both hooks exist on WebGPU too since #258 (`getRendererInfo().renderer ===
 'webgpu'`; `captureCanvasFrame` renders one frame on demand there).

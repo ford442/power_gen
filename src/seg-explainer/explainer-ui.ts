@@ -64,7 +64,11 @@ export function initExplainerUI(): ExplainerUIHandle {
     const btn = document.getElementById(def.buttonId);
     if (!btn) continue;
     const player = tours[def.key];
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (event) => {
+      // A mouse click leaves the focus here, where Space would press this button
+      // again instead of pausing the sim (the status says it pauses). A keyboard
+      // activation (detail 0) keeps its place.
+      if (event.detail > 0) btn.blur();
       const wasPlaying = player.playing;
       for (const other of LAB_TOURS) {
         if (tours[other.key].playing) tours[other.key].stop();

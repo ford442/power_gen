@@ -81,6 +81,8 @@ export class SimRateController {
   tick(wallDt: number, speedMult: number, load: SimRateLoad = {}): number[] {
     this._speedMult = speedMult;
     wallDt = clampFrameDelta(wallDt);
+    // A held (paused) frame steps nothing — not even a remainder the substep cap left behind.
+    if (wallDt === 0) return [];
     const maxSub = this._effectiveMaxSubsteps(load);
 
     if (speedMult <= 3) {
@@ -109,6 +111,10 @@ export class SimRateController {
   }
 
   get speedMult(): number { return this._speedMult; }
+
+  /** Scaled time not yet drained into fixed substeps (the timeline saves and restores it). */
+  get accumulator(): number { return this._accumulator; }
+  set accumulator(seconds: number) { this._accumulator = Number.isFinite(seconds) ? Math.max(0, seconds) : 0; }
 
   /** Particle density scale capped at 3× (pow curve feels natural) */
   get particleScale(): number {

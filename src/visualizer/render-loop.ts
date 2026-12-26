@@ -63,16 +63,18 @@ export const renderLoopMethods: ThisType<Host> & {
     const lightingUniforms = this.lightingUniformBuffer;
     const gpuContext = this.context;
 
-    // Capture / e2e hook (test-hooks.ts): `frozenTime` holds the scene at one
-    // instant — the plant, the particles and every time-driven shader see
-    // dt = 0. (The camera eases on performance.now(), so a focus transition
-    // still settles.)
+    // Two deltas. `wallDt` is real time: camera and frame-cost profiler.
+    // `deltaTime` is lab time from the session clock: everything simulated, so
+    // it is 0 while paused and scaled in slow motion. The capture / e2e hook
+    // `frozenTime` (test-hooks.ts) holds both at 0. (The camera eases on
+    // performance.now(), so a focus transition still settles.)
     const frozen = this.frozenTime != null;
-    const deltaTime = frozen ? 0 : clampFrameDelta((timestamp - this.lastFrameTime) / 1000);
+    const wallDt = frozen ? 0 : clampFrameDelta((timestamp - this.lastFrameTime) / 1000);
+    const deltaTime = frozen ? 0 : this.session.clock.frame(wallDt);
     this.lastFrameTime = timestamp;
 
     if (timestamp % 500 < 20) {
-      this.fps = Math.round(1 / (deltaTime || 0.016));
+      this.fps = Math.round(1 / (wallDt || 0.016));
       const fpsEl = document.getElementById('fps');
       if (fpsEl) fpsEl.textContent = String(this.fps);
     }
@@ -107,10 +109,10 @@ export const renderLoopMethods: ThisType<Host> & {
     this.session.updateTachometer();
 
     // Hardware twin: mirror segOperator plant → coils @ ~60 Hz; closed-loop viz
-    this.session.syncHardwareTwin(deltaTime);
+    this.session.syncHardwareTwin(wallDt);
 
     // Update camera
-    cameraController.updateCamera(deltaTime);
+    cameraController.updateCamera(wallDt);
 
     // Needed twice: the GPU cull pass frustum and the global uniform upload.
     const viewProj = cameraController.getViewProjMatrix();
@@ -225,7 +227,7 @@ export const renderLoopMethods: ThisType<Host> & {
       totalParticles += device.scaledParticleCount || scaledCount;
     }
 
-    profiler.recordFrame(deltaTime, totalParticles);
+    profiler.recordFrame(wallDt, totalParticles);
 
     // Every device's DeviceUniforms slots in the shared ring (#225 §3): repacked
     // after the physics step, uploaded with one writeBuffer in _encodeFrame.

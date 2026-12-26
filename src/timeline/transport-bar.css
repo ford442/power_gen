@@ -1,0 +1,86 @@
+/* Transport bar (src/timeline/): centred under the view, between the view label
+   (bottom left) and the tachometer (bottom right). */
+#transport-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 8px;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: min(560px, calc(100% - 320px));
+  min-width: 300px;
+  padding: 5px 8px;
+  background: rgba(0, 8, 16, 0.82);
+  border: 1px solid #0ff3;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 0.7rem;
+  color: #8fe8e8;
+}
+#transport-bar .transport-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+#transport-bar .ctrl-btn {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  background: #07101a;
+  color: #8fe8e8;
+  border: 1px solid #0ff3;
+}
+#transport-bar .ctrl-btn:hover { color: #0ff; border-color: #0ff6; }
+#transport-bar .ctrl-btn:focus-visible { outline: 2px solid #0ff; outline-offset: 1px; }
+#transportPlay { min-width: 76px; }
+#transportRate {
+  background: #04121c;
+  color: #8fe8e8;
+  border: 1px solid #0ff3;
+  border-radius: 3px;
+  font: inherit;
+  padding: 2px;
+}
+#transportScrub { flex: 1 1 80px; min-width: 60px; accent-color: #0ff; }
+#transportScrub:disabled { opacity: 0.4; }
+#transport-bar.rewound #transportScrub { accent-color: #f0a; }
+#transportOffset { flex: 0 0 auto; min-width: 58px; text-align: right; white-space: nowrap; }
+#transport-bar.rewound #transportOffset { color: #f6c; }
+#transportTime { flex: 0 0 auto; min-width: 64px; white-space: nowrap; }
+#transport-bar [hidden] { display: none; }
+#transport-bar .transport-rewound:not(:has(.ctrl-btn:not([hidden]))) { display: none; }
+#transportNote { color: #fc6; text-align: center; }
+
+/* Telemetry file replay has its own scrubber. */
+body.replay-mode #transport-bar,
+body.replay-ui-open #transport-bar { display: none; }
+
+/* The disclaimers sit above the bar, not on it (its height changes while rewound). */
+body.has-transport #lab-disclaimers { bottom: var(--transport-clearance, 80px); }
+
+/* A narrow view: full width, above the view label and the sim-speed gauge. */
+@media (min-width: 901px) and (min-height: 481px) {
+  #transport-bar.compact { left: 8px; right: 8px; bottom: 76px; transform: none; width: auto; min-width: 0; }
+  #transport-bar.compact .transport-row { flex-wrap: wrap; }
+}
+
+@media (max-width: 900px), (max-height: 480px) {
+  #transport-bar { left: 4px; right: 4px; transform: none; width: auto; min-width: 0; bottom: 4px; }
+  #transportTime { display: none; }
+}
+
+/* Phone width: the scrubber takes its own line. */
+@media (max-width: 600px) {
+  #transport-bar .transport-row { flex-wrap: wrap; }
+  #transportScrub { order: 1; flex-basis: 70%; }
+  #transportOffset { order: 2; }
+}

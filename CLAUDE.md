@@ -34,6 +34,7 @@ npm run dev          # http://localhost:5173/  (https: false; localhost is fine 
 | Lab audio | `?audio=1` (silent until your first click/keypress; header badge mutes; the audio code is a lazy chunk fetched only with the flag) |
 | Performance panel | **Ctrl+Shift+D** or `window.openDebugPanel()` (WebGPU; add `?gpuTiming=1` for GPU time) — built on first open |
 | Graphics settings | **Graphics settings** button (Rendering section) or `?quality=auto\|low\|high\|ultra`; `auto` tells a capped display from a slow GPU (docs/PERFORMANCE.md → Auto-quality) |
+| Pause / rewind | Transport bar under the view (both renderers): `Space` `.` `[` `]`, scrub back up to 300 s, **Resume from here** (docs/TIMELINE.md). Scripts: `multiVisualizer.session.clock`, `window.labTimeline` |
 | IR view | `?thermal=1` — every bench in false colour by temperature; only Peltier, pulse-coil and drop-tube have a thermal model (docs/FLUIDS.md → IR view) |
 | Circuit Lab | `?circuit=transformer-bridge-rc` (with `&mode=transformer`); examples in `src/circuit/examples.ts`, docs/CIRCUIT.md |
 | Showroom / Lab / Twin | `?labMode=showroom\|lab\|twin` (header buttons; remembered). Explicit flags win: kiosk `?labMode=showroom&look=drama&audio=1`, class `?labMode=lab&class=1`, bench `?labMode=twin` |
@@ -46,6 +47,11 @@ Full query matrix: **docs/AGENTS.md → Query-parameter matrix** (generated).
 `if (deviceId === …)`: description, controls panel, `physics0..3`, material,
 seeds and the lazy `*-draw.ts` are `DevicePlugin` fields
 (docs/AGENTS.md → Add a bench; `scripts/tests/device-plugin-contract.test.mjs`).
+
+**Time:** simulate on `session.clock.frame(wallDt)` (0 while paused), never on
+`performance.now()` or a raw frame delta; only the camera and profiler keep wall
+time. New state a plant step reads goes in `DEVICE_STATE_LAYOUT`, or rewind and
+snapshots both lose it.
 
 **New flag or remembered preference?** Add a row to `config/lab-config.json`,
 run `npm run codegen:lab-config`, and read it with `labConfig()` from
@@ -144,6 +150,7 @@ npm run test:experiments # reference experiments headless on wasm + js (docs/EXP
 npm run test:experiments:live # same files on the live runner: headless LabSession, js + wasm, 60/20 fps, ≈ offline
 npm run test:snapshots   # plant snapshots: native + shipped WASM + TS save→load→step bit-identical, JS→C++ cross-load
 npm run test:twin-snapshot # closed-loop twin: snapshot ω wins at the restore, the next ?mockHardware=1 sample after
+npm run test:timeline   # rewind = bit-identical past frames, resume reproduces the run, pause / step, experiment unaffected (docs/TIMELINE.md)
 npm run test:twin       # EKF χ²-consistent, sysid within 5 % from 30 s, one Calibrate on the ±20 % mock, profile via #lab2= (ADR-0019)
 npm run check:entry-chunk # vite build → entry closure has no uPlot / experiments / analysis panel / recorder / embed / bench drawing / KTX2 parser; WebGPU chunk has no liquid solver
 npm run test:embed      # embed postMessage validator, origin allowlist, hz clamp, classroom channel
