@@ -6,7 +6,7 @@
  * Feature / limit matrix: docs/WEBGPU.md (and docs/AGENTS.md summary).
  */
 
-import { selectTextureCompression } from '../assets/gltf/ktx2-gpu';
+import { selectTextureCompression } from '../assets/gltf/texture-compression';
 import { MATERIAL_GBUFFER_FORMAT } from '../pipeline-layout';
 import { labConfigFor } from '../config/lab-config';
 import {
