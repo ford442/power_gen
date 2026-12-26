@@ -1,18 +1,16 @@
 /**
  * Thin KTX2 → WebGPU compressed texture path (ADR-0003 parser-only).
  * Uses ktx-parse; no Basis/UASTC decoder, no scene engine.
+ *
+ * Lazy chunk: visualizer/setup-gltf.ts imports it when a loaded GLB has an
+ * image. Import it statically and ktx-parse is back in the boot download
+ * (`npm run check:entry-chunk` fails that).
  */
 import { read } from 'ktx-parse';
 import type { AdapterInfoSnapshot } from '../../webgpu-manager';
 import type { GltfDoc } from './gltf-loader';
-
-export type TextureCompressionKind = 'bc' | 'etc2' | 'astc' | 'none';
-
-export const TEXTURE_COMPRESSION_FEATURES: Record<Exclude<TextureCompressionKind, 'none'>, GPUFeatureName> = {
-  bc: 'texture-compression-bc',
-  etc2: 'texture-compression-etc2',
-  astc: 'texture-compression-astc'
-};
+import { selectTextureCompression } from './texture-compression';
+import type { TextureCompressionKind } from './texture-compression';
 
 // The _SRGB vkFormats carry the same block data as their _UNORM twins; which
 // GPU format they upload as is decided by the colour pipeline (see srgbTwin).
@@ -47,19 +45,6 @@ const SRGB_TWIN: Partial<Record<GPUTextureFormat, GPUTextureFormat>> = {
  */
 export function srgbTwin(format: GPUTextureFormat, srgb: boolean): GPUTextureFormat {
   return srgb ? (SRGB_TWIN[format] ?? format) : format;
-}
-
-export function selectTextureCompression(
-  gpu: { features: GPUSupportedFeatures } | null | undefined,
-  adapterInfo?: Partial<AdapterInfoSnapshot> | null
-): TextureCompressionKind {
-  if (!gpu?.features) return 'none';
-  if (adapterInfo?.fallback || adapterInfo?.software) return 'none';
-  const order: Exclude<TextureCompressionKind, 'none'>[] = ['bc', 'astc', 'etc2'];
-  for (const kind of order) {
-    if (gpu.features.has(TEXTURE_COMPRESSION_FEATURES[kind])) return kind;
-  }
-  return 'none';
 }
 
 export function readBufferView(doc: GltfDoc, bufferViewIndex: number): Uint8Array {

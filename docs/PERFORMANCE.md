@@ -9,7 +9,7 @@ produces it.
 |----------|--------|-------|
 | How many bytes does a first visit cost, and how long to the first frame? | cold / warm / warm-with-service-worker, gated at baseline + 10 % | [Load](#load) · `npm run test:perf` |
 | Which code is *not* on that path? | a budget per chunk, 5 % headroom, lazy features guarded | [Bundle budgets](#bundle-budgets) |
-| How fast is each bench? | FPS and frame-time percentiles for all 17 views | [Frame rate](#frame-rate-per-view) |
+| How fast is each bench? | FPS and frame-time percentiles for every view | [Frame rate](#frame-rate-per-view) |
 | Does it leak? | 5 cycles through every view: heap and live GPU objects | [Memory](#memory-and-the-soak) |
 | What happens when something breaks? | a visible message with Reload — or a working app | [Error boundary](#error-boundary) · [Edge cases](#edge-cases) |
 | Does a deploy break an open tab? | no: [service worker contract](#service-worker) | `docs/CLASSROOM.md` |
@@ -168,10 +168,13 @@ chunk is above 95 %. Moves that bought it, none of which changes what a visitor 
 | The performance panel (`debug-panel*`, ~20 kB) is built on first **Ctrl+Shift+D** / `window.openDebugPanel()` | WebGPU chunk | one small fetch on first open |
 | Hardware links (Web Serial, Bluetooth, WebUSB, mock board) load when someone connects | entry | the first connect fetches one chunk; a failed fetch is a failed connect, reported like any other |
 | Lab sonification (`src/audio/`, ~30 kB of source) loads only under `?audio=1` | entry | nothing without the flag |
+| Each bench's drawing (`devices/**/*-draw.ts`: mesh, effects, CPU particle path) loads on its first draw ([Add a bench](./AGENTS.md#add-a-bench)) | entry + WebGL2 chunk | one 1–5 kB fetch per bench on show; a plain pad for the frame or two until it lands |
+| The KTX2 parser and upload (`ktx2-gpu.ts`, `ktx-parse`) load with the first GLB that carries textures; only the format choice stays | entry | nothing without a textured GLB |
 | `//` comments inside the WebGL2 GLSL strings are dropped by the production build (`scripts/vite-plugin-glsl-strip.mjs`; line numbers stay) | WebGL2 chunk | nothing |
 
 `check:entry-chunk` fails if any of these leaks back (`src/audio/`, `src/debug-panel*`, the four
-transports; the debug panel is also forbidden in the WebGPU chunk).
+transports, the bench drawings, the KTX2 parser; the debug panel and the bench drawings are also
+forbidden in the WebGPU chunk).
 
 **A trap worth knowing.** The repo compiles with `verbatimModuleSyntax`, so
 `import { type Foo } from './x'` is **not** erased — it stays as a side-effect `import './x'`, and
@@ -191,9 +194,19 @@ number that fell.
 | WebGL2 chunk, gzip | 20.0 kB (95 % of 21) | 19.5 kB (93 % of 21) |
 | entry closure | 24 chunks, 587.0 kB, 194.1 kB gzip | 23 chunks, 570.1 kB, 187.3 kB gzip |
 
-The entry file is now the one nearest its budget (5.3 % free). It grew because the WebGPU chunk's
-shared code moved into it; the visitor's total went down. If the next change pushes it over, move
-something else out (the candidates still in the entry: the hardware bridge itself, the SEG tour and
+The entry file grew then because the WebGPU chunk's shared code moved into it; the visitor's total
+went down. Two more benches later (home solar, e-scooter) it was at 150.2 kB. With the bench
+drawings and the KTX2 parser out (2026-12-26):
+
+| | Before | After |
+|--|--------|-------|
+| entry chunk, gzip | 150.2 kB (99 % of 152) | 142.0 kB (93 % of 152) |
+| WebGPU chunk, gzip | 132.5 kB (98 % of 135) | 132.2 kB (98 % of 135) |
+| WebGL2 chunk, gzip | 19.7 kB (94 % of 21) | 17.0 kB (81 % of 21) |
+| entry closure | 24 chunks, 195.1 kB gzip | 23 chunks, 186.3 kB gzip |
+
+A new JS-only bench now adds its plant and its description to the entry, not its drawing. The WebGPU
+chunk is the one nearest its budget. If the next change pushes one over, move something else out (the candidates still in the entry: the hardware bridge itself, the SEG tour and
 glossary, the replay player) rather than raising the number.
 
 ## Service worker

@@ -6,15 +6,7 @@ import { writeQueueBuffer } from './gpu-buffer-write';
 import type { DeviceInstanceConfig } from './device-instance';
 import type { DevicePipelineManager } from './device-pipeline-manager';
 import type { DevicePhysicsState } from './renderers/shared/device-physics';
-import { VDG_V_BREAK } from './devices/quanta/van-de-graaff';
-import { HALL } from './devices/quanta/hall-effect';
-import { RING } from './devices/quanta/jumping-ring';
-import { dropTubeParticleUniforms } from './devices/quanta/drop-tube';
-import { homeSolarParticleUniforms } from './devices/quanta/home-solar';
-import { scooterParticleUniforms } from './devices/quanta/e-scooter-paths';
-import { advanceMhdTravel } from './devices/core/mhd-parcels';
-import { KELVIN_CONSTANTS } from '../generated/physics-constants';
-import { advancePeltierAir } from './devices/core/peltier-mesh';
+import { getParticleUniforms } from './devices/device-registry';
 
 interface ComputeGeometryHost {
   particles: GPUBuffer;
@@ -87,70 +79,10 @@ class DeviceComputeManager {
     this.scaledParticleCount = particleCount >>> Math.max(0, Math.min(3, lodLevel | 0));
     this.speedMult = speedMult;
 
-    let p0 = 0, p1 = 0, p2 = 0, p3 = 0;
-    if (physicsState) {
-      if (physicsState.deviceId === 'heron') {
-        p0 = physicsState.heronHead / Math.max(0.01, physicsState.heronHeadMax);
-        p1 = physicsState.heronVExit / 8;
-      } else if (physicsState.deviceId === 'kelvin') {
-        // posKelvin: the stand-in train reads the jet speed at the tips (m/s).
-        p0 = physicsState.kelvinVoltageN;
-        p1 = physicsState.kelvinSparkTimer > 0 ? 1 : 0;
-        p2 = KELVIN_CONSTANTS.JET_SPEED_MAX_MS * Math.min(1, Math.max(0, this.pipelineManager.visualizer?.plantDrive ?? 0));
-      } else if (physicsState.deviceId === 'solar') {
-        p0 = physicsState.batteryCharge;
-      } else if (physicsState.deviceId === 'peltier') {
-        // posPeltier: air-parcel drift beside the sink and beside the block.
-        [p0, p1] = advancePeltierAir(physicsState, time);
-      } else if (physicsState.deviceId === 'mhd') {
-        // posMhd: centre-line transits (fractional) and the raw Hartmann
-        // number — the profile is evaluated in the shader, not normalised here.
-        p0 = advanceMhdTravel(physicsState, time);
-        p1 = Math.min(1, (physicsState.mhdBFieldT ?? 0) / 1.0);
-        p2 = Math.max(0, physicsState.mhdHartmann ?? 0);
-      } else if (physicsState.deviceId === 'transformer') {
-        p0 = Math.min(1, Math.abs(physicsState.transformerIpA ?? 0) / 4);
-        p1 = Math.min(1, Math.abs(physicsState.transformerIsA ?? 0) / 3);
-        p2 = physicsState.transformerFluxN ?? 0;
-        p3 = physicsState.transformerK ?? 0.95;
-      } else if (physicsState.deviceId === 'maglev') {
-        p0 = physicsState.maglevGap ?? 0.018;
-        p1 = physicsState.maglevFieldT ?? 0.5;
-      } else if (physicsState.deviceId === 'homopolar') {
-        p0 = (physicsState.homopolarRpm ?? 0) / 3600;
-        p1 = Math.min(1, (physicsState.homopolarEmfV ?? 0) / 2);
-        p2 = physicsState.homopolarAngle ?? 0;
-      } else if (physicsState.deviceId === 'halbach-viz') {
-        p0 = (physicsState.halbachSegmentCount ?? 8) / 24;
-        p1 = Math.min(1, (physicsState.halbachPeakBT ?? 0) / 0.8);
-      } else if (physicsState.deviceId === 'pulse-coil') {
-        p0 = Math.min(1, Math.abs(physicsState.pulseCoilCurrentA ?? 0) / 80);
-        p1 = Math.min(1, (physicsState.pulseCoilBPeakT ?? 0) / 1.5);
-        p2 = Math.min(1, (physicsState.pulseCoilArmatureM ?? 0) / 0.12);
-      } else if (physicsState.deviceId === 'vdg') {
-        p0 = Math.min(1, (physicsState.vdgVoltage ?? 0) / VDG_V_BREAK);
-        p1 = (physicsState.vdgSparkHz ?? 0) > 0 ? 1 : 0;
-      } else if (physicsState.deviceId === 'hall') {
-        p0 = Math.min(1, (physicsState.hallCurrent ?? 0) / HALL.iMaxA);
-        p1 = Math.min(1, (physicsState.hallFieldT ?? 0) / HALL.bMaxT);
-      } else if (physicsState.deviceId === 'lorentz-sled') {
-        // 22 / 2 / 1.2 mirror LORENTZ.iMaxA / railLengthM / fieldTMax in
-        // devices/quanta/lorentz-sled.ts.
-        p0 = Math.min(1, Math.abs(physicsState.lorentzCurrentA ?? 0) / 22);
-        p1 = ((((physicsState.lorentzPositionM ?? 0) % 2) + 2) % 2) / 2;
-        p2 = Math.min(1, (physicsState.lorentzFieldT ?? 0) / 1.2);
-      } else if (physicsState.deviceId === 'jumping-ring') {
-        p0 = Math.min(1, Math.abs(physicsState.ringCurrentA ?? 0) / RING.iRingMaxA);
-        p1 = Math.min(1, (physicsState.ringHeightM ?? 0) / RING.poleHeightM);
-        p2 = Math.min(1, (physicsState.ringCouplingK ?? 0) / RING.couplingK0);
-      } else if (physicsState.deviceId === 'drop-tube') {
-        [p0, p1, p2, p3] = dropTubeParticleUniforms(physicsState);
-      } else if (physicsState.deviceId === 'home-solar') {
-        [p0, p1, p2, p3] = homeSolarParticleUniforms(physicsState);
-      } else if (physicsState.deviceId === 'e-scooter') {
-        [p0, p1, p2, p3] = scooterParticleUniforms(physicsState);
-      }
-    }
+    const [p0, p1, p2, p3] = getParticleUniforms(physicsState, {
+      time,
+      drive: this.pipelineManager.visualizer?.plantDrive ?? 0
+    });
 
     const u = this._computeUniformData;
     u[0] = time; u[1] = mode; u[2] = particleCount; u[3] = speedMult;

@@ -4,7 +4,8 @@
 
 import { instancesToBufferData, countInstances } from '../device-mesh-layouts';
 import { writeQueueBuffer } from '../gpu-buffer-write';
-import type { DeviceInstanceLike, DeviceMeshSource } from './types';
+import type { DeviceInstanceLike } from './types';
+import type { InstanceArray } from '../device-mesh-layouts';
 
 export function effectGate(value: number, low: number, high: number): number {
   if (high <= low) return value > high ? 1 : 0;
@@ -58,8 +59,8 @@ export function smoothEnergyLevel(
  * Write rebuilt cylinder instances to the device roller buffer.
  * Updates both instance + geometry counts so overview mesh LOD can prefix-draw.
  */
-export function writeMeshCylinders(instance: DeviceInstanceLike, mesh?: DeviceMeshSource): void {
-  if (!instance.rollerInstances || !mesh?.cylinders) return;
+export function writeMeshCylinders(instance: DeviceInstanceLike, mesh: { cylinders: () => InstanceArray }): void {
+  if (!instance.rollerInstances) return;
   const cylinders = mesh.cylinders();
   const data = instancesToBufferData([cylinders]);
   if (data.byteLength > instance.rollerInstances.size && instance.geometry?.writeRollerInstances) {

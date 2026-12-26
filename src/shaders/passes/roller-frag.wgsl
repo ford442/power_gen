@@ -197,7 +197,7 @@ struct Uniforms {
           }
         } else if (mode == 4) {
           // Peltier: each body takes its instance colour, which the plant sets
-          // from that body's temperature (devices/core/peltier-mesh.ts). No
+          // from that body's temperature (devices/core/peltier-draw.ts). No
           // painted hot-below / cold-above gradient: reverse the current and
           // the colours swap because the temperatures do.
           let grid = fract(cylUV * vec2f(18.0, 10.0));

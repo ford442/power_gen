@@ -1,5 +1,7 @@
 /**
- * CPU fallback for passes/particle-compute.wgsl particle integration.
+ * CPU fallback for passes/particle-compute.wgsl particle integration: the four
+ * benches whose particles have state (seg, heron, kelvin, solar). Every other
+ * bench is a closed-form path, the `particlePosition` of its own draw module.
  * Mirrors the WGSL Particle struct: pos(3), phase, vel(3), aux — 8 floats / 32 bytes.
  *
  * WebGPU compute → this module on WebGL2 path.
@@ -9,30 +11,10 @@ import { ValidatedConstants } from '../../ValidatedConstants';
 import { HERON_CONSTANTS, PHYSICAL_CONSTANTS } from '../../../generated/physics-constants';
 import { stepKelvinDrops, type KelvinDropTally } from '../../physics/kelvin-dropper';
 import { simRandom } from '../../telemetry/deterministic-rng.js';
-import { VDG_V_BREAK } from '../../devices/quanta/van-de-graaff';
-import { HALL } from '../../devices/quanta/hall-effect';
-import { RING } from '../../devices/quanta/jumping-ring';
-import { dropTubeParticleUniforms } from '../../devices/quanta/drop-tube';
-import { homeSolarParticleUniforms, homeSolarPacketPosition, HOME_SOLAR_SCENE } from '../../devices/quanta/home-solar';
-import { scooterParticleUniforms, scooterPacketPosition, SCOOTER_PIPES } from '../../devices/quanta/e-scooter-paths';
-import {
-  integrateMagLev,
-  integrateHomopolar,
-  integratePulseCoil,
-  integrateHalbach,
-  integrateMHD,
-  integratePeltier,
-  integrateTransformer,
-  integrateVdg,
-  integrateHall,
-  integrateLorentzSled,
-  integrateJumpingRing,
-  integrateDropTube
-} from './particle-orbits';
+import { seedParticlePosition } from '../../devices/device-registry';
+import type { DeviceDrawModule, ParticleParams } from '../../devices/types';
 
 const TAU = Math.PI * 2;
-
-export type DeviceSeedId = 'seg' | 'maglev' | 'homopolar' | 'solar' | 'peltier' | string;
 
 /** Uniforms passed to stepParticles — mirrors WGSL particle compute bindings. */
 export interface ParticleUniforms {
@@ -44,9 +26,6 @@ export interface ParticleUniforms {
   heronVExit: number;
   /** Scene height of the Heron nozzle mouth (the layout's `flow.apexY`); the classic preset's when absent. */
   heronNozzleY?: number;
-  /** @deprecated the old "upward acceleration" fudge; the drops read `kelvinVolts`. */
-  kelvinE?: number;
-  kelvinVoltageN?: number;
   /** Kelvin: the plant's drive (the tips' flow) and what the rings stand at, V (plant voltage + coupled seed). */
   kelvinDrive?: number;
   kelvinVolts?: number;
@@ -55,68 +34,9 @@ export interface ParticleUniforms {
   solarN2: number;
   corona: number;
   simClock: number;
-  speedMult: number;
-  /** Maglev plugin fields (mode 6) */
-  maglevGap?: number;
-  maglevFieldT?: number;
-  /** Pulse-coil plugin fields (mode 7) */
-  pulseCoilCurrentA?: number;
-  pulseCoilBPeakT?: number;
-  pulseCoilArmatureM?: number;
-  /** Homopolar plugin fields (mode 8) */
-  homopolarRpm?: number;
-  homopolarEmfV?: number;
-  homopolarAngle?: number;
-  /** Halbach viz plugin fields (mode 9) */
-  halbachSegmentCount?: number;
-  halbachPeakBT?: number;
-  /** Peltier (mode 4) / MHD (mode 5) */
-  peltierDeltaT?: number;
-  peltierCOP?: number;
-  /** Air-parcel drift beside the sink / the cold block, fractional (peltier-mesh.ts advancePeltierAir). */
-  peltierAirSink?: number;
-  peltierAirBlock?: number;
-  mhdFlowU?: number;
-  mhdBFieldT?: number;
-  /** Hartmann number, not normalised — the profile the parcels follow. */
-  mhdHartmann?: number;
-  /** Centre-line transits, fractional part (devices/core/mhd-parcels.ts). */
-  mhdTravel?: number;
-  /** Transformer (mode 10) */
-  transformerIpA?: number;
-  transformerIsA?: number;
-  transformerFluxN?: number;
-  /** Van de Graaff (mode 12) */
-  vdgVoltage?: number;
-  vdgSparkHz?: number;
-  /** Hall-effect bench (mode 13) */
-  hallCurrent?: number;
-  hallFieldT?: number;
-  /** Lorentz rail sled (mode 14) */
-  lorentzSledVms?: number;
-  lorentzCurrentA?: number;
-  lorentzFieldT?: number;
-  lorentzPositionM?: number;
-  /** Thomson jumping ring (mode 15) */
-  ringHeightM?: number;
-  ringCurrentA?: number;
-  ringCouplingK?: number;
-  /** Lenz drop tube (mode 16) */
-  dropTubeDepthM?: number;
-  dropTubeVMps?: number;
-  dropTubeEddyIA?: number;
-  dropTubeEddyTrailIA?: number;
-  /** Home solar (mode 17) */
-  homeSolarPvW?: number;
-  homeSolarBatteryW?: number;
-  homeSolarLoadW?: number;
-  homeSolarGridW?: number;
-  /** E-scooter (mode 18) */
-  scooterSolarW?: number;
-  scooterAuxW?: number;
-  scooterGeneratorIndex?: number;
-  scooterBatteryW?: number;
-  scooterMotorW?: number;
+  /** The bench's closed-form path (DeviceDrawModule) and the `physics0..3` it reads. */
+  path?: DeviceDrawModule['particlePosition'];
+  params?: ParticleParams;
 }
 
 interface SpawnParticle {
@@ -362,81 +282,15 @@ export function stepParticles(particles: Float32Array, u: ParticleUniforms): voi
         vx = s.vel[0]; vy = s.vel[1]; vz = s.vel[2];
         aux = s.aux;
       }
-    } else if (mode < 4.5) {
-      const pos = integratePeltier({ phase }, idx, u.time, u.peltierAirSink ?? 0, u.peltierAirBlock ?? 0);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode < 5.5) {
-      const pos = integrateMHD(idx, u.mhdTravel ?? 0, u.mhdHartmann ?? 0);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-      // Normalised speed u/u(0) along the duct: the WebGL2 shader tints by it.
-      vx = pos[3]; vy = 0; vz = 0;
-    } else if (mode >= 18.0) {
-      // Mirrors posScooter in particle-compute.wgsl.
-      const pos = scooterPacketPosition(idx, phase, u.time, scooterParticleUniforms(u)) ?? [...SCOOTER_PIPES.controller];
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 17.0) {
-      // Mirrors posHomeSolar in particle-compute.wgsl.
-      const pos = homeSolarPacketPosition(idx, phase, u.time, homeSolarParticleUniforms(u)) ?? [...HOME_SOLAR_SCENE.inverter];
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 16.0) {
-      const [travelN, vN, aheadN, behindN] = dropTubeParticleUniforms(u);
-      const pos = integrateDropTube({ phase }, idx, u.time, travelN, vN, aheadN, behindN);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 15.0) {
-      const irN = Math.min(1, Math.abs(u.ringCurrentA ?? 0) / RING.iRingMaxA);
-      const hN = Math.min(1, (u.ringHeightM ?? 0) / RING.poleHeightM);
-      const kN = Math.min(1, (u.ringCouplingK ?? 0) / RING.couplingK0);
-      const pos = integrateJumpingRing({ phase }, idx, u.time, irN, hN, kN);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 14.0) {
-      // 22 / 2 / 1.2 mirror LORENTZ.iMaxA / railLengthM / fieldTMax in
-      // devices/quanta/lorentz-sled.ts.
-      const iN = Math.min(1, Math.abs(u.lorentzCurrentA ?? 0) / 22);
-      const posN = (((u.lorentzPositionM ?? 0) % 2) + 2) % 2 / 2;
-      const bN = Math.min(1, (u.lorentzFieldT ?? 0) / 1.2);
-      const pos = integrateLorentzSled({ phase }, idx, u.time, iN, posN, bN);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 13.0) {
-      const iN = Math.min(1, (u.hallCurrent ?? 0) / HALL.iMaxA);
-      const bN = Math.min(1, (u.hallFieldT ?? 0) / HALL.bMaxT);
-      const pos = integrateHall({ phase }, idx, u.time, iN, bN);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 12.0) {
-      const chargeN = Math.min(1, (u.vdgVoltage ?? 0) / VDG_V_BREAK);
-      const sparkGlow = (u.vdgSparkHz ?? 0) > 0 ? 1 : 0;
-      const pos = integrateVdg({ phase }, idx, u.time, chargeN, sparkGlow);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 10.0) {
-      const ipN = Math.min(1, Math.abs(u.transformerIpA ?? 0) / 4);
-      const isN = Math.min(1, Math.abs(u.transformerIsA ?? 0) / 3);
-      const fluxN = u.transformerFluxN ?? 0.3;
-      const pos = integrateTransformer({ phase }, idx, u.time, ipN, isN, fluxN);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 9.0) {
-      const segN = u.halbachSegmentCount ?? 8;
-      const peakB = Math.min(1, (u.halbachPeakBT ?? 0) / 0.8);
-      const pos = integrateHalbach({ phase }, idx, u.time, segN, peakB);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 8.0) {
-      const rpmN = (u.homopolarRpm ?? 0) / 3600;
-      const emfN = Math.min(1, (u.homopolarEmfV ?? 0) / 2);
-      const pos = integrateHomopolar({ phase }, idx, u.time, rpmN, emfN, u.homopolarAngle ?? 0);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 7.0) {
-      const iN = Math.min(1, Math.abs(u.pulseCoilCurrentA ?? 0) / 80);
-      const bN = Math.min(1, (u.pulseCoilBPeakT ?? 0) / 1.5);
-      const travelN = Math.min(1, (u.pulseCoilArmatureM ?? 0) / 0.12);
-      const pos = integratePulseCoil({ phase }, idx, u.time, iN, bN, travelN);
-      px = pos[0]; py = pos[1]; pz = pos[2];
-    } else if (mode >= 6.0) {
-      const gap = u.maglevGap ?? 0.018;
-      const field = u.maglevFieldT ?? 0.5;
-      const pos = integrateMagLev({ phase }, idx, u.time, gap, field);
-      px = pos[0]; py = pos[1]; pz = pos[2];
     } else {
-      // Unknown mode: the same fallback as the WGSL pass (posMagLev).
-      const pos = integrateMagLev({ phase }, idx, u.time);
+      // A lazy path that has not loaded yet leaves the parcels where they are.
+      if (!u.path || !u.params) return;
+      const pos = u.path(idx, phase, u.time, u.params);
       px = pos[0]; py = pos[1]; pz = pos[2];
+      if (pos.length > 3) {
+        // Normalised speed along the path: the WebGL2 shader tints by it.
+        vx = pos[3]; vy = 0; vz = 0;
+      }
     }
 
     particles[base] = px;
@@ -449,60 +303,12 @@ export function stepParticles(particles: Float32Array, u: ParticleUniforms): voi
   }
 }
 
-/** Seed particle buffer for a device type. */
-export function seedParticles(
-  particles: Float32Array,
-  deviceId: DeviceSeedId,
-  count: number
-): void {
+/** Seed particle buffer for a device type — the same draws, in the same order, as the GPU buffer's. */
+export function seedParticles(particles: Float32Array, deviceId: string, count: number): void {
   for (let i = 0; i < count; i++) {
-    const base = i * 8;
-    particles[base + 3] = simRandom();
-    if (deviceId === 'seg') {
-      const theta = simRandom() * Math.PI * 2;
-      const r = 2 + simRandom() * 4;
-      particles[base] = r * Math.cos(theta);
-      particles[base + 1] = (simRandom() - 0.5) * 6;
-      particles[base + 2] = r * Math.sin(theta);
-    } else if (deviceId === 'maglev') {
-      const r = 0.8 + simRandom() * 2.2;
-      const a = simRandom() * Math.PI * 2;
-      particles[base] = Math.cos(a) * r;
-      particles[base + 1] = 0.6 + simRandom() * 0.8;
-      particles[base + 2] = Math.sin(a) * r;
-    } else if (deviceId === 'homopolar') {
-      const r = 0.2 + simRandom() * 0.9;
-      const a = simRandom() * Math.PI * 2;
-      particles[base] = Math.cos(a) * r;
-      particles[base + 1] = 0.14 + simRandom() * 0.06;
-      particles[base + 2] = Math.sin(a) * r;
-    } else if (deviceId === 'halbach-viz') {
-      const r = 0.6 + simRandom() * 2.0;
-      const a = simRandom() * Math.PI * 2;
-      particles[base] = Math.cos(a) * r;
-      particles[base + 1] = 0.2 + simRandom() * 0.6;
-      particles[base + 2] = Math.sin(a) * r;
-    } else if (deviceId === 'pulse-coil') {
-      const r = 0.3 + simRandom() * 1.2;
-      const a = simRandom() * Math.PI * 2;
-      particles[base] = Math.cos(a) * r;
-      particles[base + 1] = 0.15 + simRandom() * 0.7;
-      particles[base + 2] = Math.sin(a) * r;
-    } else if (deviceId === 'solar' || deviceId === 'peltier') {
-      const ledCount = 6;
-      const ledIdx = Math.floor(simRandom() * ledCount);
-      const ledAngle = (ledIdx / ledCount) * Math.PI * 2;
-      const ledRadius = 3.0;
-      particles[base] = Math.cos(ledAngle) * ledRadius;
-      particles[base + 1] = 3.0 + simRandom() * 0.5;
-      particles[base + 2] = Math.sin(ledAngle) * ledRadius;
-    } else {
-      particles[base + 1] = (simRandom() - 0.5) * 6;
-    }
-    particles[base + 4] = 0;
-    particles[base + 5] = 0;
-    particles[base + 6] = 0;
-    particles[base + 7] = 0;
+    const phase = simRandom();
+    const [x, y, z] = seedParticlePosition(deviceId, simRandom);
+    particles.set([x, y, z, phase, 0, 0, 0, 0], i * 8);
   }
 }
 

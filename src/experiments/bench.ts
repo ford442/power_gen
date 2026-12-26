@@ -245,7 +245,7 @@ export class ExperimentBench implements PlantView {
         stepJs = true;
         this.jsFallback = true;
       } else {
-        applyModePlantToDevices(this.focus, this.devices, cpp.getModePlant() as WasmModePlant | null, false, false);
+        applyModePlantToDevices(this.focus, this.devices, cpp.getModePlant() as WasmModePlant | null, false);
       }
     }
     if (stepJs && focusState) stepDevicePhysics(focusState, dt, drive);

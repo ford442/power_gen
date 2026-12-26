@@ -25,7 +25,7 @@ const m = await bundleTs({
     export * as P from './src/devices/core/mhd-parcels.ts';
     export * as O from './src/mhd-profile-overlay.ts';
     export * as D from './src/physics/mhd-duct.ts';
-    export { createMhdPhysicsState, stepMhdPhysics } from './src/devices/core/mhd-mesh.ts';
+    export { createMhdPhysicsState, stepMhdPhysics } from './src/devices/core/mhd-plant.ts';
     export { MHD } from './generated/physics-constants.ts';
   `,
   sourcefile: 'hartmann-entry.ts'

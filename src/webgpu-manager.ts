@@ -16,7 +16,7 @@
  */
 
 import { parseSsrEnabled } from './renderers/shared/url-params';
-import { selectTextureCompression, type TextureCompressionKind } from './assets/gltf/ktx2-gpu';
+import { selectTextureCompression, type TextureCompressionKind } from './assets/gltf/texture-compression';
 import {
   DEFAULT_COLOR_ATTACHMENT_BYTES_PER_SAMPLE,
   PREFERRED_LIMITS,

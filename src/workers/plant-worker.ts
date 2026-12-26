@@ -13,8 +13,7 @@ import { segWasm } from '../wasm/seg-physics-bridge';
 import { loadPlantState, savePlantState } from '../wasm/plant-state-io';
 import {
   applyWasmPlant,
-  hallCouplingIgnoredByWasm,
-  kelvinSeedIgnoredByWasm,
+  focusRefusedByWasm,
   type SessionDeviceMap,
   type WasmModePlant
 } from '../session/apply-wasm-plant';
@@ -102,8 +101,7 @@ function step(msg: PlantWorkerStep): void {
     status: segOperator.status,
     physics: segOperator.physics,
     plant: packed,
-    hallCouplingIgnored: useWasm && hallCouplingIgnoredByWasm(),
-    kelvinSeedIgnored: useWasm && kelvinSeedIgnoredByWasm(),
+    focusRefused: useWasm && focusRefusedByWasm(msg.focus),
     stepMs: performance.now() - t0
   };
   ctx.postMessage(res, [packed.buffer]);

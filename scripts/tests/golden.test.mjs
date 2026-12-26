@@ -106,8 +106,8 @@ const PLANTS = {
 /** Bundled rather than transformed one file at a time: the plugins import
  *  mesh/material helpers, and esbuild tree-shakes the render half away. */
 const ENTRY = `
-export { createPeltierPhysicsState, stepPeltierPhysics } from './src/devices/core/peltier-mesh.ts';
-export { createMhdPhysicsState, stepMhdPhysics } from './src/devices/core/mhd-mesh.ts';
+export { createPeltierPhysicsState, stepPeltierPhysics } from './src/devices/core/peltier-plant.ts';
+export { createMhdPhysicsState, stepMhdPhysics } from './src/devices/core/mhd-plant.ts';
 export { createMagLevPhysicsState, stepMagLevPhysics } from './src/devices/quanta/magnetic-levitation.ts';
 export { createHomopolarPhysicsState, stepHomopolarPhysics } from './src/devices/quanta/homopolar-generator.ts';
 export { createTransformerPhysicsState, stepTransformerPhysics } from './src/devices/quanta/transformer.ts';

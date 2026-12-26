@@ -20,7 +20,7 @@
  * the parts that do not move and do not report anything.
  *
  * Dimensions track `RING_SCENE` and `buildJumpingRingMesh` in
- * src/devices/quanta/jumping-ring.ts. **Device-local render units, not metres**:
+ * src/devices/quanta/jumping-ring-draw.ts. **Device-local render units, not metres**:
  * `RING_SCENE` is deliberately separate from the SI numbers in `JUMPING_RING`,
  * because the shared instance cylinder is r = 0.8, h = 2.5 and carries no
  * per-instance scale. The device uniform supplies world position and rotation,
@@ -47,7 +47,7 @@ import { box, cylinder, merge, writePlaceholderGlb } from './lib/seg-placeholder
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'src', 'public', 'assets', 'quanta', 'thomson-stand.glb');
 
-/** src/devices/quanta/jumping-ring.ts → RING_SCENE (render units). */
+/** src/devices/quanta/jumping-ring-draw.ts → RING_SCENE (render units). */
 const BASE_Y = -1.0;         // core shoulder: ringHeightM 0 rests here
 const POLE_U = 12.5;         // pole run above the shoulder (maps to poleHeightM)
 const POLE_BOTTOM_Y = -7.0;  // core foot, below the winding

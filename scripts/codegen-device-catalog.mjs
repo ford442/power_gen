@@ -1109,8 +1109,8 @@ ${emitFluidMatrix(devices)}
 ## How to add a device
 
 1. Add a row to \`physics/devices.json\` (new unused \`shaderMode\`; \`wasmMode\` next reserved or \`null\`), including a \`telemetry\` entry (label / unit / digits) for every \`telemetryKeys\` entry, and a \`state\` block listing every field the plant's step reads before it writes.
-2. Register a plugin that spreads \`catalogIdentity('id')\`.
-3. Add a C++ plant + \`case\` **only if** \`wasmMode\` is set.
+2. Register a plugin that spreads \`catalogIdentity('id')\` and owns the rest — [\`AGENTS.md\` → Add a bench](AGENTS.md#add-a-bench).
+3. Add a C++ plant + \`case\`, and a row in \`src/session/wasm-plant-hooks.ts\`, **only if** \`wasmMode\` is set.
 4. \`npm run codegen:catalog\` (and nameplates in \`physics/constants.json\` if the energy bus needs a watt rating), then \`npm run test:snapshots\`.
 
 ## Source of truth pointers

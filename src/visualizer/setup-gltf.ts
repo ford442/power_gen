@@ -21,7 +21,6 @@ import {
   updateGltfInstanceEmissive,
   GLTF_INSTANCE_BYTES
 } from '../assets/gltf/gltf-gpu';
-import { uploadGltfCompressedAlbedo } from '../assets/gltf/ktx2-gpu';
 import {
   parseGltfHousingEnabled,
   allFocusPropIds,
@@ -261,12 +260,15 @@ export const gltfSetupMethods: ThisType<Host> & {
 
     let albedoTexture: GPUTexture | null = null;
     try {
-      const uploaded = uploadGltfCompressedAlbedo(
-        this.device,
-        doc,
-        this.webgpu?.adapterInfo,
-        this.pipelineCache?.colorTargets.mode !== 'legacy'
-      );
+      // The KTX2 parser is its own chunk: most props carry no texture.
+      const uploaded = doc.json.images?.length
+        ? (await import('../assets/gltf/ktx2-gpu')).uploadGltfCompressedAlbedo(
+          this.device,
+          doc,
+          this.webgpu?.adapterInfo,
+          this.pipelineCache?.colorTargets.mode !== 'legacy'
+        )
+        : null;
       if (uploaded) {
         albedoTexture = uploaded.texture;
         if (this.webgpu) this.webgpu.textureCompressionUsed = uploaded.kind;

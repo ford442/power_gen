@@ -538,6 +538,8 @@ switch; `#device-readout` is named `"<bench> readout"`.
 | `src/webgpu-manager.ts` + `src/webgpu-init/*` | Single adapter/device/canvas/depth path: `adapter.ts` (request + feature/limit negotiation), `canvas.ts` (sizing + `configure`), `device-lost.ts` (hooks + reload overlay); the manager owns `init()` / `reinit()` |
 | `src/pipeline-layout-cache.ts` | Shared bind-group layouts + pipelines |
 | `src/device-instance.ts` + `devices/*` | Per-device update/render mixins, registry plugins, `device-config.ts` |
+| `src/devices/device-draw.ts` + `quanta/*-draw.ts` | Lazy drawing per bench (mesh, effects, CPU particle path), one chunk each — [Add a bench](#add-a-bench) |
+| `src/session/wasm-plant-hooks.ts` | Per-bench half of the C++ plant hand-over (write-back + knobs), used by the main thread and the plant worker |
 | `src/energy-pipe.ts` | Overview Bézier energy transfer (visual; `EnergyNetwork` in `renderers/shared/`) |
 | `src/performance-profiler.ts` | FPS, optional GPU timestamps, per-device CPU times; hands frame times to `src/auto-quality.ts` (load vs capped display, dynamic resolution — [`PERFORMANCE.md`](./PERFORMANCE.md#auto-quality)) |
 | `src/sim-rate-controller.ts` | Speed mult / substeps; couples to quality under load |
@@ -670,7 +672,7 @@ npm run test:e2e:webgpu   # headed Chromium on SwiftShader (xvfb-run added when 
 
 The first two are in `npm run validate` and skip with a notice when there is
 no adapter (`REQUIRE_GPU=1` fails instead). The third is the CI job
-**Playwright (WebGPU, headed SwiftShader)**: boot, all 16 benches, the
+**Playwright (WebGPU, headed SwiftShader)**: boot, all 18 benches, the
 `high`-tier passes, device loss, and report-only image baselines.
 
 Manual / agent checks:
@@ -730,9 +732,60 @@ as the graphics/content epic once the plant stays maintainable.
 
 ---
 
+## Add a bench
+
+A JS-only bench is three things, and no file outside them learns its id
+(`scripts/tests/device-plugin-contract.test.mjs` runs a made-up one through
+both renderers and fails on a new per-id branch):
+
+1. **Catalog row** — `physics/devices.json`, then `npm run codegen:catalog`
+   ([`MODE_MATRIX.md`](./MODE_MATRIX.md#how-to-add-a-device)).
+2. **Plugin** — a `DevicePlugin` (`src/devices/types.ts`) in `src/devices/quanta/`,
+   registered in `quanta/index.ts`:
+
+   | Field | What it owns |
+   |-------|--------------|
+   | `description` | what the info panel says on focus |
+   | `controlsPanelId` | its own controls in `index.html`, shown only in focus |
+   | `createPhysicsState` / `stepPhysics` | the JS plant |
+   | `particleUniforms` | `physics0..3` for the shader path **and** its CPU twin |
+   | `material`, `seedParticle`, `flowPathCount` | glow, starting positions, flow parcels (all optional) |
+   | `loadDraw` | `() => import('./<bench>-draw')` |
+
+   `<bench>-draw.ts` exports `mesh`, `updateEffects` and `particlePosition`
+   (`DeviceDrawModule`). It is its own chunk, fetched on first draw by
+   `src/devices/device-draw.ts`; until it lands the bench is a pad. Import it
+   nowhere else — `check:entry-chunk` fails if it reaches the entry or WebGPU chunk.
+3. **Shader path** — a `pos<Bench>` function and its `MODE_*` line in
+   `passes/particle-compute.wgsl`; `particlePosition` is the same path on the CPU.
+
+A bench with a C++ plant (`wasmMode` set) also needs a row in
+`src/session/wasm-plant-hooks.ts`: what the plant writes back, which knobs it
+reads. The four oldest benches (`seg`, `heron`, `kelvin`, `solar`) draw through
+renderer-specific code instead, keyed in `renderers/webgl2/core-benches.js` and
+`devices/core/core-uniforms.ts`; a new bench should not need a row in either.
+
+## Graphics work: start in WebGL2
+
+1. **Iterate at `?renderer=webgl2`.** GLSL is easier to debug than WGSL, and
+   Playwright can read pixels with `window.captureCanvasFrame()`.
+2. **Share state.** Particle arrays, roller positions and constants come from
+   `src/renderers/shared/` and `ValidatedConstants.ts`; do not duplicate the simulation.
+3. **Port to WGSL** (`src/shaders/`) once it looks right.
+
+| WebGPU | WebGL2 |
+|--------|--------|
+| `passes/particle-compute.wgsl` | `shared/particle-physics.ts` + each bench's `particlePosition` |
+| Storage buffers | `Float32Array` + `bufferSubData` |
+| Bind groups | Uniforms + attribute divisors |
+| `drawIndexed` + `firstInstance` | `drawElementsInstanced` + per-draw instance ranges |
+
+What a change is judged on: does it make the device easier to understand, does
+it look good, can the visitor interact with it, and is the physics still honest.
+
 ## Extension points
 
-- **New apparatus:** catalog row in `physics/devices.json` + plugin + plant (if `wasmMode` set). Do not add a fourth magic map.
+- **New apparatus:** [Add a bench](#add-a-bench). Do not add a fourth magic map.
 - **New liquid bench:** a `fluid` block on its catalog entry (budgets per solver tier, draw mode, what WebGL2 draws instead, what is idealised — `scripts/lib/catalog-fluid.mjs`, [`FLUIDS.md`](./FLUIDS.md)); a scene in `src/fluids/<bench>-liquid.ts` sized from `DEVICE_FLUIDS`; a gate + lazy runtime pair in `src/visualizer/` with its own frame-graph lifetime; a golden for the scene. `scripts/tests/catalog-fluid.test.mjs` fails a block no pass owns.
 - **New operator slider for a bench:** a `setpoints[]` row on its catalog entry (no `index.html` edit); make the plant read the `stateKey` (null/NaN = unset), add the field to `renderers/shared/device-physics.ts`, and cover it in `scripts/tests/lab-mode.test.mjs`.
 - **New shader pass:** `.wgsl` in `passes/` + layout name in `pipeline-layout/` + BINDINGS row + `check:wgsl` (+ `check:post` if CPU struct).

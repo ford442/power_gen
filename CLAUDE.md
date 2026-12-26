@@ -42,6 +42,11 @@ Default boot no longer falls back to WebGL2. Probe: `window.webgpuProbe`.
 
 Full query matrix: **docs/AGENTS.md → Query-parameter matrix** (generated).
 
+**New bench?** Its catalog row, its plugin and its shader path — never an
+`if (deviceId === …)`: description, controls panel, `physics0..3`, material,
+seeds and the lazy `*-draw.ts` are `DevicePlugin` fields
+(docs/AGENTS.md → Add a bench; `scripts/tests/device-plugin-contract.test.mjs`).
+
 **New flag or remembered preference?** Add a row to `config/lab-config.json`,
 run `npm run codegen:lab-config`, and read it with `labConfig()` from
 `src/config/lab-config.ts`. Never read `location.search` / `location.hash` /
@@ -140,7 +145,7 @@ npm run test:experiments:live # same files on the live runner: headless LabSessi
 npm run test:snapshots   # plant snapshots: native + shipped WASM + TS save→load→step bit-identical, JS→C++ cross-load
 npm run test:twin-snapshot # closed-loop twin: snapshot ω wins at the restore, the next ?mockHardware=1 sample after
 npm run test:twin       # EKF χ²-consistent, sysid within 5 % from 30 s, one Calibrate on the ±20 % mock, profile via #lab2= (ADR-0019)
-npm run check:entry-chunk # vite build → entry closure has no uPlot / experiments / analysis panel / recorder / embed; WebGPU chunk has no liquid solver
+npm run check:entry-chunk # vite build → entry closure has no uPlot / experiments / analysis panel / recorder / embed / bench drawing / KTX2 parser; WebGPU chunk has no liquid solver
 npm run test:embed      # embed postMessage validator, origin allowlist, hz clamp, classroom channel
 npm run test:auto-quality # 30 / 60 / 120 Hz traces, capped vs overloaded, with and without GPU time; presets, settings persistence
 npm run test:frame-clock # UI frame clock: hz throttle, unsubscribe, LabSession.publishFrame tick
@@ -175,7 +180,7 @@ npm run test:device-draws # mock encoder: transformer flux, pickup coils + rings
 npm run test:stacked-prs # stacked-PR guard decision table (CI: .github/workflows/stacked-prs.yml)
 npm run test:pipelines  # Dawn-in-Node: every production pipeline compiles (Tint + Dawn) × colour mode × depth × MSAA; features / limits audit
 npm run test:gpu-golden # Dawn-in-Node: compute passes vs CPU twins (FDTD, chores reduce, rollers, particles, IBL, cull)
-npm run test:e2e:webgpu # headed Chromium on SwiftShader (xvfb-run added when no display): boot, 16 benches, tiers, device loss, image baselines
+npm run test:e2e:webgpu # headed Chromium on SwiftShader (xvfb-run added when no display): boot, 18 benches, tiers, device loss, image baselines
 npm run test:smoke -- --url <deployed URL> --sha <commit> # release smoke: production build of a DEPLOYED url, any console / network / GPU event outside e2e/smoke/allowlist.json fails (docs/RELEASE.md; CI: static.yml `smoke`, gates production)
 npm run release:report # State of the App: smoke-results/STATE_OF_THE_APP.md + live screenshots (never writes GO)
 npm run e2e:update-baselines # rewrite e2e/baselines/** (report-only gate; CI: Validate → update_baselines)

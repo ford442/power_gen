@@ -8,7 +8,7 @@ Production serves the newest stable `v*` tag (`docs/RELEASE.md`).
 First tagged release. Before this, production was `cc18a47` (`config/release.json`), which is the first rollback target.
 
 ### Features
-- Sixteen generator / physics benches: the core `seg`, `heron`, `kelvin`, `solar`, `peltier` and `mhd`, plus the Quanta benches. Fidelity varies by bench: SEG is the most detailed, and some benches are mostly illustrative (`docs/AGENTS.md`).
+- Eighteen generator / physics benches: the core `seg`, `heron`, `kelvin`, `solar`, `peltier` and `mhd`, plus twelve Quanta benches. Fidelity varies by bench: SEG is the most detailed, and some benches are mostly illustrative (`docs/AGENTS.md`).
 - WebGPU renderer (WGSL) with PBR, the IR view (`?thermal=1`), the MLS-MPM liquid for Heron and the MHD lattice-Boltzmann slice.
 - Anti-aliased WebGPU rendering in every view: jittered TAA in focus at the `high` tier, FXAA in overview and at the lower tiers (`?taa=0`, `?fxaa=0`).
 - Optional C++/WASM plant (`?wasmPhysics=1`), Circuit Lab (MNA solver), snapshots, experiments, the analysis panel and telemetry CSV export.

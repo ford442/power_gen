@@ -8,8 +8,6 @@
  * References: textbook series R–L / RLC discharge (standard undergrad EM).
  */
 
-import { packInstance, type InstanceArray } from '../../device-mesh-layouts';
-import { writeMeshCylinders } from '../update-helpers';
 import { ValidatedConstants } from '../../ValidatedConstants';
 import type { DevicePlugin } from '../types';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
@@ -47,72 +45,6 @@ export const PULSE_COIL = Object.freeze({
   fireFraction: PULSE_COIL_CORE.fireFraction  // auto-fire at this fraction of target
 });
 export { PULSE_COIL_CORE };
-
-function yawQuat(angleRad: number): number[] {
-  const half = angleRad * 0.5;
-  return [0, Math.sin(half), 0, Math.cos(half)];
-}
-
-function buildBaseInstances(): InstanceArray {
-  const steel = [0.4, 0.42, 0.46];
-  return [
-    packInstance([0, -0.55, 0], 1, [0, 0, 0, 1], steel, 0.04),
-    packInstance([0, -0.28, 0], 1, [0, 0, 0, 1], [0.32, 0.34, 0.38], 0.03)
-  ];
-}
-
-/** Multi-turn coil stack (visual only — physics uses lumped L, R, N). */
-function buildCoilInstances(currentA = 0): InstanceArray {
-  const copper = [0.82, 0.52, 0.2];
-  const glow = Math.min(0.55, 0.08 + Math.abs(currentA) * 0.012);
-  const out: InstanceArray = [];
-  const layers = 5;
-  for (let i = 0; i < layers; i++) {
-    const y = 0.05 + i * 0.07;
-    out.push(packInstance([0, y, 0], 14, [0, 0, 0, 1], copper, glow));
-  }
-  // Vertical posts
-  out.push(packInstance([0.55, 0.2, 0], 15, [0, 0, 0, 1], [0.5, 0.52, 0.56], 0.06));
-  out.push(packInstance([-0.55, 0.2, 0], 15, [0, 0, 0, 1], [0.5, 0.52, 0.56], 0.06));
-  return out;
-}
-
-/** Capacitor bank visual (two cans). */
-function buildCapBankInstances(vNorm = 0): InstanceArray {
-  const blue = [0.2, 0.45, 0.85];
-  const emissive = 0.05 + vNorm * 0.35;
-  return [
-    packInstance([0.95, 0.15, 0.35], 17, [0, 0, 0, 1], blue, emissive),
-    packInstance([0.95, 0.15, -0.35], 17, [0, 0, 0, 1], blue, emissive)
-  ];
-}
-
-/**
- * Soft-iron armature slug on the coil axis; travelM is distance from rest
- * toward the coil (0 = far, max = near bore).
- */
-function buildArmatureInstances(travelM = 0): InstanceArray {
-  const iron = [0.55, 0.58, 0.62];
-  const max = PULSE_COIL.armatureTravelMaxM;
-  const frac = Math.max(0, Math.min(1, travelM / max));
-  const y = 0.95 - frac * 0.55;
-  return [
-    packInstance([0, y, 0], 15, [0, 0, 0, 1], iron, 0.12 + frac * 0.2),
-    packInstance([0, y + 0.18, 0], 16, yawQuat(0), [0.7, 0.72, 0.75], 0.08)
-  ];
-}
-
-export function buildPulseCoilMesh(travelM = 0, currentA = 0, vCap = 0): { cylinders: () => InstanceArray } {
-  const vNorm = Math.min(1, Math.abs(vCap) / PULSE_COIL.vChargeMax);
-  return {
-    cylinders: (): InstanceArray => [
-      ...buildBaseInstances(),
-      ...buildCoilInstances(currentA),
-      ...buildCapBankInstances(vNorm),
-      ...buildArmatureInstances(travelM)
-    ]
-  };
-}
 
 /**
  * Peak on-axis B estimate for a short coil (amp-turns / length metaphor).
@@ -439,34 +371,22 @@ export const PULSE_COIL_REFERENCES = [
   }
 ];
 
-const pulseCoilUpdateMesh: NonNullable<DevicePlugin['updateMesh']> = (instance) => {
-  const travel = instance.physicsState?.pulseCoilArmatureM ?? 0;
-  const iA = instance.physicsState?.pulseCoilCurrentA ?? 0;
-  const vCap = instance.physicsState?.pulseCoilVCap ?? 0;
-  writeMeshCylinders(instance, buildPulseCoilMesh(travel, iA, vCap));
-};
-
 const pulseCoilComputeRawEnergy: NonNullable<DevicePlugin['computeRawEnergy']> = (instance, ctx) => {
   const iN = Math.min(1, Math.abs(instance.physicsState?.pulseCoilCurrentA ?? 0) / 80);
   return Math.min(1.0, (instance.physicsState?.energyLevel ?? iN) * 0.75 + ctx.speedNorm * 0.25);
 };
 
-const pulseCoilUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (instance, ctx) => {
-  const { budget, energy, gate, pushParticle, time } = ctx;
-  const pulseGate = Math.pow(gate(energy, 0.12, 0.7), 1.15);
-  const burstCount = Math.floor(budget * 0.4 * pulseGate);
-  const travel = instance.physicsState?.pulseCoilArmatureM ?? 0;
-  for (let i = 0; i < burstCount; i++) {
-    const a = (i / Math.max(1, burstCount)) * Math.PI * 2 + time * 2.4;
-    const r = 0.35 + Math.random() * 1.1;
-    const y = 0.2 + travel * 0.5 + Math.sin(time * 6 + i * 0.27) * 0.1;
-    pushParticle(Math.cos(a) * r, y, Math.sin(a) * r, 3.0 + Math.random());
-  }
-  return true;
-};
-
 export const pulseCoilPlugin: DevicePlugin = {
   ...catalogIdentity('pulse-coil'),
+  description: 'Quanta Magnetics — Pulse Coil (classroom R–L): capacitor-bank discharge through a series inductor. Watch coil current, cap voltage, peak B from amp-turns, and armature travel proxy. JS plant only (no WASM SimMode). Educational model — not a projectile or weapons simulation.',
+  controlsPanelId: 'pulse-coil-scope-wrap',
+  particleUniforms: (s) => [
+    Math.min(1, Math.abs(s.pulseCoilCurrentA ?? 0) / 80),
+    Math.min(1, (s.pulseCoilBPeakT ?? 0) / 1.5),
+    Math.min(1, (s.pulseCoilArmatureM ?? 0) / 0.12),
+    0
+  ],
+  loadDraw: () => import('./pulse-coil-draw'),
   needsPhysicsState: true,
   defaults: {
     particleCount: 4800,
@@ -480,13 +400,8 @@ export const pulseCoilPlugin: DevicePlugin = {
     pulseCoilBPeakT: { label: 'B peak (est.)', unit: 'T', source: 'fallback-physics' },
     pulseCoilArmatureMm: { label: 'Armature travel', unit: 'mm', source: 'sim' }
   },
-  meshLayout: {
-    cylinders: () => buildPulseCoilMesh(0, 0, 0).cylinders()
-  },
   createPhysicsState: createPulseCoilPhysicsState,
   stepPhysics: stepPulseCoilPhysics,
-  updateMesh: pulseCoilUpdateMesh,
   computeRawEnergy: pulseCoilComputeRawEnergy,
-  updateEffects: pulseCoilUpdateEffects,
   wantsThermalHaze: true
 };

@@ -277,7 +277,7 @@ physics/constants.json     seg-layout.ts PRESET_DEFS
 - **Prop registry:** `prop-registry.ts` — per-device entries (SEG housing / coil former / stand / base plate, transformer core, VDG terminal).
 - **Picking:** `gltf-pick.ts` + `gltf-housing-pick.ts` — CPU ray/triangle pick on annotated housing proxies (WebGPU, **SEG only**).
 - **GPU upload:** `gltf-gpu.ts` — 8-float vertices (pos+normal+uv), 48-byte instances.
-- **KTX2:** `ktx2-gpu.ts` + parser-only `ktx-parse` — GPU-native BC/ETC2/ASTC (no Basis WASM). Shading still uses registry ring colors; compressed textures consume negotiated device features.
+- **KTX2:** `ktx2-gpu.ts` + parser-only `ktx-parse` — GPU-native BC/ETC2/ASTC (no Basis WASM). `texture-compression.ts` picks the format at device creation; the parser and the upload are a chunk `setup-gltf.ts` fetches only for a GLB that carries textures. Shading still uses registry ring colors; compressed textures consume negotiated device features.
 - **Setup:** `visualizer/setup-gltf.ts` — deferred until the owning device is focused; dispose focus-only props on leave (including another device's).
 - **Draw:** `DeviceRenderMixin.renderGltfHousing` for SEG, `renderGltfDeviceProps` for every other bench (called from the shared `render()`); procedural meshes unchanged.
 
@@ -332,7 +332,7 @@ ADR-0005 allows evaluating a **parser-only** package (not a scene engine). Curre
 | Option | Approx. gzip (parser) | Fits ADR-0003? | Notes |
 |--------|----------------------|----------------|-------|
 | Hand-rolled `gltf-loader.ts` | ~few KB in main chunk | Yes | Ships today; covers TRIANGLES + POSITION/NORMAL/UV + extras |
-| `ktx-parse` | ~7.6 KB gzip (`dist/index.mjs`) | Parser-only OK | KTX2 containers only; used by `ktx2-gpu.ts` |
+| `ktx-parse` | ~7.6 KB gzip (`dist/index.mjs`) | Parser-only OK | KTX2 containers only; used by `ktx2-gpu.ts`, loaded with the first textured GLB |
 | `@loaders.gl/gltf` (parser subset) | typically tens of KB+ | Parser-only OK | Adds deps / tree-shaking risk; no clear win for current placeholder GLBs |
 | Three.js GLTFLoader | large | **No** | Banned |
 

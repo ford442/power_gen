@@ -247,7 +247,7 @@ describe('test:pipelines — Tint + Dawn compile of every production pipeline', 
         assert.ok(errors.length > 0, 'rg11b10ufloat scene pipelines compiled without the feature — it is no longer needed');
       },
       // Asset path, not a pipeline: the KTX2 loader picks its transcode target
-      // from the device's features (src/assets/gltf/ktx2-gpu.ts).
+      // from the device's features (src/assets/gltf/texture-compression.ts).
       ...Object.fromEntries(['bc', 'etc2', 'astc'].map((kind) => [`texture-compression-${kind}`, () => {
         const picked = app.selectTextureCompression({ features: new Set([`texture-compression-${kind}`]) }, { fallback: false, software: false });
         assert.equal(picked, kind);

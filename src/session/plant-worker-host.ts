@@ -28,7 +28,7 @@ import { WASM_DEVICE_IDS } from '../../generated/device-catalog';
 import { labConfig } from '../config/lab-config';
 import {
   applyModePlantToDevices,
-  reportKelvinSeedIgnored,
+  reportFocusRefused,
   devicePhysics,
   type SessionDeviceMap
 } from './apply-wasm-plant';
@@ -294,8 +294,8 @@ export class PlantWorkerHost {
     segOperator.status = res.status;
     Object.assign(segOperator.physics, res.physics);
 
-    // Kelvin is a core plant: ownership is the module flag, not `_wasmPlantActive`.
-    reportKelvinSeedIgnored(res.kelvinSeedIgnored);
+    // A core plant's ownership is this verdict, not `_wasmPlantActive`.
+    reportFocusRefused(rec.focus, res.focusRefused);
 
     const packed = res.plant;
     if (packed[0] & PLANT_FLAG_WASM_STEPPED) {
@@ -306,13 +306,7 @@ export class PlantWorkerHost {
       const meanOmega = packed[MEAN_OMEGA_INDEX];
       if (!Number.isNaN(meanOmega)) segWasm.reportRollerMeanOmega(meanOmega);
       if (rec.focus !== 'seg' && rec.focus !== 'overview') {
-        applyModePlantToDevices(
-          rec.focus,
-          devices,
-          plant,
-          res.hallCouplingIgnored,
-          res.kelvinSeedIgnored
-        );
+        applyModePlantToDevices(rec.focus, devices, plant, res.focusRefused);
         this.ownedFocus = devicePhysics(devices[rec.focus])?._wasmPlantActive ? rec.focus : null;
       } else {
         this.ownedFocus = null;

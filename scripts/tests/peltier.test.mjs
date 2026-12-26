@@ -33,7 +33,7 @@ import { loadSimCoreFromDisk } from '../lib/sim-core-shim.mjs';
 const m = await bundleTs({
   contents: `
     export * as P from './src/devices/core/peltier-plant.ts';
-    export * as M from './src/devices/core/peltier-mesh.ts';
+    export * as M from './src/devices/core/peltier-draw.ts';
     export * as S from './src/session/plant-snapshot.ts';
     export { migratePlantState } from './src/session/plant-snapshot-migrate.ts';
     export { ros23Advance } from './src/renderers/shared/integrate.ts';

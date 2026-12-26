@@ -124,7 +124,7 @@ Negotiated in `WebGPUManager.negotiateFeatures()` when the adapter supports them
 |---------|--------|----------------|-------|
 | `timestamp-query` | **used** | URL has `?gpuTiming=1` | Default **off**. Written via pass-descriptor `timestampWrites`, one begin/end pair per frame-graph pass (see GPU timing); the removed `GPUCommandEncoder.writeTimestamp` and `timestamp-query-inside-passes` are not used. Profiler keeps `timingEnabled = false` until the debug panel toggle. |
 | `rg11b10ufloat-renderable` | **used** | Always if present | Linear colour pipeline: scene colour, its MSAA twin and the bloom mip chain (4 B/px instead of `rgba16float`'s 8). Legacy: the bloom extract/blur intermediates only. See **Colour pipeline**. |
-| `texture-compression-bc` / `etc2` / `astc` | **used** | If the adapter supports them (skipped on fallback/software) | Requested at `requestDevice`. Stand GLB KTX2 albedo uploads BC1 / ASTC / ETC2 via `ktx2-gpu.ts`. F3 / `getRendererInfo().textureCompression` reports `bc` \| `etc2` \| `astc` \| `none`. |
+| `texture-compression-bc` / `etc2` / `astc` | **used** | If the adapter supports them (skipped on fallback/software) | Requested at `requestDevice`. Stand GLB KTX2 albedo uploads BC1 / ASTC / ETC2 via `ktx2-gpu.ts` (a lazy chunk; the format is chosen in `texture-compression.ts`). F3 / `getRendererInfo().textureCompression` reports `bc` \| `etc2` \| `astc` \| `none`. |
 | `float32-filterable` | **not requested** | — | No sampled `rgba32float` targets (scene / bloom are `rg11b10ufloat` or `rgba16float`; SSR is `rgba16float`). |
 | `bgra8unorm-storage` | **not requested** | — | No compute pass writes the swapchain. |
 | `shader-f16` / `subgroups` / `subgroups-f16` | **not requested** | — | No pass has an f16 or subgroup variant yet (FDTD fields and the IBL GGX bake are f32 / plain loops). Request only alongside the WGSL path that uses it, gated off `compatibility` and software adapters. |
@@ -484,7 +484,7 @@ a fresh build.
 | Spec | Asserts |
 |---|---|
 | boot | default boot is WebGPU; `__gpuErrors.uncaptured === 0`; clean console |
-| every bench | each of the 16 benches focused once at the `low` tier: no GPU error, and the pipelines it must draw with did draw |
+| every bench | each of the 18 benches focused once at the `low` tier: no GPU error, and the pipelines it must draw with did draw |
 | high tier | SEG focus runs shadow / scene-shade / TAA with no 4× target or pipeline; with TAA off, SEG and pulse-coil run MSAA / depth-resolve / FXAA / field volume / FDTD on their `_msaa4` and shadow pipelines |
 | device loss | `window.simulateDeviceLost()` → frames resume, view kept, 0 validation errors (#221) |
 | showroom | `?labMode=showroom&look=drama` encodes the bloom chain; overview allocates no shadow / MSAA targets even at `high` |

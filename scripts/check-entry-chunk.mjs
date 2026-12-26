@@ -33,7 +33,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /**
  * Lazy-only modules, by path prefix from the repo root (a trailing `/` is a
  * whole directory). `allow` lists the entry-side hooks a lazy feature keeps
- * there on purpose (button, `window.*` stub, run store).
+ * there on purpose (button, `window.*` stub, run store); `test` narrows a
+ * prefix to the paths that match it.
  */
 const LAZY = [
   { prefix: 'node_modules/uplot/', why: 'uPlot — analysis panel, dynamic import() on first open' },
@@ -65,15 +66,27 @@ const LAZY = [
     prefix: 'src/pipeline-layout/factories/aa-pipelines.ts',
     why: 'TAA / FXAA / MSAA-resolve pipelines — called by the WebGPU tiers, not cache methods'
   },
+  { prefix: 'node_modules/ktx-parse/', why: 'KTX2 parser — setup-gltf.ts imports it when a GLB carries textures' },
+  { prefix: 'src/assets/gltf/ktx2-gpu.ts', why: 'KTX2 upload — only the format choice (texture-compression.ts) is entry' },
   ...['mock-serial', 'serial-line', 'bluetooth-uart', 'webusb-cdc'].map((name) => ({
     prefix: `src/${name}-transport.ts`,
     why: 'hardware link — HardwareBridge imports the one it needs when someone connects (#281)'
   }))
 ];
 
+/** A bench's drawing (`*-draw.ts` and what only it uses): `DevicePlugin.loadDraw`, fetched on first draw. */
+const BENCH_DRAW = {
+  prefix: 'src/devices/',
+  test: /\/(core|quanta)\/([\w-]+-draw|e-scooter-mesh|e-scooter-paths)\.ts$/,
+  why: 'bench drawing — DevicePlugin.loadDraw fetches it on first draw (devices/device-draw.ts)'
+};
+LAZY.push(BENCH_DRAW);
+
 /** Lazy-only from the WebGPU chunk: loaded by the bench that needs them. */
 const WEBGPU_ROOT = 'multi-device-visualizer.ts';
 const WEBGPU_LAZY = [
+  BENCH_DRAW,
+  { prefix: 'node_modules/ktx-parse/', why: 'KTX2 parser — only a GLB with textures needs it' },
   { prefix: 'src/fluids/', why: 'liquid solver (MLS-MPM) — heron-liquid-pass.ts imports its runtime on first Heron focus' },
   { prefix: 'src/visualizer/heron-liquid-runtime.ts', why: 'liquid pass runtime — dynamic import()' },
   { prefix: 'src/visualizer/kelvin-liquid-runtime.ts', why: 'Kelvin drops runtime — kelvin-liquid-pass.ts imports it on first Kelvin focus' },
@@ -89,7 +102,7 @@ const WEBGPU_LAZY = [
 
 function violation(mod, rules = LAZY) {
   for (const rule of rules) {
-    if (!mod.startsWith(rule.prefix)) continue;
+    if (!mod.startsWith(rule.prefix) || (rule.test && !rule.test.test(mod))) continue;
     if (rule.allow?.includes(mod)) return null;
     return rule;
   }

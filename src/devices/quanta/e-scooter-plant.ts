@@ -37,7 +37,7 @@
 
 import type { DevicePlugin } from '../types';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
-import { scooterGeneratorAt, scooterGeneratorIndex } from './e-scooter-generators';
+import { SCOOTER_GENERATORS, scooterGeneratorAt, scooterGeneratorIndex } from './e-scooter-generators';
 
 export const SCOOTER = Object.freeze({
   /** 80 kg rider + 20 kg scooter. */
@@ -350,4 +350,20 @@ export function createScooterPhysicsState(): Partial<DevicePhysicsState> {
   };
   stepScooterPhysics(state as DevicePhysicsState, 0, 0);
   return state;
+}
+
+/**
+ * The four packet flows: deck solar (0..1), generator (index + 0..0.99),
+ * battery (−1..1, + charging), hub (−1..1, + motoring).
+ */
+export function scooterParticleUniforms(
+  s: Partial<Pick<DevicePhysicsState, 'scooterSolarW' | 'scooterAuxW' | 'scooterGeneratorIndex' | 'scooterBatteryW' | 'scooterMotorW'>>
+): [number, number, number, number] {
+  const gi = clamp(Math.round(s.scooterGeneratorIndex ?? 0), 0, SCOOTER_GENERATORS.length - 1);
+  return [
+    clamp01((s.scooterSolarW ?? 0) / 40),
+    gi + Math.min(0.99, Math.max(0, (s.scooterAuxW ?? 0) / 400)),
+    clamp((s.scooterBatteryW ?? 0) / 600, -1, 1),
+    clamp((s.scooterMotorW ?? 0) / 800, -1, 1)
+  ];
 }

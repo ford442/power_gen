@@ -41,7 +41,7 @@ Flow id = the test title up to the first `:`. Sources: `e2e/smoke/*.smoke.js`
 | `boot-webgpu` | webgpu | default boot: probe ok, WebGPU frames, no device-lost card, `__gpuErrors` zero; records the adapter |
 | `no-webgpu-card` | webgl2 | with WebGPU absent: card shows, Esc dismisses, the badge reopens it, **Reload with WebGL2** lands on a running WebGL2 page |
 | `operator` | webgl2 | Spin-up → RPM > 0 → E-stop → Reset back to STANDBY |
-| `benches-webgl2` / `benches-webgpu` | both | the overview and all 16 benches focus and draw; one screenshot each; on WebGPU `__gpuErrors` stays zero |
+| `benches-webgl2` / `benches-webgpu` | both | the overview and all 18 benches focus and draw; one screenshot each; on WebGPU `__gpuErrors` stays zero |
 | `lab-modes` | webgl2 | Showroom / Lab / Twin with `?mockHardware=1`; the link stays up; Twin opens the gauges |
 | `share-link-v2` | webgl2 | `lab.loadConfig` → `#lab2=` link → boots the same bench, look, seed and coupling in a fresh browser profile |
 | `share-link-v1` | webgl2 | an old `#lab=v1;…` link still applies |

@@ -17,11 +17,11 @@ import type {
 } from './types';
 import {
   deviceNeedsPhysicsState,
+  getDeviceDraw,
   getPluginComputeSpeed,
   pluginWasmSkipsJsPhysics,
   runSyncAfterPhysics,
   runUpdateDynamics,
-  runUpdateMesh,
   runComputeRawEnergy,
   runBuildUniformExtras,
   runUpdateFlowPaths,
@@ -33,7 +33,8 @@ import {
   computeEffectBudget,
   computeSpeedNorm,
   computeOverdriveBoost,
-  smoothEnergyLevel
+  smoothEnergyLevel,
+  writeMeshCylinders
 } from './update-helpers';
 import {
   segUpdateElectromagnetCoils,
@@ -97,7 +98,12 @@ export const DeviceUpdateMixin = {
         this.physicsState._wasmPlantActive = false;
       }
       runSyncAfterPhysics(this, ctx);
-      runUpdateMesh(this);
+      // Null until the bench's drawing chunk lands: the boot-time pad stays up.
+      const mesh = getDeviceDraw(this.id)?.mesh(this.physicsState, {
+        time: performance.now() / 1000,
+        ir: !!this.visualizer.thermalView
+      });
+      if (mesh) writeMeshCylinders(this, mesh);
     }
 
     runUpdateDynamics(this, ctx);

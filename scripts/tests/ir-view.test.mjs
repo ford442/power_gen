@@ -14,7 +14,7 @@ const M = await bundleTs({
   contents: `
     export * from './src/thermal/ir-view.ts';
     export { irLegendText, irLegendGradient } from './src/thermal/ir-legend.ts';
-    export { buildPeltierMesh, peltierMeshTemps } from './src/devices/core/peltier-mesh.ts';
+    export { buildPeltierMesh, peltierMeshTemps } from './src/devices/core/peltier-draw.ts';
     export { PULSE_COIL_CORE, DROP_TUBE, PELTIER } from './generated/physics-constants.ts';
     export { LAB_CONFIG_FIELDS } from './generated/lab-config.ts';
   `,
@@ -190,6 +190,6 @@ describe('ir view: the legend and the switch', () => {
     }
     const host = read('src/device-uniforms.ts');
     assert.match(host, /MATERIAL_THERMAL_OFFSET = 32/);
-    assert.match(host, /MATERIAL_BLOCK_BYTES = 48/);
+    assert.match(read('src/devices/core/core-uniforms.ts'), /MATERIAL_BLOCK_BYTES = 48/);
   });
 });
