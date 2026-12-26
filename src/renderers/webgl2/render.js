@@ -132,12 +132,13 @@ export function renderFrame(viz, timestamp) {
     return;
   }
   // A background tab pauses rAF; the first frame back must not carry the whole absence (#281).
-  const rawDelta = clampFrameDelta((timestamp - viz.lastFrameTime) / 1000);
+  const wallDt = clampFrameDelta((timestamp - viz.lastFrameTime) / 1000) || 0.016;
   viz.lastFrameTime = timestamp;
-  const deltaTime = viz.debug.effectiveDelta(rawDelta || 0.016);
+  // Lab time (0 while paused, scaled in slow motion); the camera keeps wall time.
+  const deltaTime = viz.session.clock.frame(wallDt);
 
-  if (timestamp % 500 < 20 && deltaTime > 0) {
-    viz.fps = Math.round(1 / (deltaTime || 0.016));
+  if (timestamp % 500 < 20) {
+    viz.fps = Math.round(1 / wallDt);
     const fpsEl = document.getElementById('fps');
     if (fpsEl) fpsEl.textContent = String(viz.fps);
   }
@@ -155,12 +156,12 @@ export function renderFrame(viz, timestamp) {
 
   const totalParticles = viz._stepSimulation(deltaTime, speed);
 
-  viz._updateHardwareTwin(deltaTime);
+  viz._updateHardwareTwin(wallDt);
 
   const speedValEl = document.getElementById('speedVal');
   if (speedValEl) speedValEl.textContent = speed.toFixed(2) + '×';
 
-  cameraController.updateCamera(deltaTime);
+  cameraController.updateCamera(wallDt);
   const viewProj = cameraController.getViewProjMatrix();
   const cameraPos = viz.camera.camera.position;
 

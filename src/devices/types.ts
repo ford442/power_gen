@@ -231,7 +231,8 @@ export interface VisualizerLike {
    * This frame's session substeps and drive (`LabSession.plantBatch`): the
    * JS plant steps over these, not the frame's `deltaTime`.
    */
-  plantBatch?: { simSteps: readonly number[]; drive: number } | null;
+  plantBatch?: { simSteps: readonly number[]; drive: number; held?: boolean } | null;
+  simClock?: number;
 
   // SEG operator physics + layout
   segOmega?: number;

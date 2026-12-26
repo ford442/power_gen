@@ -109,8 +109,8 @@ async function captureView(page, renderer, view) {
     if (r === 'webgpu') {
       viz.frozenTime = t;
     } else {
-      // WebGL2's own debug pause: dt = 0, and scene time is a plain field.
-      viz.debug.paused = true;
+      // The session clock's pause: lab dt = 0, and scene time is a plain field.
+      viz.session.clock.setPaused(true);
       viz.time = t;
     }
   }, { r: renderer, t: FROZEN_TIME });

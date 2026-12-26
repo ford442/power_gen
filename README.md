@@ -56,6 +56,17 @@ In-tree WebGL2 path for Playwright and no-GPU VMs. **Not** auto-selected when We
 
 `localStorage` webgl2 is **ignored** for default boot (prevents silent fallback). Switch back: `?renderer=webgpu`.
 
+### Pause, rewind and branch (both renderers)
+
+The transport bar under the view pauses, steps, slows to 0.1×, rewinds up to
+five minutes and branches from a past moment ([docs/TIMELINE.md](docs/TIMELINE.md)).
+
+| Key | Action |
+|-----|--------|
+| `Space` | Play / pause (a focused button or slider keeps the key) |
+| `.` | Single step |
+| `[` / `]` | Slower / faster |
+
 ### Debug keys (WebGL2 only)
 
 | Key | Action |
@@ -63,9 +74,6 @@ In-tree WebGL2 path for Playwright and no-GPU VMs. **Not** auto-selected when We
 | `W` | Wireframe overlay |
 | `P` | Cycle particle debug (glow → ID/phase → velocity heat) |
 | `N` | Normal debug coloring |
-| `Space` | Pause / resume simulation |
-| `.` | Single simulation step |
-| `[` / `]` | Slow-motion factor |
 
 ### Agent / CI hooks
 

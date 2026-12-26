@@ -10,7 +10,8 @@
  * maps — exact module membership, not a text grep of minified output. Fails
  * when a module that must load on demand is in that closure: uPlot, the QR
  * library, the analysis panel and spectrum chore, the experiment interpreter /
- * runners / panel, plant snapshots, the classroom recorder and PWA shell, the
+ * runners / panel, plant snapshots, the timeline and its transport bar, the
+ * classroom recorder and PWA shell, the
  * share dialog / .lab.json loader, the embed endpoint and the Circuit Lab
  * (host and wiring view). Prints the
  * closure's size.
@@ -48,6 +49,7 @@ const LAZY = [
   { prefix: 'src/experiments/', why: 'experiment interpreter, runners, panel, reference files' },
   { prefix: 'src/session/lab-snapshot.ts', why: 'plant snapshots — window.lab loads it on first use' },
   { prefix: 'src/session/plant-worker-snapshot.ts', why: 'plant snapshot worker calls' },
+  { prefix: 'src/timeline/', why: 'transport bar and rewind timeline — main.ts imports them after boot (docs/TIMELINE.md)' },
   { prefix: 'src/classroom/', why: 'classroom shell (recorder, PWA register) — main.ts imports it lazily' },
   { prefix: 'src/config/share-dialog.ts', why: 'share dialog' },
   { prefix: 'src/config/lab-file.ts', why: '.lab.json import / export' },

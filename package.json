@@ -65,6 +65,7 @@
     "test:wasm-abi": "node --test scripts/tests/wasm-abi.test.mjs",
     "test:snapshots": "node --test scripts/tests/snapshots.test.mjs",
     "test:twin-snapshot": "node --test scripts/tests/twin-snapshot.test.mjs",
+    "test:timeline": "node --test scripts/tests/timeline.test.mjs scripts/tests/timeline-wasm.test.mjs",
     "test:twin": "node --test scripts/tests/twin.test.mjs",
     "test:plant-worker": "node --test scripts/tests/plant-worker.test.mjs",
     "test:coupling": "node --test scripts/tests/coupling.test.mjs",

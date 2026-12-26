@@ -250,6 +250,8 @@ export class MultiDeviceVisualizer implements VisualizerLike {
   set speedMult(v: number) { this.session.speedMult = v; }
   /** This frame's plant batch — device-update.ts steps the JS plants over it. */
   get plantBatch(): PlantBatch | null { return this.session.plantBatch; }
+  /** Lab seconds (stops while paused): the time base of bench mesh animation. */
+  get simClock(): number { return this.session.clock.elapsed; }
   get segOmega(): number { return this.session.segOmega; }
   set segOmega(v: number) { this.session.segOmega = v; }
   get corona(): number { return this.session.corona; }

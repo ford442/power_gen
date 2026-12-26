@@ -74,6 +74,59 @@ test.describe('SEG WebGL2 smoke', () => {
     expect(plant.latencyFrames).toBe(0);
   });
 
+  test('transport: Space stays with a focused control; pause, step, rewind, resume', async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await gotoWebGL2(page);
+    await waitForEval(page, () => !!window.labTimeline, { timeout: 45_000 });
+    const clock = () => page.evaluate(() => {
+      const c = window.multiVisualizer.session.clock;
+      return { paused: c.paused, elapsed: c.elapsed, rate: c.rate };
+    });
+
+    // A focused button or slider keeps the key: Spin-up starts, nothing pauses.
+    await page.locator('#startBtn').focus();
+    await page.keyboard.press(' ');
+    await waitForEval(page, () => window.segOperator.status !== 'standby');
+    await page.locator('#speedControl').focus();
+    await page.keyboard.press(' ');
+    expect((await clock()).paused).toBe(false);
+
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
+    await page.keyboard.press(' ');
+    const held = await clock();
+    expect(held.paused).toBe(true);
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 1000)));
+    expect((await clock()).elapsed).toBe(held.elapsed);
+
+    await page.keyboard.press('.');
+    await waitForEval(page, () => window.multiVisualizer.session.clock.stepping === false);
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 1000)));
+    expect((await clock()).elapsed - held.elapsed).toBeCloseTo(1 / 60, 9);
+
+    await page.keyboard.press('[');
+    expect((await clock()).rate).toBe(0.5);
+    await page.keyboard.press(']');
+    await page.keyboard.press(' ');
+
+    await waitForEval(page, () => {
+      const t = window.labTimeline.status();
+      return t.end - t.start > 4;
+    }, { timeout: 90_000 });
+    await page.locator('#transportScrub').evaluate((el) => {
+      /** @type {HTMLInputElement} */ (el).value = '-3';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const rewound = await page.evaluate(() => window.labTimeline.status());
+    expect(rewound.end - rewound.at).toBeGreaterThan(2.8);
+    expect((await clock()).paused).toBe(true);
+    await expect(page.locator('#transportResume')).toBeVisible();
+
+    await page.locator('#transportResume').click();
+    expect((await clock()).paused).toBe(false);
+    expect(await page.evaluate(() => window.labTimeline.status().at)).toBeNull();
+    expect(errors.pageErrors).toEqual([]);
+  });
+
   test("setMode('seg') focuses SEG view", async ({ page }) => {
     trackPageErrors(page);
     await gotoWebGL2(page);

@@ -532,6 +532,7 @@ switch; `#device-readout` is named `"<bench> readout"`.
 |--------|------|
 | `src/main.ts` | Renderer bootstrap, window control API, WASM badge, operator/diagram init |
 | `src/session/lab-session.ts` | Shared lab host: operator, WASM plant, mode, energy network, twin, telemetry |
+| `src/session/session-clock.ts` + `src/timeline/*` | Pause / step / slow motion (both renderers; a backend simulates on `session.clock.frame(wallDt)`, only the camera keeps wall time). Lazy chunk: rewind ring buffer, branch with ghost trace, transport bar — [`TIMELINE.md`](./TIMELINE.md) |
 | `src/frame-clock.ts` | `onFrame(fn, { hz, signal })` — the one clock UI panels repaint on, ticked by `LabSession.publishFrame`. New panels subscribe here (and unsubscribe when hidden) instead of running their own `requestAnimationFrame` loop |
 | `src/multi-device-visualizer.ts` | WebGPU backend: devices, pipes, bloom, frame encode, glTF |
 | `src/visualizer/*.ts` | Named WebGPU collaborators (not prototype mixins) |
@@ -706,6 +707,7 @@ Manual / agent checks:
 | [`CIRCUIT.md`](./CIRCUIT.md) | Circuit Lab: teacher links, wiring view, elements, bench ports, energy books, `circuit.*` experiment keys, SPICE, limits ([ADR-0018](./adr/0018-circuit-lab.md)) |
 | [`EXPERIMENTS.md`](./EXPERIMENTS.md) | Scripted experiments: format, knobs, live vs offline clock, sweeps, tour `run`, reference experiments |
 | [`FLUIDS.md`](./FLUIDS.md) | Fluid and thermal benches: what is solved vs drawn, units and scale, limits (MHD Hartmann profile so far) |
+| [`TIMELINE.md`](./TIMELINE.md) | Pause / step / slow motion, rewind up to 300 s, branch from a past moment; what is not recorded |
 | [`SNAPSHOTS.md`](./SNAPSHOTS.md) | Plant snapshots: `state` blocks, `plantSave` / `plantLoad`, `window.lab.captureSnapshot`, replay take-over |
 | [`LIGHTING_RIG.md`](./LIGHTING_RIG.md) | Lighting looks + post quality gates |
 | [`GLTF_ASSETS.md`](./GLTF_ASSETS.md) | SceneNode + glTF CAD props |

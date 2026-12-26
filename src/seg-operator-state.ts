@@ -229,7 +229,8 @@ export class SEGOperatorState {
       const target = 85 + (rotationSpeed / 100) * 10;
       this._efficiency += (target - this._efficiency) * deltaTime * 2;
       this._efficiency = Math.max(80, Math.min(95, this._efficiency));
-    } else {
+    } else if (deltaTime > 0) {
+      // Per published frame, but not while time is stopped (paused, dt 0).
       this._efficiency = rotationSpeed > 0.5 ? this._efficiency * 0.98 : 0;
     }
 

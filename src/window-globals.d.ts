@@ -412,6 +412,9 @@ declare global {
     SEG_TAA_ENABLED?: boolean;
     SEG_LAYOUT_PRESET?: string;
 
+    /** Rewind timeline (src/timeline/), once its chunk has loaded — for e2e hooks. */
+    labTimeline?: import('./timeline/timeline').Timeline;
+
     /** WASM physics bridge singleton (seg-physics-bridge). */
     segWasm?: unknown;
     /** WebGL2 fallback debug toggles (renderers/webgl2/debug-controls.js) for Playwright hooks. */
