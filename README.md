@@ -29,14 +29,14 @@ Default boot **requires WebGPU**. GPU-less / agent path (explicit opt-in): [open
 - **Plant models (honest fidelity):** SEG and Heron/Kelvin/solar lead; the Peltier bench is a resolved 1-D thermoelectric cooler and the MHD duct draws the analytic Hartmann profile (docs/FLUIDS.md); Quanta plugins (maglev, homopolar, Halbach, pulse-coil, transformer) vary — transformer has a WASM coupled-inductor ODE (`?wasmPhysics=1`) plus JS phasor fallback; see [`docs/AGENTS.md`](docs/AGENTS.md) device table
 - Interactive orbital camera (drag to rotate, scroll to zoom)
 
+- **SEG Explainer** — [guided tour](docs/SEG_EXPLAINER.md), B-field experiments, classroom mode; the whole lab setup travels in a `#lab2=` link
+
+See the [Device Gallery](docs/DEVICE_GALLERY.md) for all 18 benches, with screenshots and literature links.
+
 ## Future Plans
-- **Quanta Magnetics catalog (shipped):** [Magnetic Levitation](docs/DEVICE_GALLERY.md#maglev), [Homopolar Generator](docs/DEVICE_GALLERY.md#homopolar), [Halbach field visualizer](docs/DEVICE_GALLERY.md#halbach-viz), [pulse-coil](docs/DEVICE_GALLERY.md#pulse-coil), [Mutual Induction / transformer](docs/DEVICE_GALLERY.md#transformer) — see gallery for literature and screenshots
-- Further classroom apparatus candidates (Quanta product twins) only when a fidelity pass is scoped; Van de Graaff, the Hall bench, the [Lorentz rail sled](docs/DEVICE_GALLERY.md#lorentz-sled), the [Thomson jumping ring](docs/DEVICE_GALLERY.md#jumping-ring) and the [Lenz drop tube](docs/DEVICE_GALLERY.md#drop-tube) have shipped
-- Hardware bridge hooks for Quanta product twins when specs are available
-
-**SEG Explainer** (shipped): [guided tour](docs/SEG_EXPLAINER.md), B-field experiments, shareable `#lab=` URLs, classroom mode — sidebar **SEG Learning**.
-
-See the [Device Gallery](docs/DEVICE_GALLERY.md) for screenshots and literature links.
+- Artist CAD in place of the generated placeholder GLBs ([GLTF_ASSETS.md](docs/GLTF_ASSETS.md))
+- Hardware bridge hooks for Quanta product twins, once specs are available
+- More classroom apparatus, one scoped fidelity pass at a time ([how to add a bench](docs/AGENTS.md#add-a-bench))
 
 ## Browser Support
 - **WebGPU (default, required):** Chrome/Edge 113+ with WebGPU enabled. HTTPS or localhost. Probe fail → **hard-fail** UI (`window.webgpuProbe`); **no** automatic WebGL2.
