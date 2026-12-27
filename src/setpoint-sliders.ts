@@ -41,12 +41,12 @@ export function readSetpoint(sp: DeviceSetpoint, w: WindowLike = window as unkno
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
-/** What the slider should show: the pinned value, else the live plant value. */
+/** What the slider should show: the pinned value, else the live plant value, else the plan's own (`auto`). */
 export function displaySetpoint(sp: DeviceSetpoint, w: WindowLike = window as unknown as WindowLike): number | null {
   const set = readSetpoint(sp, w);
   if (set != null) return set;
   const live = sp.liveKey ? physicsOf(sp, w)?.[sp.liveKey] : undefined;
-  return typeof live === 'number' && Number.isFinite(live) ? live : null;
+  return typeof live === 'number' && Number.isFinite(live) ? live : sp.auto ?? null;
 }
 
 /**
@@ -84,6 +84,8 @@ function fmt(sp: DeviceSetpoint, v: number): string {
 function buildRow(sp: DeviceSetpoint): HTMLElement {
   const row = document.createElement('div');
   row.dataset.setpoint = sp.id;
+  // Shown only while that link is on (seg-overlays.css).
+  if (sp.link) row.dataset.setpointLink = sp.link;
 
   const sliderRow = document.createElement('div');
   sliderRow.className = 'slider-row';
@@ -147,7 +149,9 @@ function syncReleaseState(sp: DeviceSetpoint): void {
   const pinned = readSetpoint(sp) != null;
   const source = document.getElementById(`${sp.id}Source`);
   if (source) {
-    source.textContent = pinned ? 'Source: pinned by this slider' : 'Source: plant (follows the drive slider)';
+    source.textContent = pinned
+      ? 'Source: pinned by this slider'
+      : sp.link ? 'Source: Auto' : 'Source: plant (follows the drive slider)';
     source.dataset.coupled = pinned ? 'true' : 'false';
   }
   const btn = document.getElementById(`${sp.id}Release`) as HTMLButtonElement | null;
@@ -160,7 +164,11 @@ export function paintSetpoint(sp: DeviceSetpoint): void {
   const value = document.getElementById(`${sp.id}Value`);
   if (!input || !value || document.activeElement === input) return;
   const v = displaySetpoint(sp);
-  if (v == null) return;
+  if (v == null) {
+    // Auto is not a number here ("Charge from": as soon as it is home).
+    if (sp.link) { value.textContent = 'Auto'; syncReleaseState(sp); }
+    return;
+  }
   // A coupled slider is owned by syncFieldCouplingUI (it shows the bus value).
   if (input.disabled) return;
   const s = String(v);

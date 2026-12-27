@@ -255,6 +255,24 @@
     }
     #chargeCouplingSource[data-coupled="true"] { color: #fe9; }
 
+    /* Home ↔ scooter link (ADR-0023) — named in every view while it is on. */
+    #homeMobilityDisclaimer {
+      max-width: min(92vw, 640px);
+      width: fit-content;
+      padding: 6px 14px;
+      border-radius: 6px;
+      background: rgba(0, 12, 24, 0.88);
+      border: 1px solid #4f8;
+      color: #9fc;
+      font-size: 0.7rem;
+      text-align: center;
+      pointer-events: none;
+      display: none;
+    }
+    body.home-mobility #homeMobilityDisclaimer { display: block; }
+    /* Sliders that only act on a linked bench (catalog setpoint `link`). */
+    body:not(.home-mobility) [data-setpoint-link="homeMobility"] { display: none; }
+
     #hw-twin-badge {
       display: inline-flex;
       align-items: center;

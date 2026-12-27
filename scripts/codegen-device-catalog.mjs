@@ -44,6 +44,8 @@ const TELEMETRY_HUB = join(ROOT, 'src', 'telemetry-hub.ts');
 const APPLY_WASM_PLANT = join(ROOT, 'src', 'session', 'apply-wasm-plant.ts');
 const TELEMETRY_SCHEMA = join(ROOT, 'src', 'telemetry', 'telemetry-schema.ts');
 const DEVICE_PHYSICS = join(ROOT, 'src', 'renderers', 'shared', 'device-physics.ts');
+/** The home ↔ scooter link's part of DevicePhysicsState (ADR-0023). */
+const LINK_PHYSICS = join(ROOT, 'src', 'renderers', 'shared', 'home-mobility-state.ts');
 const FIELD_BUILDERS = join(ROOT, 'src', 'physics', 'field-builders.ts');
 const FIELD_SHADER_OUT = join(ROOT, 'src', 'shaders', 'generated', 'field-sources.wgsl');
 
@@ -175,10 +177,11 @@ function validateSetpoints(devices) {
       if (typeof sp.unit !== 'string') errors.push(`${where}: unit required (use "" for dimensionless)`);
       if (!Number.isInteger(sp.digits) || sp.digits < 0 || sp.digits > 6) errors.push(`${where}: digits must be 0..6`);
       if (typeof sp.stateKey !== 'string' || !sp.stateKey) errors.push(`${where}: stateKey required`);
-      for (const opt of ['liveKey', 'api', 'note']) {
+      for (const opt of ['liveKey', 'api', 'note', 'link']) {
         if (sp[opt] != null && (typeof sp[opt] !== 'string' || !sp[opt])) errors.push(`${where}: ${opt} must be a non-empty string`);
       }
       if (sp.releasable != null && typeof sp.releasable !== 'boolean') errors.push(`${where}: releasable must be boolean`);
+      if (sp.auto != null && !Number.isFinite(sp.auto)) errors.push(`${where}: auto must be a finite number`);
     }
   }
   return errors;
@@ -198,6 +201,10 @@ function validateSetpoints(devices) {
  * order is the wire order on both sides. `type` (default number) says how a
  * non-number value becomes a float: bool → 0/1, enum → index into `values`,
  * nullable → -1 for null on the TS side and `cppNull` (default -1) in C++.
+ * `linkFields` are the same rows for state only a JS session bus uses
+ * (src/mobility/, ADR-0023): saved, restored and rewound like the rest, but
+ * TS-only, so they stay out of PLANT_STATE_LAYOUT_HASH — that hash guards the
+ * C++ float vectors, and a field no C++ plant has must not invalidate them.
  * The list has to cover every field a step reads before it writes, or a
  * restored plant diverges — `npm run test:snapshots` is what proves it.
  */
@@ -209,7 +216,7 @@ function validateState(devices) {
   const errors = [];
   let physicsText;
   try {
-    physicsText = readFileSync(DEVICE_PHYSICS, 'utf8');
+    physicsText = readFileSync(DEVICE_PHYSICS, 'utf8') + readFileSync(LINK_PHYSICS, 'utf8');
   } catch (e) {
     return [`state key check: ${e.message}`];
   }
@@ -220,13 +227,17 @@ function validateState(devices) {
       continue;
     }
     const wasm = d.wasmMode != null;
+    if (s.linkFields != null && (!Array.isArray(s.linkFields) || s.linkFields.some((f) => f.key == null || f.cpp != null))) {
+      errors.push(`${d.id}: state.linkFields must be an array of TS-only fields (a key, no cpp)`);
+      continue;
+    }
     if (s.plant != null && (typeof s.plant !== 'string' || !/^_[a-z]\w*$/.test(s.plant))) {
       errors.push(`${d.id}: state.plant must be a SEGSimulator member name like "_heron", or null`);
     }
     if (!wasm && s.plant != null) errors.push(`${d.id}: state.plant set on a JS-only device (wasmMode null)`);
     const keys = new Set();
     const cpps = new Set();
-    for (const [i, f] of s.fields.entries()) {
+    for (const [i, f] of [...s.fields, ...(s.linkFields ?? [])].entries()) {
       const where = `${d.id}.state.fields[${i}]`;
       const hasKey = f.key != null;
       const hasCpp = f.cpp != null;
@@ -286,7 +297,8 @@ function fnv1a32(text) {
  */
 function stateLayout(devices) {
   const rows = devices.map((d) => {
-    const fields = d.state.fields.map((f) => ({
+    const linkKeys = new Set((d.state.linkFields ?? []).map((f) => f.key));
+    const fields = [...d.state.fields, ...(d.state.linkFields ?? [])].map((f) => ({
       key: f.key ?? null,
       cpp: f.cpp ?? null,
       type: f.type ?? 'number',
@@ -304,11 +316,11 @@ function stateLayout(devices) {
         cppSize += f.count;
       }
     }
-    return { id: d.id, wasmMode: d.wasmMode, plant: d.state.plant ?? null, clearOnLoad: d.state.clearOnLoad ?? [], fields, cppSize };
+    return { id: d.id, wasmMode: d.wasmMode, plant: d.state.plant ?? null, clearOnLoad: d.state.clearOnLoad ?? [], fields, linkKeys, cppSize };
   });
   const canonical = JSON.stringify({
     prefix: STATE_CPP_PREFIX.map((f) => f.cpp),
-    devices: rows.map((r) => [r.id, r.wasmMode, r.plant, r.fields.map((f) => [f.key, f.cpp, f.type, f.values, f.count, f.cppNull])]),
+    devices: rows.map((r) => [r.id, r.wasmMode, r.plant, r.fields.filter((f) => !r.linkKeys.has(f.key)).map((f) => [f.key, f.cpp, f.type, f.values, f.count, f.cppNull])]),
   });
   return { rows, hash: fnv1a32(canonical) };
 }
@@ -482,7 +494,7 @@ export interface DeviceStateLayout {
 /** C++ vector indices every mode saves first: [simulator time, drive setpoint]. */
 export const PLANT_STATE_PREFIX = { time: 0, drive: 1, length: ${STATE_CPP_PREFIX.length} } as const;
 
-/** FNV-1a of every state block — \`PLANT_STATE_LAYOUT_HASH\` in generated/plant-state.h. */
+/** FNV-1a of every state block but its \`linkFields\` — \`PLANT_STATE_LAYOUT_HASH\` in generated/plant-state.h. */
 export const PLANT_STATE_LAYOUT_HASH = 0x${hash.toString(16).padStart(8, '0')};
 
 /**
@@ -531,6 +543,7 @@ function validateTelemetryMeta(devices) {
       if (m.scale != null && (typeof m.scale !== 'number' || !Number.isFinite(m.scale))) {
         errors.push(`${d.id}.${key}: telemetry.scale must be a finite number`);
       }
+      if (m.exportOnly != null && typeof m.exportOnly !== 'boolean') errors.push(`${d.id}.${key}: telemetry.exportOnly must be boolean`);
       if (m.format != null && !TELEMETRY_FORMATS.has(m.format)) {
         errors.push(`${d.id}.${key}: telemetry.format must be one of ${[...TELEMETRY_FORMATS].map((f) => `"${f}"`).join(', ')}`);
       }
@@ -768,6 +781,7 @@ function emitTs(data, devices, reserved, wasmCount) {
       ];
       if (m.scale != null) parts.push(`scale: ${m.scale}`);
       if (m.format) parts.push(`format: '${m.format}' as TelemetryValueFormat`);
+      if (m.exportOnly) parts.push('exportOnly: true');
       return `      ${JSON.stringify(k)}: { ${parts.join(', ')} }`;
     }).join(',\n');
     const chrome = d.chrome
@@ -810,6 +824,8 @@ ${meta},
     if (sp.liveKey) parts.push(`liveKey: '${sp.liveKey}'`);
     if (sp.api) parts.push(`api: '${sp.api}'`);
     if (sp.releasable) parts.push('releasable: true');
+    if (sp.auto != null) parts.push(`auto: ${sp.auto}`);
+    if (sp.link) parts.push(`link: '${sp.link}'`);
     if (sp.note) parts.push(`note: ${JSON.stringify(sp.note)}`);
     return `  { ${parts.join(', ')} }`;
   })).join(',\n');
@@ -821,6 +837,7 @@ ${meta},
       return `  { deviceId: '${d.id}', key: '${k}', column: '${snakeCase(k)}', label: ${JSON.stringify(m.label)}, unit: ${JSON.stringify(m.unit)}, digits: ${m.digits}`
         + (m.scale != null ? `, scale: ${m.scale}` : '')
         + (m.format ? `, format: '${m.format}'` : '')
+        + (m.exportOnly ? ', exportOnly: true' : '')
         + ' }';
     })
   ).join(',\n');
@@ -846,6 +863,8 @@ export interface TelemetryFieldMeta {
   /** Multiply the raw hub value before formatting (e.g. 0–1 → %). */
   scale?: number;
   format?: TelemetryValueFormat;
+  /** In the CSV / JSON export, replay and analysis, but not among the focused bench's readouts. */
+  exportOnly?: boolean;
 }
 
 /** Operator-chrome metadata for a device's mode button (index.html has none hand-listed). */
@@ -899,6 +918,10 @@ export interface DeviceSetpoint {
   api?: string;
   /** Show a release control that hands the quantity back to the plant. */
   releasable?: boolean;
+  /** Only means something while this session bus is on (\`homeMobility\`). */
+  link?: string;
+  /** What Auto means when it is a fixed value no plant key shows. */
+  auto?: number;
   note?: string;
 }
 
@@ -927,7 +950,7 @@ ${fieldRows},
 
 const FIELDS_BY_DEVICE: Record<string, DeviceTelemetryField[]> = {};
 for (const f of DEVICE_TELEMETRY_FIELDS) {
-  (FIELDS_BY_DEVICE[f.deviceId] ||= []).push(f);
+  if (!f.exportOnly) (FIELDS_BY_DEVICE[f.deviceId] ||= []).push(f);
 }
 
 export const TELEMETRY_FIELD_BY_COLUMN: Record<string, DeviceTelemetryField> =
@@ -937,7 +960,7 @@ export const TELEMETRY_FIELD_BY_COLUMN: Record<string, DeviceTelemetryField> =
 export const TELEMETRY_CSV_DEVICE_COLUMNS: readonly string[] =
   DEVICE_TELEMETRY_FIELDS.map((f) => f.column);
 
-/** Snap-backed telemetry fields for one device id ([] for seg / unknown ids). */
+/** The readouts a focused device shows ([] for seg / unknown ids; export-only keys are left to the CSV). */
 export function telemetryFieldsForDevice(id: string): readonly DeviceTelemetryField[] {
   return FIELDS_BY_DEVICE[id] || [];
 }

@@ -56,6 +56,7 @@ const LAZY = [
   { prefix: 'src/embed/', why: 'embed endpoint / teacher console — installed only under ?embed=1 / ?teacher=1' },
   { prefix: 'src/circuit/', why: 'Circuit Lab host, netlist compiler, ports, SPICE — loaded by ?circuit= / the Circuit button (#256)' },
   { prefix: 'src/circuit-ui/', why: 'Circuit Lab wiring view, schematic, scope' },
+  { prefix: 'src/mobility/', allow: ['src/mobility/entry.ts'], why: 'home and scooter link: bus, controls, Sankey panel, challenge — entry.ts imports it when the benches are linked (ADR-0023)' },
   { prefix: 'src/audio/', allow: ['src/audio/lab-audio-off.ts'], why: 'lab sonification — main.ts imports audio/lab-audio-boot.ts lazily, and only under ?audio=1; lab-audio-off.ts is the inert window.labAudio stub every other boot gets (#281)' },
   {
     prefix: 'src/debug-panel',

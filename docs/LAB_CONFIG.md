@@ -76,8 +76,8 @@ JSON = { "v": 2, "s": "<schema hash>", "c": { …non-default share fields… } }
 ```
 
 Only fields with `"share": true` travel: seed, WASM backend, prototype, lab
-mode, focused bench, layouts, look, frame, the three coupling buses, Halbach
-linear, drive/field/B×, classroom, highlight, tour + step, pinned setpoints, an
+mode, focused bench, layouts, look, frame, the four coupling buses, Halbach
+linear, the linked home ↔ scooter day, drive/field/B×, classroom, highlight, tour + step, pinned setpoints, an
 experiment id and a Circuit Lab netlist. An example circuit travels as its id
 until it is edited, then as the whole document (a few hundred characters
 compressed; [`CIRCUIT.md`](./CIRCUIT.md)). A link cannot choose the renderer

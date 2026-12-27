@@ -90,8 +90,8 @@ Client-side **multi-device physics lab**: real-time visualization of research ap
 | `lorentz-sled` | Quanta Lorentz rail sled (plugin) | Lumped R–L + back-EMF + `F = I ℓ × B` vs friction (`?wasmPhysics=1`, `SimMode=11`) + JS fallback mirroring it; no FEM, no contact physics, no projectile — an educational rail motor, **not a railgun design tool** — [`DEVICE_GALLERY.md`](./DEVICE_GALLERY.md#lorentz-sled) |
 | `jumping-ring` | Quanta Thomson jumping ring (plugin) | Coupled L–M(h) RK4 ODE with ring mass/gravity (`?wasmPhysics=1`, `SimMode=12`) + JS fallback mirroring it; Lenz's law as motion. No eddy-current FEM, no projectile, and **no thermal state at all** — the ring never heats or melts — not an induction-furnace or launcher model — [`DEVICE_GALLERY.md`](./DEVICE_GALLERY.md#jumping-ring) |
 | `drop-tube` | Quanta Lenz drop tube (plugin) | Algebraic eddy drag on a point dipole in a thin-walled tube, `v_t = m·g/k`, stepped exactly; **JS plant only** (`wasmMode: null`) with a σ setpoint slider; Lenz's law as braking. No field solver, no skin depth, **no thermal state** — not a brake-design tool or launcher — [`DEVICE_GALLERY.md`](./DEVICE_GALLERY.md#drop-tube) |
-| `home-solar` | Home solar + battery (plugin) | Residential PV → inverter → LFP pack → house, grid as slack, over a 2-minute day: clear-sky sun × clarity (drive), NOCT panel temperature, flat inverter η, OCV(SoC) + R pack; **JS plant only** (`wasmMode: null`) with a House-load setpoint slider. Energy pipes + packet particles (mode 17). Not a sizing tool. |
-| `e-scooter` | E-scooter energy system (plugin) | Hub motor (BLDC as a DC equivalent) with current-, voltage- and charge-limited regen, friction brake for the rest, NMC pack (OCV(SoC) + R) with lumped pack / winding / disc temperatures, deck solar, and pluggable extra generators (canopy, stem turbine, regen wheel, crank, range extender — `e-scooter-generators.ts`); **JS plant only** (`wasmMode: null`), real time; Rider / Sun / Extra generator setpoints. Packet particles (mode 18). Not a design tool — [`DEVICE_GALLERY.md`](./DEVICE_GALLERY.md#e-scooter) |
+| `home-solar` | Home solar + battery (plugin) | Residential PV → inverter → LFP pack → house, grid as slack, over a 2-minute day: clear-sky sun × clarity (drive), NOCT panel temperature, flat inverter η, OCV(SoC) + R pack; **JS plant only** (`wasmMode: null`) with a House-load setpoint slider. `?homeMobility=1` lets the e-scooter charge from its AC bus (ADR-0023). Energy pipes + packet particles (mode 17). Not a sizing tool. |
+| `e-scooter` | E-scooter energy system (plugin) | Hub motor (BLDC as a DC equivalent) with current-, voltage- and charge-limited regen, friction brake for the rest, NMC pack (OCV(SoC) + R) with lumped pack / winding / disc temperatures, deck solar, and pluggable extra generators (canopy, stem turbine, regen wheel, crank, range extender — `e-scooter-generators.ts`); **JS plant only** (`wasmMode: null`), real time (on the house's compressed clock while linked, `?homeMobility=1`); Rider / Sun / Extra generator setpoints, plus four commute ones while linked. Packet particles (mode 18). Not a design tool — [`DEVICE_GALLERY.md`](./DEVICE_GALLERY.md#e-scooter) |
 
 Dashboard overview can enable **all** registered sim devices (typically 6 core + plugins). Particle budgets and mesh detail are **not** equal across devices — auto-quality and view LOD scale further. Do not document “full physical fidelity on every device.”
 
@@ -405,6 +405,7 @@ in `src/`.
 | `energyCoupling` | `1` \| `0` | off (visual-only pipes) | `seg-energy-coupling` | yes | Clamp overview pipe flow by simulated lab power budget (`EnergyNetwork`). The pipe graph itself is `physics/coupling.json` → `generated/lab-coupling.{ts,h}` (ADR-0013 rider). |
 | `fieldCoupling` | `1` \| `0` | off (local bench B) | `seg-field-coupling` | yes | Feed a source device's simulated **B** estimate into a destination plant (`FieldNetwork`: `halbach-viz`→`hall`, `homopolar`→`hall` while Halbach is off, `mhd`→`lorentz-sled`), clamped to the destination's catalog range — ADR-0011. One live source per destination. Deliberately a **separate** switch from `energyCoupling`: one toggle cannot honestly claim both watts and tesla are live. |
 | `chargeCoupling` | `1` \| `0` | off (isolated bench voltages) | `seg-charge-coupling` | yes | Seed the Kelvin inductor with the Van de Graaff sphere's potential at the bench, `V·r/d`, clamped to Kelvin's breakdown (`ChargeNetwork`: `vdg`→`kelvin`) — ADR-0013. A **third** separate switch: never implied by, and never implies, `fieldCoupling` or `energyCoupling`. Not a Laplace solve, not calibrated kilovolts. |
+| `homeMobility` | `1` \| `0` | off (isolated benches) | `seg-home-mobility` | yes | Link `home-solar` and `e-scooter` on one simulated clock: the scooter charges from the house's AC bus and rides a daily 20 km commute, with a live Sankey, a kWh ledger and the no-grid challenge (`MobilityNetwork`) — ADR-0023. A **fourth** separate switch, and the only one that transfers energy between plants; it reads none of the illustrative benches. Simulated, not metrology. |
 | `replay` | `1` \| `0` | off | — | — | Show the telemetry replay scrubber (load `.seg-replay.json` / CSV; plant step bypassed until you take over from a snapshot keyframe). |
 | `fdtd` | `1` \| `0` | on | — | — | `0` kills the 2D wave slice (WebGPU panel **and** the WebGL2 micro-grid readout) — ADR-0010. |
 | `fdtdMaterials` | `1` \| `0` | on | — | — | μ_r armature + copper turns in the wave slice. `0` reverts to the ADR-0010 vacuum kernel, for a side-by-side comparison — ADR-0012. |
@@ -440,6 +441,7 @@ in `src/`.
 | `tour` | `1` \| `0` | unset | Play the focused bench's guided tour. |
 | `tourStep` | `0`–`999` | unset | Tour step to open on. |
 | `setpoints` | `{ <setpoint id>: value }` | none (plants free-run) | Pinned catalog setpoints (`physics/devices.json` `setpoints[]`), clamped to each setpoint's range. |
+| `homeMobilityState` | `hm1;…` the linked day | a fresh day | Where the linked home ↔ scooter day was when the link was copied: hour, both states of charge, the leg, the ledger and the challenge. Only with `homeMobility`; the commute sliders travel in `setpoints` — [`adr/0023-home-mobility-transfer.md`](./adr/0023-home-mobility-transfer.md). |
 
 **Share links v2:** `#lab2=` + base64url(`deflate-raw`(JSON of the non-default
 share fields)), native `CompressionStream` (an uncompressed `j` codec where
@@ -492,7 +494,8 @@ the DOM stem `<id>Slider` / `<id>Value` / `<id>Source`), `label`, `min`, `max`,
 `step`, `unit`, `digits`, `stateKey`; optional `api` (an existing `window`
 function that owns the write, e.g. `setLorentzFieldT`), `liveKey` (what the
 slider shows while unpinned), `releasable` (adds an **Auto** button that hands the
-quantity back to the plant) and `note`. A slider only *writes* — `api(value)` or
+quantity back to the plant), `auto` (the value the plant uses while unpinned),
+`link` (a LabConfig flag: the slider shows only while that link is on) and `note`. A slider only *writes* — `api(value)` or
 `physicsState[stateKey] = value` — and the plant clock reads it next step.
 START/STOP/drive are session-level and are not generated. The shipped three:
 Lorentz B (`setLorentzFieldT`, local setpoint), Halbach **N** (pins N; the drive
@@ -613,6 +616,7 @@ npm run wasm:native   # g++ smoke test, no Emscripten
 npm run wasm:native:san  # sim_core_test under ASan + UBSan (skips if no sanitizer runtime)
 npm run test:plant-worker # LabSession ⇄ plant worker contract (Node worker_threads)
 npm run test:coupling     # field / charge / energy-graph buses (ADR-0011, ADR-0013)
+npm run test:home-mobility # home ↔ scooter transfer: a full day conserves energy, rewind / snapshot / link / CSV (ADR-0023)
 npm run wasm:build    # scripts/build-wasm.sh
 ```
 

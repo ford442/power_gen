@@ -293,6 +293,36 @@ telemetryHub.getSnapshot().chargeNetwork
 // }
 ```
 
+## Home and scooter link (energy, one pair)
+
+The fourth bus, on its own switch: `?homeMobility=1` (or `localStorage
+seg-home-mobility`, or **Home and scooter** in the operator panel).
+`MobilityNetwork` (`src/mobility/network.ts`, a lazy chunk) is the only one that
+**transfers** energy: the scooter's charger is part of the home bench's load, and
+the same energy, less 10 % charger loss, reaches the scooter's pack — ADR-0023.
+
+| Mode | Behavior |
+|------|----------|
+| **Isolated** (default) | Both benches run alone, each on its own clock (720 × and real time). |
+| **Linked** | One clock for both: 720 × parked, 120 × riding. The scooter commutes 2 × 10 km a day and charges at home (4 A, then 54.6 V). PV and battery serve the house and the charger first; the grid covers the rest. |
+
+Running totals since the ledger started are plant state and CSV columns
+(`exportOnly`: exported, replayed and analysed, but not among the focused bench's
+readouts):
+
+| Bench | Totals, kWh |
+|-------|-------------|
+| `home-solar` | `homeLedgerPv{House,Battery,Grid,Scooter}Kwh`, `homeLedgerBattery{House,Scooter}Kwh`, `homeLedgerGrid{House,Scooter}Kwh` |
+| `e-scooter` | `scooterLedger{Charger,Deck,Generator,Regen,Road,Heat}Kwh`, and `scooterLedgerKm` (km) |
+
+The two live powers are `homeSolarScooterW` (AC, at the wall) and
+`scooterChargerW` (DC, at the pack). House and charger flows balance to
+1 × 10⁻⁹ kWh over a day, the scooter to 0.2 % (`npm run test:home-mobility`).
+
+**Important:** simulated, not metrology. The split between house and charger is a
+convention (each source is shared in proportion to the draw), and no other bench
+feeds the link.
+
 ## Export & replay (P2)
 
 Ring-buffer sampling lives on `telemetryHub.sampler` (1–60 Hz). UI: left sidebar **Telemetry Export**.

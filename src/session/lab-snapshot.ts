@@ -183,6 +183,14 @@ export async function restoreLabSnapshot(input: unknown): Promise<boolean> {
     else session.setMode(view);
   }
 
+  // The home ↔ scooter link is plant state (ADR-0023), so its bus follows the
+  // snapshot. Switched first: linking and unlinking both write to the plants.
+  if (snap.devices['home-solar']) {
+    // A nullable key is saved as −1 for null.
+    const linked = Number(snap.devices['home-solar'].homeSolarClockScale ?? -1) > 0;
+    await window.setHomeMobility?.(linked, { remember: false });
+  }
+
   // Drop anything stepped from the pre-restore state.
   segOperator.epoch++;
   session.plantWorker?.cancel();

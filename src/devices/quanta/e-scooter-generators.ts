@@ -60,6 +60,8 @@ export interface ScooterGenerator {
   extraMassKg: number;
   /** Added to the drag area Cd·A, m². */
   extraCdA: number;
+  /** Still generates with the scooter parked and switched off (sunlight). */
+  worksParked?: boolean;
   step(ctx: ScooterGeneratorContext, mem: ScooterGeneratorMemory): ScooterGeneratorOutput;
 }
 
@@ -104,6 +106,7 @@ const GENERATORS: ScooterGenerator[] = [
     label: 'Solar canopy',
     extraMassKg: 3,
     extraCdA: 0.15,
+    worksParked: true,
     // Sunlight. 0.4 m² over the rider; the extra frontal area costs more than it gives above ≈ 15 km/h.
     step: (c) => {
       const dcW = c.irradianceWm2 * CANOPY.areaM2 * CANOPY.efficiency;

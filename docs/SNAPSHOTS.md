@@ -122,7 +122,13 @@ arrays). `type` defaults to `number`; `bool`, `enum` (`values`) and `nullable`
 (`cppNull`) say how to encode it. `clearOnLoad` lists derived geometry the next
 step rebuilds (Halbach field lines). `npm run codegen:catalog` validates the
 block (unique keys / paths, keys that exist on `DevicePhysicsState`, shapes)
-and emits:
+and emits the files in the table below.
+
+**`linkFields`** beside `fields` holds the same rows for state that only a
+TypeScript session bus uses (the home ↔ scooter link, ADR-0023). They are saved,
+rewound and restored like `fields`, but are left out of the layout hash, so adding
+one does not make the shipped WASM refuse snapshots. A row with a `cpp` path is an
+error there. Restoring a snapshot also switches that link to match how it was saved.
 
 | Output | What |
 |--------|------|
@@ -131,8 +137,8 @@ and emits:
 | `generated/plant-state-impl.h` | `SEGSimulator::plantStateSize / plantSave / plantLoad` (compiled by `cpp/src/plant/plant_state.cpp`) |
 | `docs/MODE_MATRIX.md` | the *Snapshot state* table |
 
-The layout hash is FNV-1a over the canonical JSON of every `state` block, so
-**any** layout change — a field added, reordered, retyped — changes it.
+The layout hash is FNV-1a over the canonical JSON of every `state` block without
+its `linkFields`, so any other layout change — a field added, reordered, retyped — changes it.
 
 ## C++ / WASM
 

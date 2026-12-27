@@ -736,6 +736,9 @@ cyan AC; their glow and the packet particles (`posHomeSolar` /
 part-load curves, real weather, latitude or season, pack temperature, ageing.
 An energy-balance teaching model, not a sizing tool. Tests: `npm run test:home-solar`.
 
+**Linked to the e-scooter** (`?homeMobility=1`, off by default): see
+[Home and scooter](#home-and-scooter).
+
 ## e-scooter
 
 **E-Scooter Energy System** — `?` → *E-Scooter* in the device list (`shaderMode` 18, `wasmMode: null`).
@@ -803,6 +806,25 @@ capacity, wind. Real time, so one ride loop moves SoC by a fraction of a
 percent and the pack warms slowly. Not a design tool.
 Tests: `npm run test:e-scooter`.
 
+## Home and scooter
+
+`?homeMobility=1`, or **Home and scooter** in the operator panel — one system out of
+the two benches above ([ADR-0023](./adr/0023-home-mobility-transfer.md)). Off by
+default; either bench alone is unchanged.
+
+- **Park & charge** brings the scooter home and plugs it in: 4 A, then 54.6 V, at
+  90 % from the wall. The house load includes the draw; PV and battery serve it
+  first and the grid covers the rest.
+- **One clock** for both: 720 × while parked (a two-minute day), 120 × while riding.
+- **Commute:** 10 km to work and 10 km back, with hills that cancel and a stop every
+  kilometre. Speed, both departure times and *Charge from* are e-scooter setpoints.
+  The deck panel works on the road and at work, not in the garage.
+- **Energy flows:** two Sankeys, now (W) or total (kWh), and the ledger as tables.
+- **Challenge:** commute 20 km using no grid energy, on an overcast day with the home
+  battery nearly empty.
+
+Simulated, not metrology. Tests: `npm run test:home-mobility`.
+
 ## Roadmap (candidate devices)
 
 | Device | Status | Notes |
@@ -837,6 +859,7 @@ still beats a 17th.
 | `transformer` → `jumping-ring` | **Live (energy pipe)** | `?energyCoupling=1` couples the pipe watts (ADR-0004). No field edge: the ring is driven by a mains supply, not a B setpoint |
 | `homopolar` → `hall` | **Live, opt-in** | `?fieldCoupling=1` — the disc's axial B drives the Hall strip **only while `halbach-viz` is switched off** (one live source per destination). `?energyCoupling=1` adds a 30 W pipe (Hall nameplate) |
 | `vdg` → `kelvin` | **Live, opt-in** | `?chargeCoupling=1` — the sphere's potential at the dropper (`V·r/d`) seeds Kelvin's induction, clamped to Kelvin's breakdown (ADR-0013). A separate charge bus, not a field edge. One direction only |
+| `home-solar` → `e-scooter` | **Live, opt-in (transfer)** | `?homeMobility=1` — the only link that moves energy: the charger's draw is part of the house load and arrives in the scooter's pack, on one clock ([Home and scooter](#home-and-scooter), ADR-0023). No energy pipe: that would be a second story about the same watts |
 | `transformer` → `vdg` | **Live (energy pipe)** | `?energyCoupling=1` — 60 W (VdG nameplate): the belt motor's draw, not watts reaching the sphere |
 | `seg` → `pulse-coil` | **Live (energy pipe)** | `?energyCoupling=1` — 3.6 W, the derived pulse-coil nameplate `C·V²/(4τ)`: the peak power of the bank's exponential recharge (`pulseCoil.chargeTauS`), so a ceiling on its average draw, not the ≈ 2.5 J in one shot |
 

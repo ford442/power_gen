@@ -1109,7 +1109,7 @@
       "chrome": { "emoji": "🏠", "label": "Home Solar", "sort": 16 },
       "shaderMode": 17,
       "wasmMode": null,
-      "telemetryKeys": ["homeSolarPvW", "homeSolarSoc", "homeSolarBatteryV", "homeSolarBatteryA", "homeSolarLoadW", "homeSolarGridW", "homeSolarEfficiency", "homeSolarYieldKwh", "homeSolarForecastKwh"],
+      "telemetryKeys": ["homeSolarPvW", "homeSolarSoc", "homeSolarBatteryV", "homeSolarBatteryA", "homeSolarLoadW", "homeSolarGridW", "homeSolarEfficiency", "homeSolarYieldKwh", "homeSolarForecastKwh", "homeSolarScooterW", "homeSolarDay", "homeSolarHour", "homeLedgerPvHouseKwh", "homeLedgerPvBatteryKwh", "homeLedgerPvGridKwh", "homeLedgerPvScooterKwh", "homeLedgerBatteryHouseKwh", "homeLedgerBatteryScooterKwh", "homeLedgerGridHouseKwh", "homeLedgerGridScooterKwh"],
       "fidelity": "JS-only energy balance: clear-sky sun × clarity, NOCT panel temperature, flat inverter η, lumped LFP pack (OCV(SoC) + R); a compressed 2-minute day",
       "state": {
         "plant": null,
@@ -1129,6 +1129,21 @@
           { "key": "homeSolarYieldKwh", "cpp": null },
           { "key": "homeSolarForecastKwh", "cpp": null },
           { "key": "energyLevel", "cpp": null }
+        ],
+        "linkFields": [
+          { "key": "homeSolarClockScale", "type": "nullable" },
+          { "key": "homeSolarDay" },
+          { "key": "homeSolarScooterW" },
+          { "key": "homeSolarSkySetpoint", "type": "nullable" },
+          { "key": "homeLedgerPvHouseKwh" },
+          { "key": "homeLedgerPvBatteryKwh" },
+          { "key": "homeLedgerPvGridKwh" },
+          { "key": "homeLedgerPvScooterKwh" },
+          { "key": "homeLedgerBatteryHouseKwh" },
+          { "key": "homeLedgerBatteryScooterKwh" },
+          { "key": "homeLedgerGridHouseKwh" },
+          { "key": "homeLedgerGridScooterKwh" },
+          { "key": "homeLedgerStartKwh" }
         ]
       },
       "setpoints": [
@@ -1193,7 +1208,18 @@
           "label": "E_day est.",
           "unit": "kWh",
           "digits": 1
-        }
+        },
+        "homeSolarScooterW": { "label": "P_scooter", "unit": "W", "digits": 0 },
+        "homeSolarDay": { "label": "Day", "unit": "", "digits": 0, "exportOnly": true },
+        "homeSolarHour": { "label": "Hour", "unit": "h", "digits": 2, "exportOnly": true },
+        "homeLedgerPvHouseKwh": { "label": "E PV→house", "unit": "kWh", "digits": 3, "exportOnly": true },
+        "homeLedgerPvBatteryKwh": { "label": "E PV→battery", "unit": "kWh", "digits": 3, "exportOnly": true },
+        "homeLedgerPvGridKwh": { "label": "E PV→grid", "unit": "kWh", "digits": 3, "exportOnly": true },
+        "homeLedgerPvScooterKwh": { "label": "E PV→scooter", "unit": "kWh", "digits": 3, "exportOnly": true },
+        "homeLedgerBatteryHouseKwh": { "label": "E battery→house", "unit": "kWh", "digits": 3, "exportOnly": true },
+        "homeLedgerBatteryScooterKwh": { "label": "E battery→scooter", "unit": "kWh", "digits": 3, "exportOnly": true },
+        "homeLedgerGridHouseKwh": { "label": "E grid→house", "unit": "kWh", "digits": 3, "exportOnly": true },
+        "homeLedgerGridScooterKwh": { "label": "E grid→scooter", "unit": "kWh", "digits": 3, "exportOnly": true }
       }
     },
     {
@@ -1221,7 +1247,7 @@
         "scooterRecoveredWh",
         "scooterWhPerKm",
         "scooterRegenEff"
-      ],
+      , "scooterChargerW", "scooterTripMode", "scooterRouteM", "scooterLedgerChargerKwh", "scooterLedgerDeckKwh", "scooterLedgerGeneratorKwh", "scooterLedgerRegenKwh", "scooterLedgerRoadKwh", "scooterLedgerHeatKwh", "scooterLedgerKm", "scooterChallenge"],
       "fidelity": "JS-only, real time: point-mass vehicle, BLDC hub as a DC equivalent with limited regen and a friction brake, lumped NMC pack and temperatures, deck solar + one extra generator",
       "state": {
         "plant": null,
@@ -1366,6 +1392,31 @@
             "key": "energyLevel",
             "cpp": null
           }
+        ],
+        "linkFields": [
+          { "key": "scooterClockScale", "type": "nullable" },
+          { "key": "scooterTripMode" },
+          { "key": "scooterRouteM" },
+          { "key": "scooterDwellS" },
+          { "key": "scooterPlugged", "type": "bool" },
+          { "key": "scooterChargeNow", "type": "bool" },
+          { "key": "scooterSchedule", "type": "bool" },
+          { "key": "scooterLastOutDay" },
+          { "key": "scooterCommuteKmh", "type": "nullable" },
+          { "key": "scooterDepartHour", "type": "nullable" },
+          { "key": "scooterReturnHour", "type": "nullable" },
+          { "key": "scooterChargeFromHour", "type": "nullable" },
+          { "key": "scooterChargerW" },
+          { "key": "scooterSunCoupledWm2", "type": "nullable" },
+          { "key": "scooterLedgerChargerKwh" },
+          { "key": "scooterLedgerDeckKwh" },
+          { "key": "scooterLedgerGeneratorKwh" },
+          { "key": "scooterLedgerRegenKwh" },
+          { "key": "scooterLedgerRoadKwh" },
+          { "key": "scooterLedgerHeatKwh" },
+          { "key": "scooterLedgerKm" },
+          { "key": "scooterLedgerStartKwh" },
+          { "key": "scooterChallenge" }
         ]
       },
       "setpoints": [
@@ -1407,7 +1458,11 @@
           "liveKey": "scooterGeneratorIndex",
           "releasable": true,
           "note": "0 none · 1 solar canopy · 2 stem turbine (net loss) · 3 regen wheel (braking only) · 4 human crank · 5 petrol range extender. Auto: 0."
-        }
+        },
+        { "id": "commuteSpeed", "label": "Commute speed", "min": 12, "max": 25, "step": 1, "unit": "km/h", "digits": 0, "stateKey": "scooterCommuteKmh", "releasable": true, "auto": 25, "link": "homeMobility", "note": "Cruising speed on the 10 km way to work. Air drag grows with v², so a slower ride needs less charge." },
+        { "id": "commuteDepart", "label": "Leave for work at", "min": 5, "max": 12, "step": 0.5, "unit": "h", "digits": 1, "stateKey": "scooterDepartHour", "releasable": true, "auto": 8, "link": "homeMobility" },
+        { "id": "commuteReturn", "label": "Leave work at", "min": 12.5, "max": 22, "step": 0.5, "unit": "h", "digits": 1, "stateKey": "scooterReturnHour", "releasable": true, "auto": 17, "link": "homeMobility" },
+        { "id": "commuteChargeFrom", "label": "Charge from", "min": 0, "max": 23.5, "step": 0.5, "unit": "h", "digits": 1, "stateKey": "scooterChargeFromHour", "releasable": true, "link": "homeMobility", "note": "Hour from which a parked, plugged-in scooter may charge, until it next leaves. Auto: as soon as it is home." }
       ],
       "telemetry": {
         "scooterSpeedKmh": {
@@ -1476,7 +1531,18 @@
           "unit": "%",
           "scale": 100,
           "digits": 0
-        }
+        },
+        "scooterChargerW": { "label": "P_charger", "unit": "W", "digits": 0 },
+        "scooterTripMode": { "label": "Trip (0 home, 1 out, 2 away, 3 back)", "unit": "", "digits": 0, "exportOnly": true },
+        "scooterRouteM": { "label": "From home", "unit": "m", "digits": 0, "exportOnly": true },
+        "scooterLedgerChargerKwh": { "label": "E charger→pack", "unit": "kWh", "digits": 4, "exportOnly": true },
+        "scooterLedgerDeckKwh": { "label": "E deck solar", "unit": "kWh", "digits": 4, "exportOnly": true },
+        "scooterLedgerGeneratorKwh": { "label": "E generator", "unit": "kWh", "digits": 4, "exportOnly": true },
+        "scooterLedgerRegenKwh": { "label": "E regen", "unit": "kWh", "digits": 4, "exportOnly": true },
+        "scooterLedgerRoadKwh": { "label": "E road", "unit": "kWh", "digits": 4, "exportOnly": true },
+        "scooterLedgerHeatKwh": { "label": "E heat", "unit": "kWh", "digits": 4, "exportOnly": true },
+        "scooterLedgerKm": { "label": "Commuted", "unit": "km", "digits": 2, "exportOnly": true },
+        "scooterChallenge": { "label": "Challenge (1 running, 2 won, 3 lost)", "unit": "", "digits": 0, "exportOnly": true }
       }
     }
   ]

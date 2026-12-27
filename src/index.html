@@ -302,7 +302,7 @@
       <!-- Home solar notes (House load slider is a catalog setpoint above) -->
       <div class="panel-section" id="home-solar-controls" style="display:none;">
         <h3>Home solar + battery</h3>
-        <div style="font-size:0.68rem;color:#0aa;line-height:1.4;">A day passes in two minutes. The drive slider sets sky clarity (overcast … clear). Amber pipes are DC (array → inverter ↔ battery), cyan are AC (inverter → house ↔ grid); packets move the way the energy flows. The battery column fills with state of charge and its top cell pulses while it charges or discharges; the grid cap is red importing, green exporting.</div>
+        <div style="font-size:0.68rem;color:#0aa;line-height:1.4;">A day passes in two minutes (slower while a linked scooter rides). The drive slider sets sky clarity (overcast … clear). Amber pipes are DC (array → inverter ↔ battery), cyan are AC (inverter → house ↔ grid); packets move the way the energy flows. The battery column fills with state of charge and its top cell pulses while it charges or discharges; the grid cap is red importing, green exporting.</div>
         <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Energy-balance model — clear-sky sun, NOCT panel temperature, flat inverter efficiency, a lumped LFP pack (OCV(SoC) + one resistance). <strong>No</strong> shading, weather, season, inverter clipping, pack temperature or ageing: not a sizing tool.</div>
       </div>
 
@@ -310,7 +310,7 @@
       <div class="panel-section" id="e-scooter-controls" style="display:none;">
         <h3>E-scooter energy</h3>
         <div style="font-size:0.68rem;color:#0aa;line-height:1.4;">Amber pipes carry the 48 V bus to the hub; they turn green when the hub regenerates — packets peel off the rear tyre and run back to the battery. The front disc glows as the friction brake heats it; the battery cells fill with state of charge and warm toward orange. Pull the Rider slider below zero to brake: gentle braking is mostly regen, hard braking mostly heat.</div>
-        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Real time, so a ride loop moves SoC by a fraction of a percent. Energy model — BLDC hub as a DC equivalent, lumped NMC pack and temperatures, point-mass vehicle. <strong>No</strong> tyre slip, field weakening, switching-loss curves or ageing.</div>
+        <div style="font-size:0.68rem;color:#0aa;margin-top:6px;line-height:1.4;">Real time, so a ride loop moves SoC by a fraction of a percent; linked to the house (Home and scooter, below) it commutes on the compressed day instead. Energy model — BLDC hub as a DC equivalent, lumped NMC pack and temperatures, point-mass vehicle. <strong>No</strong> tyre slip, field weakening, switching-loss curves or ageing.</div>
       </div>
 
       <!-- Lab field bus (ADR-0011) -->
@@ -332,6 +332,17 @@
         </label>
         <div id="chargeCouplingSource" data-coupled="false" style="font-size:0.7rem;color:#8cf;margin-top:6px;line-height:1.4;">Kelvin seed: isolated bench (own start-up imbalance)</div>
         <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Off by default — both electrostatic benches keep their own voltages. On, the VdG sphere's potential at the Kelvin inductor (<em>V&middot;r/d</em>, an isolated-sphere estimate at a declared bench distance) biases the dropper's induction, so it charges faster and sparks sooner. Clamped to Kelvin's breakdown. Not a Laplace solve, not calibrated kilovolts.</div>
+      </div>
+
+      <!-- Home ↔ scooter link (ADR-0023) — the one bus that transfers energy; its controls are a lazy chunk -->
+      <div class="panel-section" id="home-mobility-section">
+        <h3>Home and scooter</h3>
+        <label class="ctrl-row" style="gap:6px;align-items:center;cursor:pointer;font-size:0.7rem;">
+          <input type="checkbox" id="homeMobilityToggle" aria-label="Charge the e-scooter from the home solar bench">
+          <span>Charge the scooter from the house (home solar&nbsp;&harr;&nbsp;e-scooter)</span>
+        </label>
+        <div id="homeMobilityHost"></div>
+        <div style="font-size:0.7rem;color:#0aa;margin-top:6px;line-height:1.4;">Off by default. On, both benches share one simulated clock: the charger's draw is part of the house load, and the same watt-hours (less its loss) go into the scooter, which rides 10 km to work and back. Simulated, not metrology.</div>
       </div>
 
       <!-- SEG roller/stator layout preset -->
@@ -588,6 +599,9 @@
     </div>
     <div id="chargeCouplingDisclaimer" data-mode="local" aria-live="polite">
       Charge coupling: off — Kelvin and Van de Graaff keep isolated bench voltages
+    </div>
+    <div id="homeMobilityDisclaimer">
+      Home and scooter linked: simulated energy transfer on a compressed clock (720× parked, 120× riding) — not metrology
     </div>
   </div>
   <div id="footer">

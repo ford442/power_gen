@@ -75,6 +75,7 @@ export interface LabConfig {
   energyCoupling: boolean;
   fieldCoupling: boolean;
   chargeCoupling: boolean;
+  homeMobility: boolean;
   replay: boolean;
   fdtd: boolean;
   fdtdMaterials: boolean;
@@ -104,6 +105,7 @@ export interface LabConfig {
   setpoints: Readonly<Record<string, number>>;
   circuit: string | Readonly<Record<string, unknown>> | null;
   twinProfile: string | null;
+  homeMobilityState: string | null;
 }
 
 export type LabConfigKey = keyof LabConfig;
@@ -148,6 +150,7 @@ const ROWS: readonly LabFieldRow[] = [
   { key: 'energyCoupling', type: 'bool', default: false, storage: { key: 'seg-energy-coupling', codec: 'bool' }, share: true, live: true },
   { key: 'fieldCoupling', type: 'bool', default: false, storage: { key: 'seg-field-coupling', codec: 'bool' }, share: true, live: true },
   { key: 'chargeCoupling', type: 'bool', default: false, storage: { key: 'seg-charge-coupling', codec: 'bool' }, share: true, live: true },
+  { key: 'homeMobility', type: 'bool', default: false, storage: { key: 'seg-home-mobility', codec: 'bool' }, share: true, live: true },
   { key: 'replay', type: 'bool', default: false },
   { key: 'fdtd', type: 'bool', default: true },
   { key: 'fdtdMaterials', type: 'bool', default: true },
@@ -176,7 +179,8 @@ const ROWS: readonly LabFieldRow[] = [
   { key: 'tourStep', type: 'int', default: null, min: 0, max: 999, url: [], share: true, live: true },
   { key: 'setpoints', type: 'setpoints', default: {}, url: [], share: true, live: true },
   { key: 'circuit', type: 'circuit', default: null, share: true, live: true },
-  { key: 'twinProfile', type: 'string', default: null, pattern: "^tp1;[A-Za-z0-9.;=,_+-]{8,600}$", share: true, live: true }
+  { key: 'twinProfile', type: 'string', default: null, pattern: "^tp1;[A-Za-z0-9.;=,_+-]{8,600}$", share: true, live: true },
+  { key: 'homeMobilityState', type: 'string', default: null, pattern: "^hm1;[0-9.,e+-]{10,400};[0-9.,e+-]{10,400}$", url: [], share: true, live: true }
 ];
 
 export const LAB_CONFIG_FIELDS: readonly LabFieldSpec[] = ROWS.map((r) => ({ url: [r.key], share: false, live: false, ...r }));
@@ -187,4 +191,4 @@ export const LAB_CONFIG_DEFAULTS = Object.fromEntries(
 ) as unknown as Readonly<LabConfig>;
 
 /** Hash of the field specs — versions `.lab.json` and #lab2= payloads. */
-export const LAB_CONFIG_SCHEMA_HASH = '858c481d0137';
+export const LAB_CONFIG_SCHEMA_HASH = 'c3fb21e00b31';
