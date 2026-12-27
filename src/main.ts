@@ -56,6 +56,7 @@ import { initHeronLiquidNote } from './heron-liquid-note';
 import { initKelvinDropsNote } from './kelvin-drops-note';
 import { initMhdSliceNote } from './mhd-slice-note';
 import { wireChargeCouplingControls } from './charge-coupling-ui';
+import { wireHomeMobility } from './mobility/entry';
 import { ScientificUIManager } from './scientific-ui/index';
 import { installAnalysisEntry } from './analysis/entry';
 import './multi-device-window-api';
@@ -297,6 +298,7 @@ function bootApp(): void {
     initReplayUI();
     wireFieldCouplingControls();
     wireChargeCouplingControls();
+    wireHomeMobility();
     wireSetpointRepaint();
     const explainer = initExplainerUI();
     await explainer.applyLabFromHash();

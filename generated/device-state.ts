@@ -43,7 +43,7 @@ export interface DeviceStateLayout {
 /** C++ vector indices every mode saves first: [simulator time, drive setpoint]. */
 export const PLANT_STATE_PREFIX = { time: 0, drive: 1, length: 2 } as const;
 
-/** FNV-1a of every state block — `PLANT_STATE_LAYOUT_HASH` in generated/plant-state.h. */
+/** FNV-1a of every state block but its `linkFields` — `PLANT_STATE_LAYOUT_HASH` in generated/plant-state.h. */
 export const PLANT_STATE_LAYOUT_HASH = 0x1f64c602;
 
 /**
@@ -56,7 +56,7 @@ export const PLANT_STATE_LAYOUT_HASH = 0x1f64c602;
 export const PLANT_STATE_VERSION = 2;
 
 /** First 12 hex of sha256(physics/devices.json) — which catalog wrote a snapshot. */
-export const DEVICE_CATALOG_HASH = 'a856713f7c9d';
+export const DEVICE_CATALOG_HASH = '75c5e6df9c7f';
 
 export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = {
   'seg': {
@@ -322,7 +322,20 @@ export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = 
       { key: "homeSolarEfficiency", cpp: null, type: 'number', offset: -1 },
       { key: "homeSolarYieldKwh", cpp: null, type: 'number', offset: -1 },
       { key: "homeSolarForecastKwh", cpp: null, type: 'number', offset: -1 },
-      { key: "energyLevel", cpp: null, type: 'number', offset: -1 }
+      { key: "energyLevel", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarClockScale", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "homeSolarDay", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarScooterW", cpp: null, type: 'number', offset: -1 },
+      { key: "homeSolarSkySetpoint", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "homeLedgerPvHouseKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerPvBatteryKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerPvGridKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerPvScooterKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerBatteryHouseKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerBatteryScooterKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerGridHouseKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerGridScooterKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "homeLedgerStartKwh", cpp: null, type: 'number', offset: -1 }
     ]
   },
   'e-scooter': {
@@ -362,7 +375,30 @@ export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = 
       { key: "scooterFrictionN", cpp: null, type: 'number', offset: -1 },
       { key: "scooterWhPerKm", cpp: null, type: 'number', offset: -1 },
       { key: "scooterRegenEff", cpp: null, type: 'number', offset: -1 },
-      { key: "energyLevel", cpp: null, type: 'number', offset: -1 }
+      { key: "energyLevel", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterClockScale", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterTripMode", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterRouteM", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterDwellS", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterPlugged", cpp: null, type: 'bool', offset: -1 },
+      { key: "scooterChargeNow", cpp: null, type: 'bool', offset: -1 },
+      { key: "scooterSchedule", cpp: null, type: 'bool', offset: -1 },
+      { key: "scooterLastOutDay", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterCommuteKmh", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterDepartHour", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterReturnHour", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterChargeFromHour", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterChargerW", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterSunCoupledWm2", cpp: null, type: 'nullable', cppNull: -1, offset: -1 },
+      { key: "scooterLedgerChargerKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterLedgerDeckKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterLedgerGeneratorKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterLedgerRegenKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterLedgerRoadKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterLedgerHeatKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterLedgerKm", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterLedgerStartKwh", cpp: null, type: 'number', offset: -1 },
+      { key: "scooterChallenge", cpp: null, type: 'number', offset: -1 }
     ]
   }
 };

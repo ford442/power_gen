@@ -23,6 +23,10 @@
  *   - Solar: a deck panel at a flat efficiency behind an MPPT; extra
  *     generators (canopy, stem turbine, regen wheel, crank, range extender)
  *     come from SCOOTER_GENERATORS with their mass, drag and limits.
+ *   - Linked to the home bench (ADR-0023, src/mobility/): the rider follows the
+ *     commute in commute-route.ts, the clock scale and the sun come from the
+ *     house, a parked scooter charges from the wall or from its panels, and
+ *     every joule is booked as road, heat, regen or charge.
  *   - Rider: Auto follows a looping 60 s ride (stop, go, downhill, stop sign,
  *     climb) with a P + feed-forward speed controller and a comfortable brake;
  *     the Rider setpoint pins throttle (+) or brake (−) on a flat road.
@@ -37,7 +41,10 @@
 
 import type { DevicePlugin } from '../types';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
+import { scooterLinkState } from '../../renderers/shared/home-mobility-state';
 import { SCOOTER_GENERATORS, scooterGeneratorAt, scooterGeneratorIndex } from './e-scooter-generators';
+import { COMMUTE, TRIP, commuteGrade, commuteHeightM, commuteTargetMps, isRiding, legProgressM } from './commute-route';
+import { linkedClockScale } from './home-solar';
 
 export const SCOOTER = Object.freeze({
   /** 80 kg rider + 20 kg scooter. */
@@ -115,6 +122,31 @@ export function scooterOcvV(soc: number): number {
   const u = (s - OCV_SOC[i - 1]) / (OCV_SOC[i] - OCV_SOC[i - 1]);
   return (OCV_CELL[i - 1] + (OCV_CELL[i] - OCV_CELL[i - 1]) * u) * SCOOTER.cellsSeries;
 }
+
+/** Energy in the cells above empty, Wh: ∫ OCV dq, exact for the piecewise-linear OCV. */
+export function scooterPackWh(soc: number): number {
+  const s = clamp01(soc);
+  let vs = 0;
+  for (let i = 1; i < OCV_SOC.length && s > OCV_SOC[i - 1]; i++) {
+    const top = Math.min(s, OCV_SOC[i]);
+    vs += (top - OCV_SOC[i - 1]) * (scooterOcvV(OCV_SOC[i - 1]) + scooterOcvV(top)) / 2;
+  }
+  return vs * SCOOTER.capacityAh;
+}
+
+/** Everything the scooter has stored, kWh: cells, motion and height above home. */
+export function scooterStoredKwh(s: Partial<DevicePhysicsState>): number {
+  const m = SCOOTER.massKg + scooterGeneratorAt(s.scooterGeneratorSetpoint).extraMassKg;
+  const v = finite(s.scooterSpeedMps, 0);
+  const mechJ = 0.5 * m * v * v + m * SCOOTER.g * commuteHeightM(finite(s.scooterRouteM, 0));
+  return scooterPackWh(finite(s.scooterSoc, 0)) / 1000 + mechJ / 3.6e6;
+}
+
+/** The running energy totals (kWh) of a linked scooter. */
+export const SCOOTER_LEDGER_KEYS = [
+  'scooterLedgerChargerKwh', 'scooterLedgerDeckKwh', 'scooterLedgerGeneratorKwh',
+  'scooterLedgerRegenKwh', 'scooterLedgerRoadKwh', 'scooterLedgerHeatKwh'
+] as const;
 
 /** Ride segment at cycle time `t`: target speed fraction and grade. */
 export function scooterRideAt(t: number): { vFrac: number; grade: number } {
@@ -196,19 +228,142 @@ function riderCommand(v: number, vTarget: number, grade: number, massKg: number,
 
 const DT_CLAMP_S = 0.1;
 const SUBSTEP_S = 0.02;
+/** A linked ride runs many simulated seconds per frame: a coarser step, still stable. */
+const RIDE_SUBSTEP_S = 0.05;
+/** Parked, only the pack and the lumped temperatures move. */
+const PARK_SUBSTEP_S = 10;
+/** Below this the BMS drops the lights, so an empty pack cannot feed them for nothing. */
+const SOC_SHED = 0.005;
 
-function substep(s: DevicePhysicsState, dt: number, drive: number): void {
+/** One step of a linked scooter's books, W. */
+interface LedgerPowers {
+  chargerW?: number;
+  deckW: number;
+  generatorW: number;
+  regenW?: number;
+  roadW?: number;
+  heatW: number;
+}
+
+function book(s: DevicePhysicsState, p: LedgerPowers, dt: number): void {
+  const kwh = dt / 3.6e6;
+  s.scooterLedgerChargerKwh = finite(s.scooterLedgerChargerKwh, 0) + (p.chargerW ?? 0) * kwh;
+  s.scooterLedgerDeckKwh = finite(s.scooterLedgerDeckKwh, 0) + p.deckW * kwh;
+  s.scooterLedgerGeneratorKwh = finite(s.scooterLedgerGeneratorKwh, 0) + p.generatorW * kwh;
+  s.scooterLedgerRegenKwh = finite(s.scooterLedgerRegenKwh, 0) + (p.regenW ?? 0) * kwh;
+  s.scooterLedgerRoadKwh = finite(s.scooterLedgerRoadKwh, 0) + (p.roadW ?? 0) * kwh;
+  s.scooterLedgerHeatKwh = finite(s.scooterLedgerHeatKwh, 0) + p.heatW * kwh;
+}
+
+/** Charge or discharge the pack for `dt` at `chargeW` (terminals); returns its heat, W. */
+function stepPack(s: DevicePhysicsState, soc: number, chargeW: number, dt: number): number {
+  const ocv = scooterOcvV(soc);
+  const i = scooterPackCurrentA(ocv, chargeW);
+  const eta = i > 0 ? SCOOTER.chargeEfficiency : 1;
+  s.scooterSoc = clamp01(soc + (i * eta * dt) / 3600 / SCOOTER.capacityAh);
+  s.scooterBatteryV = ocv + i * SCOOTER.packResistanceOhm;
+  s.scooterBatteryA = i;
+  s.scooterBatteryW = chargeW;
+  return i * i * SCOOTER.packResistanceOhm + ocv * i * (1 - eta);
+}
+
+/** Lumped pack, motor and disc temperatures. */
+function stepTemperatures(s: DevicePhysicsState, motorHeatW: number, brakeHeatW: number, dt: number): void {
+  const amb = SCOOTER.ambientC;
+  const packT = finite(s.scooterBatteryTempC, amb);
+  const motorT = finite(s.scooterMotorTempC, amb);
+  const discT = finite(s.scooterDiscTempC, amb);
+  const iPack = finite(s.scooterBatteryA, 0);
+  s.scooterBatteryTempC = packT + ((iPack * iPack * SCOOTER.packResistanceOhm - SCOOTER.packCoolingWPerK * (packT - amb)) * dt) / SCOOTER.packHeatCapJPerK;
+  s.scooterMotorTempC = motorT + ((motorHeatW - SCOOTER.motorCoolingWPerK * (motorT - amb)) * dt) / SCOOTER.motorHeatCapJPerK;
+  s.scooterDiscTempC = discT + ((brakeHeatW - SCOOTER.discCoolingWPerK * (discT - amb)) * dt) / SCOOTER.discHeatCapJPerK;
+}
+
+/** A linked scooter standing at home (on the charger) or at work (in the sun), switched off. */
+function parkedStep(s: DevicePhysicsState, dt: number): void {
+  const gen = scooterGeneratorAt(s.scooterGeneratorSetpoint);
+  const outside = s.scooterTripMode === TRIP.AWAY;
+  const soc = finite(s.scooterSoc, 0.6);
+  const irradiance = outside && soc < 0.999 ? sunW(s) : 0;
+  const deckW = irradiance * SCOOTER.deckAreaM2 * SCOOTER.deckEfficiency * SCOOTER.mpptEfficiency;
+  const generatorW = irradiance > 0 && gen.worksParked
+    ? gen.step({
+      vMps: 0,
+      irradianceWm2: irradiance,
+      brakeDemandN: 0,
+      chargeHeadroomW: SCOOTER.maxChargeA * scooterOcvV(soc) - deckW,
+      throttle: 0,
+      soc,
+      dt
+    }, s).busW
+    : 0;
+  const chargerW = outside ? 0 : Math.max(0, finite(s.scooterChargerW, 0));
+  const heatW = stepPack(s, soc, deckW + generatorW + chargerW, dt);
+  stepTemperatures(s, 0, 0, dt);
+  book(s, { chargerW, deckW, generatorW, heatW }, dt);
+
+  s.scooterSpeedMps = 0;
+  s.scooterRiderCmd = 0;
+  s.scooterGradePct = 0;
+  s.scooterIrradianceWm2 = irradiance;
+  s.scooterGeneratorIndex = scooterGeneratorIndex(gen.key);
+  s.scooterMotorA = 0;
+  s.scooterMotorW = 0;
+  s.scooterRegenW = 0;
+  s.scooterSolarW = deckW;
+  s.scooterAuxW = generatorW;
+  s.scooterAuxDragW = 0;
+  s.scooterBrakeHeatW = 0;
+  s.scooterFrictionN = 0;
+}
+
+/** Irradiance on the panels: the Sun slider, else the linked house's sky, else the bench's own. */
+function sunW(s: DevicePhysicsState): number {
+  const pinned = s.scooterSunSetpointWm2;
+  if (typeof pinned === 'number' && Number.isFinite(pinned)) return Math.max(0, pinned);
+  return Math.max(0, finite(s.scooterSunCoupledWm2, SCOOTER.autoIrradianceWm2));
+}
+
+/** The commuter: cruise, stop at every kilometre, stand still once the leg is done. */
+function commuterCommand(s: DevicePhysicsState, v: number, grade: number, massKg: number, cdA: number, dt: number): number {
+  const progress = legProgressM(finite(s.scooterTripMode, TRIP.OUT), finite(s.scooterRouteM, 0));
+  const dwell = finite(s.scooterDwellS, 0);
+  if (progress >= COMMUTE.legM || dwell > 0) {
+    s.scooterDwellS = Math.max(0, dwell - dt);
+    return riderCommand(v, 0, grade, massKg, cdA);
+  }
+  const pinned = s.scooterRiderSetpoint;
+  if (typeof pinned === 'number' && Number.isFinite(pinned)) return clamp(pinned, -1, 1);
+  const cruise = finite(s.scooterCommuteKmh, COMMUTE.speedKmh) / 3.6;
+  return riderCommand(v, commuteTargetMps(progress, cruise), grade, massKg, cdA);
+}
+
+/** Move along the route; a stop starts when a kilometre line is crossed. */
+function advanceRoute(s: DevicePhysicsState, metres: number): void {
+  const mode = finite(s.scooterTripMode, TRIP.OUT);
+  const x = finite(s.scooterRouteM, 0);
+  const next = mode === TRIP.BACK ? x - metres : x + metres;
+  const km = (m: number): number => Math.floor(legProgressM(mode, m) / COMMUTE.stopEveryM);
+  if (km(next) > km(x)) s.scooterDwellS = COMMUTE.dwellS;
+  s.scooterRouteM = next;
+}
+
+function substep(s: DevicePhysicsState, dt: number, drive: number, linked: boolean): void {
   const gen = scooterGeneratorAt(s.scooterGeneratorSetpoint);
   const massKg = SCOOTER.massKg + gen.extraMassKg;
   const cdA = SCOOTER.cdA + gen.extraCdA;
   let v = finite(s.scooterSpeedMps, 0);
-  let soc = finite(s.scooterSoc, 0.6);
+  const v0 = v;
+  const soc = finite(s.scooterSoc, 0.6);
 
   // Rider.
   const pinned = s.scooterRiderSetpoint;
   let cmd: number;
   let grade = 0;
-  if (typeof pinned === 'number' && Number.isFinite(pinned)) {
+  if (linked) {
+    grade = commuteGrade(finite(s.scooterRouteM, 0)) * (s.scooterTripMode === TRIP.BACK ? -1 : 1);
+    cmd = commuterCommand(s, v, grade, massKg, cdA, dt);
+  } else if (typeof pinned === 'number' && Number.isFinite(pinned)) {
     cmd = clamp(pinned, -1, 1);
   } else {
     const cycleS = (finite(s.scooterCycleS, 0) + dt) % SCOOTER_RIDE_PERIOD_S;
@@ -222,21 +377,21 @@ function substep(s: DevicePhysicsState, dt: number, drive: number): void {
   const brakeDemandN = Math.max(0, -cmd) * SCOOTER.maxBrakeForceN;
 
   // Sources and limits at the bus.
-  const pinnedSun = s.scooterSunSetpointWm2;
-  const irradiance = typeof pinnedSun === 'number' && Number.isFinite(pinnedSun) ? Math.max(0, pinnedSun) : SCOOTER.autoIrradianceWm2;
+  const irradiance = sunW(s);
+  const accessoryW = soc > SOC_SHED ? SCOOTER.accessoryW : 0;
   const ocv = scooterOcvV(soc);
   const solarW = soc < 0.999 ? irradiance * SCOOTER.deckAreaM2 * SCOOTER.deckEfficiency * SCOOTER.mpptEfficiency : 0;
   const chargeLimitW = soc < SCOOTER.socRegenCutoff ? SCOOTER.maxChargeA * ocv : 0;
-  const maxBusW = SCOOTER.maxDischargeA * (ocv - SCOOTER.maxDischargeA * SCOOTER.packResistanceOhm) + solarW - SCOOTER.accessoryW;
+  const maxBusW = SCOOTER.maxDischargeA * (ocv - SCOOTER.maxDischargeA * SCOOTER.packResistanceOhm) + solarW - accessoryW;
 
-  const hub = scooterHub(throttle, brakeDemandN, v, ocv, chargeLimitW + SCOOTER.accessoryW - solarW, maxBusW);
+  const hub = scooterHub(throttle, brakeDemandN, v, ocv, chargeLimitW + accessoryW - solarW, maxBusW);
   const hubBrakeN = Math.max(0, -hub.forceN);
   const genOut = gen.step({
     vMps: v,
     irradianceWm2: irradiance,
     brakeDemandN: Math.max(0, brakeDemandN - hubBrakeN),
     // What the pack can still take once the deck, the accessories and the hub are counted.
-    chargeHeadroomW: Math.max(0, chargeLimitW + SCOOTER.accessoryW + hub.busW - solarW),
+    chargeHeadroomW: Math.max(0, chargeLimitW + accessoryW + hub.busW - solarW),
     throttle,
     soc,
     dt
@@ -268,24 +423,16 @@ function substep(s: DevicePhysicsState, dt: number, drive: number): void {
     v = vFree - frictionDv;
   }
 
-  // Battery.
-  const busW = hub.busW + SCOOTER.accessoryW - solarW - genOut.busW;
-  let chargeW = -busW;
-  if (chargeW > 0 && soc >= 0.999) chargeW = 0;
-  const iPack = scooterPackCurrentA(ocv, chargeW);
-  const vTerm = ocv + iPack * SCOOTER.packResistanceOhm;
-  const ah = (iPack > 0 ? iPack * SCOOTER.chargeEfficiency : iPack) * dt / 3600;
-  soc = clamp01(soc + ah / SCOOTER.capacityAh);
-
-  // Lumped temperatures.
-  const amb = SCOOTER.ambientC;
-  const packT = finite(s.scooterBatteryTempC, amb);
-  const motorT = finite(s.scooterMotorTempC, amb);
-  const discT = finite(s.scooterDiscTempC, amb);
-  const ironW = v > 0.01 ? SCOOTER.ironLossTorqueNm * (v / SCOOTER.wheelRadiusM) : 0;
-  s.scooterBatteryTempC = packT + ((iPack * iPack * SCOOTER.packResistanceOhm - SCOOTER.packCoolingWPerK * (packT - amb)) * dt) / SCOOTER.packHeatCapJPerK;
-  s.scooterMotorTempC = motorT + ((hub.copperW + ironW - SCOOTER.motorCoolingWPerK * (motorT - amb)) * dt) / SCOOTER.motorHeatCapJPerK;
-  s.scooterDiscTempC = discT + ((brakeHeatW - SCOOTER.discCoolingWPerK * (discT - amb)) * dt) / SCOOTER.discHeatCapJPerK;
+  // Battery. A full pack turns the surplus away: it is never generated.
+  let chargeW = solarW + genOut.busW - hub.busW - accessoryW;
+  let curtailedW = 0;
+  if (chargeW > 0 && soc >= 0.999) {
+    curtailedW = chargeW;
+    chargeW = 0;
+  }
+  const packHeatW = stepPack(s, soc, chargeW, dt);
+  const ironW = v0 > 0.01 ? SCOOTER.ironLossTorqueNm * (v0 / SCOOTER.wheelRadiusM) : 0;
+  stepTemperatures(s, hub.copperW + (v > 0.01 ? SCOOTER.ironLossTorqueNm * (v / SCOOTER.wheelRadiusM) : 0), brakeHeatW, dt);
 
   // Trip accounting.
   const regenBusW = Math.max(0, -hub.busW) + (genOut.brakeN > 0 ? genOut.busW : 0);
@@ -295,15 +442,32 @@ function substep(s: DevicePhysicsState, dt: number, drive: number): void {
   s.scooterRecoveredWh = finite(s.scooterRecoveredWh, 0) + (regenBusW * dt) / 3600;
   s.scooterBrakeJ = finite(s.scooterBrakeJ, 0) + brakeAbsorbedW * dt;
 
+  if (linked) {
+    // The books, at the speed the forces were computed for.
+    const braking = genOut.brakeN > 0;
+    const gravityN = massKg * SCOOTER.g * Math.sin(Math.atan(grade));
+    const roadW = Math.max(0, resistN - gravityN) * v0 - ironW;
+    const hubLossW = hub.busW - hub.forceN * v0;
+    const wheelLossW = braking ? genOut.brakeN * v0 - genOut.busW : 0;
+    // Out of charge, the rider pushes: distance that does not count, and lift that comes from legs.
+    const pushed = soc <= SCOOTER.socMin && v < 0.3 && finite(s.scooterDwellS, 0) <= 0;
+    const pushW = pushed ? gravityN * COMMUTE.pushMps : 0;
+    book(s, {
+      deckW: solarW - Math.min(curtailedW, solarW),
+      generatorW: (braking ? 0 : genOut.busW - Math.max(0, curtailedW - solarW)) + pushW,
+      regenW: regenBusW,
+      roadW,
+      heatW: hubLossW + wheelLossW + ironW + brakeHeatW + packHeatW + accessoryW
+    }, dt);
+    if (!pushed) s.scooterLedgerKm = finite(s.scooterLedgerKm, 0) + (v * dt) / 1000;
+    advanceRoute(s, (pushed ? COMMUTE.pushMps : v) * dt);
+  }
+
   s.scooterSpeedMps = v;
-  s.scooterSoc = soc;
   s.scooterRiderCmd = cmd;
   s.scooterGradePct = grade * 100;
   s.scooterIrradianceWm2 = irradiance;
   s.scooterGeneratorIndex = scooterGeneratorIndex(gen.key);
-  s.scooterBatteryV = vTerm;
-  s.scooterBatteryA = iPack;
-  s.scooterBatteryW = chargeW;
   s.scooterMotorA = hub.currentA;
   s.scooterMotorW = hub.busW;
   s.scooterRegenW = regenBusW;
@@ -316,10 +480,16 @@ function substep(s: DevicePhysicsState, dt: number, drive: number): void {
 
 export const stepScooterPhysics: NonNullable<DevicePlugin['stepPhysics']> = (state, dt, drive) => {
   const s = state;
-  const total = Number.isFinite(dt) ? clamp(dt, 0, DT_CLAMP_S) : 0;
+  const scale = linkedClockScale(s.scooterClockScale);
+  const linked = scale !== null;
+  const parked = linked && !isRiding(s.scooterTripMode);
+  const total = (Number.isFinite(dt) ? clamp(dt, 0, DT_CLAMP_S) : 0) * (scale ?? 1);
   const d = Number.isFinite(drive) ? drive : 0;
-  const n = Math.max(1, Math.ceil(total / SUBSTEP_S));
-  for (let i = 0; i < n; i++) substep(s, total / n, d);
+  const n = Math.max(1, Math.ceil(total / (parked ? PARK_SUBSTEP_S : linked ? RIDE_SUBSTEP_S : SUBSTEP_S)));
+  for (let i = 0; i < n; i++) {
+    if (parked) parkedStep(s, total / n);
+    else substep(s, total / n, d, linked);
+  }
   const distKm = finite(s.scooterDistanceM, 0) / 1000;
   s.scooterWhPerKm = distKm > 0.05 ? finite(s.scooterNetWh, 0) / distKm : 0;
   const brakeJ = finite(s.scooterBrakeJ, 0);
@@ -346,7 +516,12 @@ export function createScooterPhysicsState(): Partial<DevicePhysicsState> {
     scooterBrakeJ: 0,
     scooterIceOn: false,
     scooterFuelG: 0,
-    energyLevel: 0
+    energyLevel: 0,
+    ...scooterLinkState(),
+    scooterCommuteKmh: null,
+    scooterDepartHour: null,
+    scooterReturnHour: null,
+    scooterChargeFromHour: null
   };
   stepScooterPhysics(state as DevicePhysicsState, 0, 0);
   return state;

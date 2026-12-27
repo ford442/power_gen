@@ -14,6 +14,8 @@ export interface TelemetryFieldMeta {
   /** Multiply the raw hub value before formatting (e.g. 0–1 → %). */
   scale?: number;
   format?: TelemetryValueFormat;
+  /** In the CSV / JSON export, replay and analysis, but not among the focused bench's readouts. */
+  exportOnly?: boolean;
 }
 
 /** Operator-chrome metadata for a device's mode button (index.html has none hand-listed). */
@@ -318,7 +320,7 @@ export const DEVICE_CATALOG = [
     chrome: { emoji: "🏠", label: "Home Solar", sort: 16 } as DeviceChrome | undefined,
     shaderMode: 17,
     wasmMode: null as number | null,
-    telemetryKeys: ['homeSolarPvW', 'homeSolarSoc', 'homeSolarBatteryV', 'homeSolarBatteryA', 'homeSolarLoadW', 'homeSolarGridW', 'homeSolarEfficiency', 'homeSolarYieldKwh', 'homeSolarForecastKwh'] as const,
+    telemetryKeys: ['homeSolarPvW', 'homeSolarSoc', 'homeSolarBatteryV', 'homeSolarBatteryA', 'homeSolarLoadW', 'homeSolarGridW', 'homeSolarEfficiency', 'homeSolarYieldKwh', 'homeSolarForecastKwh', 'homeSolarScooterW', 'homeSolarDay', 'homeSolarHour', 'homeLedgerPvHouseKwh', 'homeLedgerPvBatteryKwh', 'homeLedgerPvGridKwh', 'homeLedgerPvScooterKwh', 'homeLedgerBatteryHouseKwh', 'homeLedgerBatteryScooterKwh', 'homeLedgerGridHouseKwh', 'homeLedgerGridScooterKwh'] as const,
     telemetry: {
       "homeSolarPvW": { label: "P_pv", unit: "W", digits: 0 },
       "homeSolarSoc": { label: "SoC", unit: "%", digits: 0, scale: 100 },
@@ -329,6 +331,17 @@ export const DEVICE_CATALOG = [
       "homeSolarEfficiency": { label: "η_sys", unit: "%", digits: 1, scale: 100 },
       "homeSolarYieldKwh": { label: "E_today", unit: "kWh", digits: 2 },
       "homeSolarForecastKwh": { label: "E_day est.", unit: "kWh", digits: 1 },
+      "homeSolarScooterW": { label: "P_scooter", unit: "W", digits: 0 },
+      "homeSolarDay": { label: "Day", unit: "", digits: 0, exportOnly: true },
+      "homeSolarHour": { label: "Hour", unit: "h", digits: 2, exportOnly: true },
+      "homeLedgerPvHouseKwh": { label: "E PV→house", unit: "kWh", digits: 3, exportOnly: true },
+      "homeLedgerPvBatteryKwh": { label: "E PV→battery", unit: "kWh", digits: 3, exportOnly: true },
+      "homeLedgerPvGridKwh": { label: "E PV→grid", unit: "kWh", digits: 3, exportOnly: true },
+      "homeLedgerPvScooterKwh": { label: "E PV→scooter", unit: "kWh", digits: 3, exportOnly: true },
+      "homeLedgerBatteryHouseKwh": { label: "E battery→house", unit: "kWh", digits: 3, exportOnly: true },
+      "homeLedgerBatteryScooterKwh": { label: "E battery→scooter", unit: "kWh", digits: 3, exportOnly: true },
+      "homeLedgerGridHouseKwh": { label: "E grid→house", unit: "kWh", digits: 3, exportOnly: true },
+      "homeLedgerGridScooterKwh": { label: "E grid→scooter", unit: "kWh", digits: 3, exportOnly: true },
     } as Record<string, TelemetryFieldMeta>,
     fidelity: "JS-only energy balance: clear-sky sun × clarity, NOCT panel temperature, flat inverter η, lumped LFP pack (OCV(SoC) + R); a compressed 2-minute day",
   },
@@ -339,7 +352,7 @@ export const DEVICE_CATALOG = [
     chrome: { emoji: "🛴", label: "E-Scooter", sort: 17 } as DeviceChrome | undefined,
     shaderMode: 18,
     wasmMode: null as number | null,
-    telemetryKeys: ['scooterSpeedKmh', 'scooterSoc', 'scooterBatteryV', 'scooterBatteryA', 'scooterBatteryTempC', 'scooterMotorW', 'scooterRegenW', 'scooterSolarW', 'scooterAuxW', 'scooterBrakeHeatW', 'scooterRecoveredWh', 'scooterWhPerKm', 'scooterRegenEff'] as const,
+    telemetryKeys: ['scooterSpeedKmh', 'scooterSoc', 'scooterBatteryV', 'scooterBatteryA', 'scooterBatteryTempC', 'scooterMotorW', 'scooterRegenW', 'scooterSolarW', 'scooterAuxW', 'scooterBrakeHeatW', 'scooterRecoveredWh', 'scooterWhPerKm', 'scooterRegenEff', 'scooterChargerW', 'scooterTripMode', 'scooterRouteM', 'scooterLedgerChargerKwh', 'scooterLedgerDeckKwh', 'scooterLedgerGeneratorKwh', 'scooterLedgerRegenKwh', 'scooterLedgerRoadKwh', 'scooterLedgerHeatKwh', 'scooterLedgerKm', 'scooterChallenge'] as const,
     telemetry: {
       "scooterSpeedKmh": { label: "v", unit: "km/h", digits: 1 },
       "scooterSoc": { label: "SoC", unit: "%", digits: 2, scale: 100 },
@@ -354,6 +367,17 @@ export const DEVICE_CATALOG = [
       "scooterRecoveredWh": { label: "E_regen", unit: "Wh", digits: 2 },
       "scooterWhPerKm": { label: "Wh/km", unit: "Wh/km", digits: 1 },
       "scooterRegenEff": { label: "η_regen", unit: "%", digits: 0, scale: 100 },
+      "scooterChargerW": { label: "P_charger", unit: "W", digits: 0 },
+      "scooterTripMode": { label: "Trip (0 home, 1 out, 2 away, 3 back)", unit: "", digits: 0, exportOnly: true },
+      "scooterRouteM": { label: "From home", unit: "m", digits: 0, exportOnly: true },
+      "scooterLedgerChargerKwh": { label: "E charger→pack", unit: "kWh", digits: 4, exportOnly: true },
+      "scooterLedgerDeckKwh": { label: "E deck solar", unit: "kWh", digits: 4, exportOnly: true },
+      "scooterLedgerGeneratorKwh": { label: "E generator", unit: "kWh", digits: 4, exportOnly: true },
+      "scooterLedgerRegenKwh": { label: "E regen", unit: "kWh", digits: 4, exportOnly: true },
+      "scooterLedgerRoadKwh": { label: "E road", unit: "kWh", digits: 4, exportOnly: true },
+      "scooterLedgerHeatKwh": { label: "E heat", unit: "kWh", digits: 4, exportOnly: true },
+      "scooterLedgerKm": { label: "Commuted", unit: "km", digits: 2, exportOnly: true },
+      "scooterChallenge": { label: "Challenge (1 running, 2 won, 3 lost)", unit: "", digits: 0, exportOnly: true },
     } as Record<string, TelemetryFieldMeta>,
     fidelity: "JS-only, real time: point-mass vehicle, BLDC hub as a DC equivalent with limited regen and a friction brake, lumped NMC pack and temperatures, deck solar + one extra generator",
   },
@@ -404,6 +428,10 @@ export interface DeviceSetpoint {
   api?: string;
   /** Show a release control that hands the quantity back to the plant. */
   releasable?: boolean;
+  /** Only means something while this session bus is on (`homeMobility`). */
+  link?: string;
+  /** What Auto means when it is a fixed value no plant key shows. */
+  auto?: number;
   note?: string;
 }
 
@@ -419,6 +447,10 @@ export const DEVICE_SETPOINTS: readonly DeviceSetpoint[] = [
   { deviceId: 'e-scooter', id: 'scooterRider', label: "Rider throttle / brake", min: -1, max: 1, step: 0.05, unit: "", digits: 2, stateKey: 'scooterRiderSetpoint', liveKey: 'scooterRiderCmd', releasable: true, note: "+ throttle, − brake (hub regen first, friction disc for the rest), flat road. Auto: a 60 s ride loop at up to drive × 25 km/h." },
   { deviceId: 'e-scooter', id: 'scooterSun', label: "Sun on the panels", min: 0, max: 1100, step: 10, unit: "W/m²", digits: 0, stateKey: 'scooterSunSetpointWm2', liveKey: 'scooterIrradianceWm2', releasable: true, note: "Irradiance on the deck panel (and canopy if fitted). Auto: 800 W/m²." },
   { deviceId: 'e-scooter', id: 'scooterGenerator', label: "Extra generator", min: 0, max: 5, step: 1, unit: "", digits: 0, stateKey: 'scooterGeneratorSetpoint', liveKey: 'scooterGeneratorIndex', releasable: true, note: "0 none · 1 solar canopy · 2 stem turbine (net loss) · 3 regen wheel (braking only) · 4 human crank · 5 petrol range extender. Auto: 0." },
+  { deviceId: 'e-scooter', id: 'commuteSpeed', label: "Commute speed", min: 12, max: 25, step: 1, unit: "km/h", digits: 0, stateKey: 'scooterCommuteKmh', releasable: true, auto: 25, link: 'homeMobility', note: "Cruising speed on the 10 km way to work. Air drag grows with v², so a slower ride needs less charge." },
+  { deviceId: 'e-scooter', id: 'commuteDepart', label: "Leave for work at", min: 5, max: 12, step: 0.5, unit: "h", digits: 1, stateKey: 'scooterDepartHour', releasable: true, auto: 8, link: 'homeMobility' },
+  { deviceId: 'e-scooter', id: 'commuteReturn', label: "Leave work at", min: 12.5, max: 22, step: 0.5, unit: "h", digits: 1, stateKey: 'scooterReturnHour', releasable: true, auto: 17, link: 'homeMobility' },
+  { deviceId: 'e-scooter', id: 'commuteChargeFrom', label: "Charge from", min: 0, max: 23.5, step: 0.5, unit: "h", digits: 1, stateKey: 'scooterChargeFromHour', releasable: true, link: 'homeMobility', note: "Hour from which a parked, plugged-in scooter may charge, until it next leaves. Auto: as soon as it is home." },
 ];
 
 /** One catalog telemetry key bound to its device, CSV column and display schema. */
@@ -520,6 +552,17 @@ export const DEVICE_TELEMETRY_FIELDS: readonly DeviceTelemetryField[] = [
   { deviceId: 'home-solar', key: 'homeSolarEfficiency', column: 'home_solar_efficiency', label: "η_sys", unit: "%", digits: 1, scale: 100 },
   { deviceId: 'home-solar', key: 'homeSolarYieldKwh', column: 'home_solar_yield_kwh', label: "E_today", unit: "kWh", digits: 2 },
   { deviceId: 'home-solar', key: 'homeSolarForecastKwh', column: 'home_solar_forecast_kwh', label: "E_day est.", unit: "kWh", digits: 1 },
+  { deviceId: 'home-solar', key: 'homeSolarScooterW', column: 'home_solar_scooter_w', label: "P_scooter", unit: "W", digits: 0 },
+  { deviceId: 'home-solar', key: 'homeSolarDay', column: 'home_solar_day', label: "Day", unit: "", digits: 0, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeSolarHour', column: 'home_solar_hour', label: "Hour", unit: "h", digits: 2, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerPvHouseKwh', column: 'home_ledger_pv_house_kwh', label: "E PV→house", unit: "kWh", digits: 3, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerPvBatteryKwh', column: 'home_ledger_pv_battery_kwh', label: "E PV→battery", unit: "kWh", digits: 3, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerPvGridKwh', column: 'home_ledger_pv_grid_kwh', label: "E PV→grid", unit: "kWh", digits: 3, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerPvScooterKwh', column: 'home_ledger_pv_scooter_kwh', label: "E PV→scooter", unit: "kWh", digits: 3, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerBatteryHouseKwh', column: 'home_ledger_battery_house_kwh', label: "E battery→house", unit: "kWh", digits: 3, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerBatteryScooterKwh', column: 'home_ledger_battery_scooter_kwh', label: "E battery→scooter", unit: "kWh", digits: 3, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerGridHouseKwh', column: 'home_ledger_grid_house_kwh', label: "E grid→house", unit: "kWh", digits: 3, exportOnly: true },
+  { deviceId: 'home-solar', key: 'homeLedgerGridScooterKwh', column: 'home_ledger_grid_scooter_kwh', label: "E grid→scooter", unit: "kWh", digits: 3, exportOnly: true },
   { deviceId: 'e-scooter', key: 'scooterSpeedKmh', column: 'scooter_speed_kmh', label: "v", unit: "km/h", digits: 1 },
   { deviceId: 'e-scooter', key: 'scooterSoc', column: 'scooter_soc', label: "SoC", unit: "%", digits: 2, scale: 100 },
   { deviceId: 'e-scooter', key: 'scooterBatteryV', column: 'scooter_battery_v', label: "V_batt", unit: "V", digits: 1 },
@@ -533,11 +576,22 @@ export const DEVICE_TELEMETRY_FIELDS: readonly DeviceTelemetryField[] = [
   { deviceId: 'e-scooter', key: 'scooterRecoveredWh', column: 'scooter_recovered_wh', label: "E_regen", unit: "Wh", digits: 2 },
   { deviceId: 'e-scooter', key: 'scooterWhPerKm', column: 'scooter_wh_per_km', label: "Wh/km", unit: "Wh/km", digits: 1 },
   { deviceId: 'e-scooter', key: 'scooterRegenEff', column: 'scooter_regen_eff', label: "η_regen", unit: "%", digits: 0, scale: 100 },
+  { deviceId: 'e-scooter', key: 'scooterChargerW', column: 'scooter_charger_w', label: "P_charger", unit: "W", digits: 0 },
+  { deviceId: 'e-scooter', key: 'scooterTripMode', column: 'scooter_trip_mode', label: "Trip (0 home, 1 out, 2 away, 3 back)", unit: "", digits: 0, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterRouteM', column: 'scooter_route_m', label: "From home", unit: "m", digits: 0, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterLedgerChargerKwh', column: 'scooter_ledger_charger_kwh', label: "E charger→pack", unit: "kWh", digits: 4, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterLedgerDeckKwh', column: 'scooter_ledger_deck_kwh', label: "E deck solar", unit: "kWh", digits: 4, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterLedgerGeneratorKwh', column: 'scooter_ledger_generator_kwh', label: "E generator", unit: "kWh", digits: 4, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterLedgerRegenKwh', column: 'scooter_ledger_regen_kwh', label: "E regen", unit: "kWh", digits: 4, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterLedgerRoadKwh', column: 'scooter_ledger_road_kwh', label: "E road", unit: "kWh", digits: 4, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterLedgerHeatKwh', column: 'scooter_ledger_heat_kwh', label: "E heat", unit: "kWh", digits: 4, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterLedgerKm', column: 'scooter_ledger_km', label: "Commuted", unit: "km", digits: 2, exportOnly: true },
+  { deviceId: 'e-scooter', key: 'scooterChallenge', column: 'scooter_challenge', label: "Challenge (1 running, 2 won, 3 lost)", unit: "", digits: 0, exportOnly: true },
 ];
 
 const FIELDS_BY_DEVICE: Record<string, DeviceTelemetryField[]> = {};
 for (const f of DEVICE_TELEMETRY_FIELDS) {
-  (FIELDS_BY_DEVICE[f.deviceId] ||= []).push(f);
+  if (!f.exportOnly) (FIELDS_BY_DEVICE[f.deviceId] ||= []).push(f);
 }
 
 export const TELEMETRY_FIELD_BY_COLUMN: Record<string, DeviceTelemetryField> =
@@ -547,7 +601,7 @@ export const TELEMETRY_FIELD_BY_COLUMN: Record<string, DeviceTelemetryField> =
 export const TELEMETRY_CSV_DEVICE_COLUMNS: readonly string[] =
   DEVICE_TELEMETRY_FIELDS.map((f) => f.column);
 
-/** Snap-backed telemetry fields for one device id ([] for seg / unknown ids). */
+/** The readouts a focused device shows ([] for seg / unknown ids; export-only keys are left to the CSV). */
 export function telemetryFieldsForDevice(id: string): readonly DeviceTelemetryField[] {
   return FIELDS_BY_DEVICE[id] || [];
 }

@@ -208,7 +208,9 @@ any coupling sources, at their created state; the C++ focus plant is
 cross-loaded from those keys). The bench's config — `fieldCoupling`,
 `chargeCoupling`, and `halbachLinear` / `heronLayout` when the run steps that
 bench — takes the experiment's value or the default (`benchConfigDefaults`), so
-a coupling a previous run or the teacher left on cannot leak in. The rest of
+a coupling a previous run or the teacher left on cannot leak in. `homeMobility`
+is not available to an experiment (an error): a run steps one focus bench on its
+own clock. A run that steps `home-solar` or `e-scooter` switches it off. The rest of
 the lab is left as it stands: other benches, the camera, the look, and the SEG
 operator (reset only when SEG is the focus; other runs only borrow its drive
 knob). One limit: the C++ SEG roller plant (`@_rollers[]`) has no device keys

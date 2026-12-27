@@ -56,7 +56,19 @@ export const scooterPlugin: DevicePlugin = {
     scooterBrakeHeatW: { label: 'Friction brake heat', unit: 'W', source: 'sim' },
     scooterRecoveredWh: { label: 'Recovered this trip', unit: 'Wh', source: 'sim' },
     scooterWhPerKm: { label: 'Consumption', unit: 'Wh/km', source: 'sim' },
-    scooterRegenEff: { label: 'Braking energy recovered', unit: '', source: 'sim' }
+    scooterRegenEff: { label: 'Braking energy recovered', unit: '', source: 'sim' },
+    // Linked to the home bench (ADR-0023); 0 while isolated.
+    scooterChargerW: { label: 'Charger output (DC)', unit: 'W', source: 'sim' },
+    scooterTripMode: { label: 'Trip: 0 home, 1 out, 2 away, 3 back', unit: '', source: 'sim' },
+    scooterRouteM: { label: 'Distance from home', unit: 'm', source: 'sim' },
+    scooterLedgerChargerKwh: { label: 'Charger into the pack', unit: 'kWh', source: 'sim' },
+    scooterLedgerDeckKwh: { label: 'Deck solar, total', unit: 'kWh', source: 'sim' },
+    scooterLedgerGeneratorKwh: { label: 'Extra generator, total', unit: 'kWh', source: 'sim' },
+    scooterLedgerRegenKwh: { label: 'Regen, total', unit: 'kWh', source: 'sim' },
+    scooterLedgerRoadKwh: { label: 'Rolling and air drag, total', unit: 'kWh', source: 'sim' },
+    scooterLedgerHeatKwh: { label: 'Heat, total', unit: 'kWh', source: 'sim' },
+    scooterLedgerKm: { label: 'Commuted', unit: 'km', source: 'sim' },
+    scooterChallenge: { label: 'Commute challenge: 1 running, 2 won, 3 lost', unit: '', source: 'sim' }
   },
   createPhysicsState: createScooterPhysicsState,
   stepPhysics: stepScooterPhysics,

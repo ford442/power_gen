@@ -97,6 +97,8 @@ export function benchConfigDefaults(v: { devices: readonly string[] }): Record<s
   return {
     fieldCoupling: LAB_CONFIG_DEFAULTS.fieldCoupling,
     chargeCoupling: LAB_CONFIG_DEFAULTS.chargeCoupling,
+    // Linked, both benches run on another clock than the offline bench (ADR-0023).
+    ...(v.devices.some((d) => d === 'home-solar' || d === 'e-scooter') ? { homeMobility: LAB_CONFIG_DEFAULTS.homeMobility } : {}),
     ...(v.devices.includes('halbach-viz') ? { halbachLinear: LAB_CONFIG_DEFAULTS.halbachLinear } : {}),
     ...(v.devices.includes('heron') ? { heronLayout: LAB_CONFIG_DEFAULTS.heronLayout } : {}),
     // A circuit wired to a bench this run steps would own its telemetry; the
@@ -150,6 +152,8 @@ export function validateExperiment(raw: unknown): ValidatedExperiment {
     if (c === undefined) { err(`config.${k}: ${JSON.stringify(v)} does not parse`); continue; }
     config[k] = c;
   }
+  // The offline bench steps one focus plant on lab time; the linked pair needs two on its own clock.
+  if (config.homeMobility === true) err('config.homeMobility: a run cannot link the home and scooter benches (ADR-0023)');
   // A wired circuit (#256): compile it now, so a bad netlist or a key that
   // names no node / element fails here rather than mid-run.
   let circuit: CompiledCircuit | null = null;

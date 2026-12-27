@@ -14,6 +14,7 @@
  */
 import type { LightingLook } from './seg-lighting-presets';
 import { LAB_TOURS } from './seg-explainer/seg-tour-player';
+import { reportAppError } from './app-error';
 import {
   coerceLabField,
   labConfigResolved,
@@ -33,7 +34,7 @@ export const LAB_MODE_STORAGE_KEY = 'seg-lab-mode';
 
 /** Flags a user can set by hand that a preset would otherwise decide. */
 export type LabModeFlag =
-  | 'look' | 'audio' | 'classroom' | 'fieldCoupling' | 'chargeCoupling' | 'energyCoupling' | 'fluid';
+  | 'look' | 'audio' | 'classroom' | 'fieldCoupling' | 'chargeCoupling' | 'energyCoupling' | 'homeMobility' | 'fluid';
 
 export interface LabModePreset {
   label: string;
@@ -42,7 +43,7 @@ export interface LabModePreset {
   look: LightingLook | null;
   /** Mute lab audio if it is running. Never *starts* audio — that stays `?audio=1` + a gesture. */
   muteAudio: boolean;
-  /** Switch all three buses off for the session (stored preferences are left alone). */
+  /** Switch all four buses off for the session (stored preferences are left alone). */
   couplingOff: boolean;
   couplingControls: boolean;
   explainer: boolean;
@@ -122,7 +123,7 @@ export function isLabMode(v: unknown): v is LabMode {
 /** Parsed explicit values for the flags the user set by hand (URL or share link). */
 export type LabModeOverrides = Partial<Pick<LabConfig, LabModeFlag>>;
 
-const BUS_FLAGS = ['fieldCoupling', 'chargeCoupling', 'energyCoupling'] as const;
+const BUS_FLAGS = ['fieldCoupling', 'chargeCoupling', 'energyCoupling', 'homeMobility'] as const;
 const OVERRIDE_FLAGS: readonly LabModeFlag[] = ['look', 'audio', 'classroom', ...BUS_FLAGS, 'fluid'];
 
 /** The preset-controlled flags a resolved config sets explicitly. */
@@ -156,7 +157,7 @@ export interface LabModePlan {
   mode: LabMode;
   look: LightingLook | null;
   muteAudio: boolean;
-  forceOff: { fieldCoupling: boolean; chargeCoupling: boolean; energyCoupling: boolean };
+  forceOff: Record<(typeof BUS_FLAGS)[number], boolean>;
   showCouplingControls: boolean;
   showExplainer: boolean;
   classroomOff: boolean;
@@ -184,7 +185,8 @@ export function planLabMode(mode: LabMode, overrides: LabModeOverrides = {}): La
     forceOff: {
       fieldCoupling: p.couplingOff && !busOverridden('fieldCoupling'),
       chargeCoupling: p.couplingOff && !busOverridden('chargeCoupling'),
-      energyCoupling: p.couplingOff && !busOverridden('energyCoupling')
+      energyCoupling: p.couplingOff && !busOverridden('energyCoupling'),
+      homeMobility: p.couplingOff && !busOverridden('homeMobility')
     },
     showCouplingControls: p.couplingControls || anyBusOn,
     showExplainer: p.explainer || overrides.classroom === true,
@@ -251,6 +253,9 @@ function applyPlan(plan: LabModePlan, previous: LabMode | null): void {
     if (plan.forceOff.fieldCoupling) window.setFieldCoupling?.(false);
     if (plan.forceOff.chargeCoupling) window.setChargeCoupling?.(false);
     if (plan.forceOff.energyCoupling) v?.energyNetwork?.setCouplingEnabled?.(false);
+    if (plan.forceOff.homeMobility) {
+      window.setHomeMobility?.(false).catch((err: unknown) => reportAppError('lab-mode', err));
+    }
   });
 
   if (plan.classroomOff && window.explainerState?.classroomMode) {

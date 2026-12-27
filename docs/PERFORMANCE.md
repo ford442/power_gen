@@ -170,6 +170,7 @@ chunk is above 95 %. Moves that bought it, none of which changes what a visitor 
 | Lab sonification (`src/audio/`, ~30 kB of source) loads only under `?audio=1` | entry | nothing without the flag |
 | Each bench's drawing (`devices/**/*-draw.ts`: mesh, effects, CPU particle path) loads on its first draw ([Add a bench](./AGENTS.md#add-a-bench)) | entry + WebGL2 chunk | one 1–5 kB fetch per bench on show; a plain pad for the frame or two until it lands |
 | The KTX2 parser and upload (`ktx2-gpu.ts`, `ktx-parse`) load with the first GLB that carries textures; only the format choice stays | entry | nothing without a textured GLB |
+| The home ↔ scooter link (`src/mobility/`: bus, controls, Sankey panel, its CSS) loads when it is switched on | never in the entry | one fetch when first switched on; nothing without it |
 | `//` comments inside the WebGL2 GLSL strings are dropped by the production build (`scripts/vite-plugin-glsl-strip.mjs`; line numbers stay) | WebGL2 chunk | nothing |
 
 `check:entry-chunk` fails if any of these leaks back (`src/audio/`, `src/debug-panel*`, the four

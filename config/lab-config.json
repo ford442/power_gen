@@ -435,6 +435,18 @@
       "doc": "Seed the Kelvin inductor with the Van de Graaff sphere's potential at the bench, `V·r/d`, clamped to Kelvin's breakdown (`ChargeNetwork`: `vdg`→`kelvin`) — ADR-0013. A **third** separate switch: never implied by, and never implies, `fieldCoupling` or `energyCoupling`. Not a Laplace solve, not calibrated kilovolts."
     },
     {
+      "key": "homeMobility",
+      "type": "bool",
+      "default": false,
+      "url": ["homeMobility"],
+      "storage": { "key": "seg-home-mobility", "codec": "bool" },
+      "share": true,
+      "live": true,
+      "group": "coupling",
+      "docDefault": "off (isolated benches)",
+      "doc": "Link `home-solar` and `e-scooter` on one simulated clock: the scooter charges from the house's AC bus and rides a daily 20 km commute, with a live Sankey, a kWh ledger and the no-grid challenge (`MobilityNetwork`) — ADR-0023. A **fourth** separate switch, and the only one that transfers energy between plants; it reads none of the illustrative benches. Simulated, not metrology."
+    },
+    {
       "key": "replay",
       "type": "bool",
       "default": false,
@@ -755,6 +767,19 @@
       "docValues": "`tp1;…` calibration profile",
       "docDefault": "catalog nominal",
       "doc": "Hardware twin calibration profile (#257): the fitted rig parameters as deltas on the catalog nominal, their covariance and the fit R², from the Hardware Twin panel's **Calibrate**. The estimator uses it on any machine; a profile for another catalog rig is refused. Simulated, not metrology — [`adr/0019-calibrated-twin.md`](./adr/0019-calibrated-twin.md)."
+    },
+    {
+      "key": "homeMobilityState",
+      "type": "string",
+      "default": null,
+      "pattern": "^hm1;[0-9.,e+-]{10,400};[0-9.,e+-]{10,400}$",
+      "url": [],
+      "share": true,
+      "live": true,
+      "group": "state",
+      "docValues": "`hm1;…` the linked day",
+      "docDefault": "a fresh day",
+      "doc": "Where the linked home ↔ scooter day was when the link was copied: hour, both states of charge, the leg, the ledger and the challenge. Only with `homeMobility`; the commute sliders travel in `setpoints` — [`adr/0023-home-mobility-transfer.md`](./adr/0023-home-mobility-transfer.md)."
     }
   ]
 }

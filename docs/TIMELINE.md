@@ -49,8 +49,8 @@ and knobs reproduces the original run bit-identically
 (`npm run test:timeline`).
 
 Not recorded, so not rewound: the camera and view, the Time Dilation slider,
-the field and charge coupling switches (their effect on the plants is
-recorded), particle and liquid drawing, and audio.
+the field, charge and home ↔ scooter switches (their effect on the plants is
+recorded, the kWh ledger included), particle and liquid drawing, and audio.
 
 ## Branch
 

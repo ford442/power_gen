@@ -109,6 +109,18 @@ export interface DeviceTelemetrySnap {
   homeSolarEfficiency: number;
   homeSolarYieldKwh: number;
   homeSolarForecastKwh: number;
+  // The home ↔ scooter link (ADR-0023): 0 while the benches are isolated.
+  homeSolarScooterW: number;
+  homeSolarDay: number;
+  homeSolarHour: number;
+  homeLedgerPvHouseKwh: number;
+  homeLedgerPvBatteryKwh: number;
+  homeLedgerPvGridKwh: number;
+  homeLedgerPvScooterKwh: number;
+  homeLedgerBatteryHouseKwh: number;
+  homeLedgerBatteryScooterKwh: number;
+  homeLedgerGridHouseKwh: number;
+  homeLedgerGridScooterKwh: number;
   scooterSpeedKmh: number;
   scooterSoc: number;
   scooterBatteryV: number;
@@ -122,6 +134,18 @@ export interface DeviceTelemetrySnap {
   scooterRecoveredWh: number;
   scooterWhPerKm: number;
   scooterRegenEff: number;
+  // The home ↔ scooter link (ADR-0023).
+  scooterChargerW: number;
+  scooterTripMode: number;
+  scooterRouteM: number;
+  scooterLedgerChargerKwh: number;
+  scooterLedgerDeckKwh: number;
+  scooterLedgerGeneratorKwh: number;
+  scooterLedgerRegenKwh: number;
+  scooterLedgerRoadKwh: number;
+  scooterLedgerHeatKwh: number;
+  scooterLedgerKm: number;
+  scooterChallenge: number;
   /** Lab bus accounting (EnergyNetwork, W) — simulated, not metrology. */
   powerInW: number;
   powerOutW: number;

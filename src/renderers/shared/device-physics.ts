@@ -11,6 +11,7 @@ import {
   getHeronLayout,
   HERON_LAYOUT_PRESETS
 } from '../../heron-layout';
+import type { HomeMobilityPhysicsExtension } from './home-mobility-state';
 
 /** Heron layout fields used by the hydraulic step. */
 export interface HeronLayout {
@@ -33,6 +34,8 @@ export interface BaseDevicePhysicsState {
    * electrical state and writes its telemetry, so its own plant must not.
    */
   _circuitOwned?: boolean;
+  /** Linked by a session bus (ADR-0023): the session steps it; a backend's own batch is ignored. */
+  _busOwned?: boolean;
   segOmega: number;
   corona: number;
   heronHead: number;
@@ -441,7 +444,8 @@ export type DevicePhysicsState = BaseDevicePhysicsState &
   Partial<LorentzSledPhysicsExtension> &
   Partial<DropTubePhysicsExtension> &
   Partial<HomeSolarPhysicsExtension> &
-  Partial<ScooterPhysicsExtension>;
+  Partial<ScooterPhysicsExtension> &
+  HomeMobilityPhysicsExtension;
 
 export interface CreateDevicePhysicsOpts {
   heronLayout?: HeronLayout;
@@ -450,6 +454,8 @@ export interface CreateDevicePhysicsOpts {
 
 export interface StepDevicePhysicsOpts {
   heronLayout?: HeronLayout;
+  /** The caller is the session bus that owns the plant (`_busOwned`). */
+  fromBus?: boolean;
 }
 
 export function createDevicePhysicsState(
@@ -533,6 +539,7 @@ export function stepDevicePhysicsBatch(
   drive: number,
   opts: StepDevicePhysicsOpts = {}
 ): void {
+  if (state._busOwned && !opts.fromBus) return;
   const done = plantStepTap.current?.(state, simSteps, drive, opts);
   for (const dt of simSteps) {
     if (dt > 0) stepDevicePhysics(state, dt, drive, opts);

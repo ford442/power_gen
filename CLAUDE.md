@@ -36,6 +36,7 @@ npm run dev          # http://localhost:5173/  (https: false; localhost is fine 
 | Graphics settings | **Graphics settings** button (Rendering section) or `?quality=auto\|low\|high\|ultra`; `auto` tells a capped display from a slow GPU (docs/PERFORMANCE.md → Auto-quality) |
 | Pause / rewind | Transport bar under the view (both renderers): `Space` `.` `[` `]`, scrub back up to 300 s, **Resume from here** (docs/TIMELINE.md). Scripts: `multiVisualizer.session.clock`, `window.labTimeline` |
 | IR view | `?thermal=1` — every bench in false colour by temperature; only Peltier, pulse-coil and drop-tube have a thermal model (docs/FLUIDS.md → IR view) |
+| Home + scooter | `?homeMobility=1` — the e-scooter charges from `home-solar`'s AC bus on one shared clock; Sankey, kWh ledger, 20 km no-grid challenge (`src/mobility/`, a lazy chunk; ADR-0023) |
 | Circuit Lab | `?circuit=transformer-bridge-rc` (with `&mode=transformer`); examples in `src/circuit/examples.ts`, docs/CIRCUIT.md |
 | Showroom / Lab / Twin | `?labMode=showroom\|lab\|twin` (header buttons; remembered). Explicit flags win: kiosk `?labMode=showroom&look=drama&audio=1`, class `?labMode=lab&class=1`, bench `?labMode=twin` |
 
@@ -112,6 +113,10 @@ slots are a separate `shaderMode` namespace — see docs/MODE_MATRIX.md.
 - **Heron's plant** is Bernoulli + Darcy–Weisbach, the same in TS and C++ (`test:golden`); the C++
   plant needs the layout preset sent to it (`setHeronLayout`). 0.64 m per scene unit, SI gravity.
 - Overview can enable all; particles/meshes scale with quality and view LOD.
+- **Home ↔ scooter** (`src/mobility/`, ADR-0023) is the only bus that moves energy between plants. While linked,
+  `LabSession` steps the pair (`_busOwned`) with one clock scale; its state is plant state under `state.linkFields`
+  (TS-only, outside the C++ layout hash). Never feed it from `energyPipes` or a nameplate, and add no other pair
+  whose plants do not each close their own energy balance.
 - **Circuit Lab** (`src/circuit/`, ADR-0018): `pulse-coil`, `homopolar`,
   `transformer` have catalog `ports`. A wired bench is stepped by its port
   driver with the C++ MNA solver (`cpp/src/circuit/`, no TS mirror; it runs
@@ -169,6 +174,7 @@ npm run test:props    # per-device glTF CAD: budgets, winding, per-bench switche
 npm run test:lab-mode # labMode preset precedence + catalog setpoints + focus announcement
 npm run test:home-solar # home PV + LFP battery: sun, NOCT, OCV, PV + grid = load + battery, day vs forecast
 npm run test:e-scooter # e-scooter: hub motor / regen limits, regen vs friction heat, full-pack BMS, Auto ride, each extra generator's cost, WGSL packet points
+npm run test:home-mobility # home ↔ scooter transfer: a full day conserves energy (full / empty batteries), charger, one clock, rewind / snapshot / #lab2= / CSV, challenge (ADR-0023)
 npm run test:drop-tube # drop-tube k / end taper / loops vs quadrature, transit vs RK4
 npm run test:hartmann # MHD duct: analytic Hartmann profile (TS vs C++), timeline parcels, Ha range (docs/FLUIDS.md)
 npm run test:ir-view  # IR view: the ramp's three copies, lumped bodies from the catalog, which bench has a model, every mesh shader's switch

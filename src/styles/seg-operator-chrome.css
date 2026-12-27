@@ -184,6 +184,7 @@
     body[data-show-explainer="0"] #seg-explainer-section,
     body[data-show-coupling="0"] #field-coupling-section,
     body[data-show-coupling="0"] #charge-coupling-section,
+    body[data-show-coupling="0"] #home-mobility-section,
     body[data-show-coupling="0"] #fieldCouplingDisclaimer[data-mode="local"],
     body[data-show-coupling="0"] #chargeCouplingDisclaimer[data-mode="local"] {
       display: none !important;

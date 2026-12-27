@@ -17,11 +17,16 @@
  *   - Inverter / MPPT: one flat efficiency (no part-load curve).
  *   - Battery: lumped LFP pack, OCV(SoC) piecewise-linear, one series
  *     resistance, one-way charge / discharge efficiency (the `solar` bench's
- *     `ledSolar.chargeEfficiency`), C-rate limited, SoC window 10 … 100 %.
+ *     `ledSolar.chargeEfficiency`), C-rate limited, SoC window 10 … 100 %. Its
+ *     power is also limited to what fits the step, so reaching a limit neither
+ *     loses nor invents energy.
  *   - Grid takes the surplus and covers the deficit (no export limit).
  *
  * Not modelled: shading, soiling, string mismatch, inverter clipping curves,
  * battery ageing, temperature of the pack, real weather, latitude / season.
+ *
+ * Linked to the e-scooter (ADR-0023, src/mobility/) the charger's draw is part
+ * of the load, the clock scale is shared, and each source → sink flow is booked.
  *
  * JS-only by design (`wasmMode: null`): an algebraic balance per step.
  * Shader indices: physics/devices.json (codegen) — do not hardcode.
@@ -30,6 +35,7 @@
 import { LED_SOLAR_CORE } from '../../../generated/physics-constants';
 import type { DevicePlugin } from '../types';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
+import { homeLinkState } from '../../renderers/shared/home-mobility-state';
 import { catalogIdentity } from '../../../generated/device-catalog';
 
 /**
@@ -63,7 +69,10 @@ export const HOME_SOLAR = Object.freeze({
 });
 
 const SIM_SECONDS_PER_DAY = 86400;
-const BATTERY_ETA = LED_SOLAR_CORE.chargeEfficiency;
+/** Simulated seconds per lab second of the isolated bench. */
+export const HOME_SOLAR_TIME_SCALE = SIM_SECONDS_PER_DAY / HOME_SOLAR.daySeconds;
+/** One-way charge / discharge efficiency of the home battery. */
+export const BATTERY_ETA = LED_SOLAR_CORE.chargeEfficiency;
 const ARRAY_AREA_M2 = HOME_SOLAR.arrayStcW / (1000 * HOME_SOLAR.moduleEfficiency);
 export const DEG = Math.PI / 180;
 
@@ -79,8 +88,8 @@ function sunAzimuthRad(hour: number): number {
   return ((hour - 12) / 6) * (Math.PI / 2);
 }
 
-/** Plane-of-array irradiance, W/m², for a south-facing array at HOME_SOLAR.tiltDeg. */
-export function planeOfArrayIrradiance(hour: number, clarity: number): number {
+/** Irradiance, W/m², on a south-facing plane at `tiltDeg` (0 = horizontal; default: the array). */
+export function planeOfArrayIrradiance(hour: number, clarity: number, tiltDeg: number = HOME_SOLAR.tiltDeg): number {
   const el = sunElevationRad(hour);
   if (el <= 0) return 0;
   const ghiNormal = 1000 * Math.pow(Math.sin(el), 0.15) * clamp01(clarity);
@@ -88,7 +97,7 @@ export function planeOfArrayIrradiance(hour: number, clarity: number): number {
   const az = sunAzimuthRad(hour);
   const sy = Math.sin(el);
   const sz = Math.cos(el) * Math.cos(az);
-  const t = HOME_SOLAR.tiltDeg * DEG;
+  const t = tiltDeg * DEG;
   const cosInc = sy * Math.cos(t) + sz * Math.sin(t);
   // Beam on the plane + a small isotropic diffuse share, so overcast still yields a little.
   const diffuse = 0.12 * ghiNormal * (1 + Math.cos(t)) / 2;
@@ -145,35 +154,81 @@ export interface HomeSolarFlows {
   gridW: number;
 }
 
-/** One instantaneous balance — exported for tests. */
-export function balanceFlows(hour: number, clarity: number, soc: number, loadW: number): HomeSolarFlows {
+/**
+ * One balance. Over a step of `stepS` simulated seconds the battery takes or
+ * gives no more than it has room for (0 = the instantaneous balance).
+ */
+export function balanceFlows(hour: number, clarity: number, soc: number, loadW: number, stepS = 0): HomeSolarFlows {
   const poaWm2 = planeOfArrayIrradiance(hour, clarity);
   const pvW = arrayDcPowerW(poaWm2) * HOME_SOLAR.inverterEfficiency;
   const net = pvW - loadW;
+  const perSoc = stepS > 0 ? HOME_SOLAR.batteryCapacityWh * 3600 / stepS : Infinity;
   let batteryW = 0;
-  if (net > 0 && soc < HOME_SOLAR.socMax - 1e-6) batteryW = Math.min(net, HOME_SOLAR.batteryMaxW);
-  else if (net < 0 && soc > HOME_SOLAR.socMin + 1e-6) batteryW = -Math.min(-net, HOME_SOLAR.batteryMaxW);
+  if (net > 0 && soc < HOME_SOLAR.socMax - 1e-6) {
+    batteryW = Math.min(net, HOME_SOLAR.batteryMaxW, (HOME_SOLAR.socMax - soc) * perSoc / BATTERY_ETA);
+  } else if (net < 0 && soc > HOME_SOLAR.socMin + 1e-6) {
+    batteryW = -Math.min(-net, HOME_SOLAR.batteryMaxW, (soc - HOME_SOLAR.socMin) * perSoc * BATTERY_ETA);
+  }
   const gridW = loadW + batteryW - pvW;
   return { poaWm2, pvW, loadW, batteryW, gridW };
 }
+
+/** A finite clock scale means the bench is linked to the scooter; its value, else null. */
+export function linkedClockScale(scale: number | null | undefined): number | null {
+  return typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : null;
+}
+
+/**
+ * Book one step's flows. PV serves the loads first, then the battery, then the
+ * grid; in a deficit the battery and then the grid make up the rest. House and
+ * scooter share one bus, so each is supplied by the same mix.
+ */
+function bookFlows(state: DevicePhysicsState, f: HomeSolarFlows, scooterW: number, simDt: number): void {
+  const kwh = simDt / 3.6e6;
+  const share = f.loadW > 0 ? scooterW / f.loadW : 0;
+  const pvLoad = Math.min(f.pvW, f.loadW);
+  const batteryLoad = Math.max(0, -f.batteryW);
+  const gridLoad = Math.max(0, f.gridW);
+  const add = (key: HomeLedgerKey, w: number): void => { state[key] = (state[key] ?? 0) + w * kwh; };
+  add('homeLedgerPvHouseKwh', pvLoad * (1 - share));
+  add('homeLedgerPvScooterKwh', pvLoad * share);
+  add('homeLedgerPvBatteryKwh', Math.max(0, f.batteryW));
+  add('homeLedgerPvGridKwh', Math.max(0, -f.gridW));
+  add('homeLedgerBatteryHouseKwh', batteryLoad * (1 - share));
+  add('homeLedgerBatteryScooterKwh', batteryLoad * share);
+  add('homeLedgerGridHouseKwh', gridLoad * (1 - share));
+  add('homeLedgerGridScooterKwh', gridLoad * share);
+}
+
+/** The eight source → sink totals. */
+export const HOME_LEDGER_KEYS = [
+  'homeLedgerPvHouseKwh', 'homeLedgerPvBatteryKwh', 'homeLedgerPvGridKwh', 'homeLedgerPvScooterKwh',
+  'homeLedgerBatteryHouseKwh', 'homeLedgerBatteryScooterKwh', 'homeLedgerGridHouseKwh', 'homeLedgerGridScooterKwh'
+] as const;
+export type HomeLedgerKey = (typeof HOME_LEDGER_KEYS)[number];
 
 const DT_CLAMP_S = 0.1;
 
 export const stepHomeSolarPhysics: NonNullable<DevicePlugin['stepPhysics']> = (state, dt, drive) => {
   const realDt = Number.isFinite(dt) ? Math.max(0, Math.min(DT_CLAMP_S, dt)) : 0;
-  const simDt = realDt * (SIM_SECONDS_PER_DAY / HOME_SOLAR.daySeconds);
+  const linked = linkedClockScale(state.homeSolarClockScale);
+  const simDt = realDt * (linked ?? HOME_SOLAR_TIME_SCALE);
   const prevHour = state.homeSolarHour ?? 9;
   let hour = prevHour + simDt / 3600;
   if (hour >= 24) {
     hour -= 24;
     state.homeSolarYieldKwh = 0;
+    if (linked !== null) state.homeSolarDay = (state.homeSolarDay ?? 0) + 1;
   }
-  const clarity = clarityFromDrive(Number.isFinite(drive) ? drive : 1);
+  const sky = linked !== null ? state.homeSolarSkySetpoint : null;
+  const clarity = typeof sky === 'number' && Number.isFinite(sky) ? clamp01(sky) : clarityFromDrive(Number.isFinite(drive) ? drive : 1);
   const pinned = state.homeSolarLoadSetpointW;
-  const loadW = typeof pinned === 'number' && Number.isFinite(pinned) ? Math.max(0, pinned) : householdLoadW(hour);
+  const houseW = typeof pinned === 'number' && Number.isFinite(pinned) ? Math.max(0, pinned) : householdLoadW(hour);
+  const scooterW = linked !== null ? Math.max(0, state.homeSolarScooterW ?? 0) : 0;
+  const loadW = houseW + scooterW;
   let soc = state.homeSolarSoc ?? 0.5;
 
-  const f = balanceFlows(hour, clarity, soc, loadW);
+  const f = balanceFlows(hour, clarity, soc, loadW, simDt);
   const ocv = batteryOcvV(soc);
   // Pack current from P = V·I with V = OCV + I·R (charging positive).
   const R = HOME_SOLAR.batteryResistanceOhm;
@@ -198,6 +253,7 @@ export const stepHomeSolarPhysics: NonNullable<DevicePlugin['stepPhysics']> = (s
   state.homeSolarBatteryA = I;
   state.homeSolarEfficiency = f.poaWm2 > 1 ? f.pvW / (f.poaWm2 * ARRAY_AREA_M2) : 0;
   state.homeSolarYieldKwh = (state.homeSolarYieldKwh ?? 0) + f.pvW * simDt / 3.6e6;
+  if (linked !== null) bookFlows(state, f, scooterW, simDt);
   state.energyLevel = clamp01(f.pvW / HOME_SOLAR.arrayStcW * 0.7 + soc * 0.3);
 };
 
@@ -208,7 +264,8 @@ export function createHomeSolarPhysicsState(): Partial<DevicePhysicsState> {
     homeSolarLoadSetpointW: null,
     homeSolarYieldKwh: 0,
     homeSolarClarity: -1,
-    energyLevel: 0
+    energyLevel: 0,
+    ...homeLinkState()
   };
   stepHomeSolarPhysics(state as DevicePhysicsState, 0, 1);
   return state;
@@ -260,7 +317,19 @@ export const homeSolarPlugin: DevicePlugin = {
     homeSolarGridW: { label: 'Grid (+ import)', unit: 'W', source: 'sim' },
     homeSolarEfficiency: { label: 'System efficiency', unit: '', source: 'sim' },
     homeSolarYieldKwh: { label: 'Yield today', unit: 'kWh', source: 'sim' },
-    homeSolarForecastKwh: { label: 'Day forecast', unit: 'kWh', source: 'sim' }
+    homeSolarForecastKwh: { label: 'Day forecast', unit: 'kWh', source: 'sim' },
+    // Linked to the e-scooter (ADR-0023); 0 while isolated.
+    homeSolarScooterW: { label: 'Scooter charger draw (AC)', unit: 'W', source: 'sim' },
+    homeSolarDay: { label: 'Day since the link was made', unit: '', source: 'sim' },
+    homeSolarHour: { label: 'Hour of the simulated day', unit: 'h', source: 'sim' },
+    homeLedgerPvHouseKwh: { label: 'PV to house, total', unit: 'kWh', source: 'sim' },
+    homeLedgerPvBatteryKwh: { label: 'PV to battery, total', unit: 'kWh', source: 'sim' },
+    homeLedgerPvGridKwh: { label: 'PV to grid, total', unit: 'kWh', source: 'sim' },
+    homeLedgerPvScooterKwh: { label: 'PV to scooter, total', unit: 'kWh', source: 'sim' },
+    homeLedgerBatteryHouseKwh: { label: 'Battery to house, total', unit: 'kWh', source: 'sim' },
+    homeLedgerBatteryScooterKwh: { label: 'Battery to scooter, total', unit: 'kWh', source: 'sim' },
+    homeLedgerGridHouseKwh: { label: 'Grid to house, total', unit: 'kWh', source: 'sim' },
+    homeLedgerGridScooterKwh: { label: 'Grid to scooter, total', unit: 'kWh', source: 'sim' }
   },
   createPhysicsState: createHomeSolarPhysicsState,
   stepPhysics: stepHomeSolarPhysics,

@@ -328,6 +328,10 @@ declare global {
     syncFieldCouplingUI?: () => void;
     setChargeCoupling?: (enabled: boolean) => void;
     syncChargeCouplingUI?: () => void;
+    /** Link home-solar and e-scooter (ADR-0023; lazy chunk). `remember: false` leaves the stored preference alone. */
+    setHomeMobility?: (enabled: boolean, opts?: { remember?: boolean }) => Promise<void>;
+    /** Open the energy flows, ledger and challenge; links the benches first if they are not. */
+    openHomeMobility?: () => Promise<void>;
     setSegFrameLevel?: (level: string) => void;
     setLightingLook?: (look: string) => void;
     setRenderer?: (name: string) => void;

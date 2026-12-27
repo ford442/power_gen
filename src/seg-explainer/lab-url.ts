@@ -103,6 +103,8 @@ export async function applyLabConfig(c: Partial<LabConfig>): Promise<void> {
   if (c.fieldCoupling != null) window.setFieldCoupling?.(c.fieldCoupling);
   if (c.chargeCoupling != null) window.setChargeCoupling?.(c.chargeCoupling);
   if (c.energyCoupling != null) v?.energyNetwork?.setCouplingEnabled?.(c.energyCoupling);
+  // A lazy chunk: linked before the setpoints and the shared day below need it.
+  if (c.homeMobility != null) await window.setHomeMobility?.(c.homeMobility);
 
   if (c.seed != null && getSimulationSeed() !== c.seed) setSimulationSeed(c.seed, false);
 
@@ -126,6 +128,8 @@ export async function applyLabConfig(c: Partial<LabConfig>): Promise<void> {
     const sp = setpointById(id);
     if (sp) applySetpoint(sp, value);
   }
+  if (c.homeMobility && c.homeMobilityState) v?.session?.mobility?.applyShare(c.homeMobilityState);
+
   // WebGL2 keeps a `.physics` alias of `physicsState`.
   const halbachDevice = v?.devices?.['halbach-viz'];
   const halbach = halbachDevice?.physicsState ?? halbachDevice?.physics;
@@ -246,6 +250,8 @@ export function captureShareConfig(): Partial<LabConfig> {
     fieldCoupling: v?.fieldNetwork?.couplingEnabled ?? boot.fieldCoupling,
     chargeCoupling: v?.chargeNetwork?.couplingEnabled ?? boot.chargeCoupling,
     energyCoupling: v?.energyNetwork?.couplingEnabled ?? boot.energyCoupling,
+    homeMobility: v?.session?.mobility?.couplingEnabled ?? boot.homeMobility,
+    homeMobilityState: v?.session?.mobility?.share() ?? undefined,
     drive: op?.targetDrive ?? 0.5,
     field: es?.baseFieldStrength ?? op?.magneticFieldStrength ?? 0.5,
     bmult: es?.fieldMultiplier ?? 1,

@@ -79,6 +79,20 @@ export interface LabCircuitStepper extends CircuitAccess {
   reset?(): void;
 }
 
+/** What the session needs of the home ↔ scooter bus (src/mobility/network.ts, a lazy chunk). */
+export interface LabMobilityStepper {
+  readonly couplingEnabled: boolean;
+  /** Whether the bus steps this bench now (its state then survives a focus change). */
+  owns(deviceId: string): boolean;
+  /** Couple and step both benches over the batch. */
+  step(batch: PlantBatch): void;
+  setCouplingEnabled(enabled: boolean): void;
+  /** The running day as a LabConfig `homeMobilityState`, or null while off. */
+  share(): string | null;
+  /** Continue a shared day; false when the text is not one. */
+  applyShare(text: string): boolean;
+}
+
 /** What the session tells the timeline recorder (src/timeline/, a lazy chunk). */
 export interface LabTimelineTap {
   /** Start of `stepPlant`, before this frame changes any plant. */
@@ -197,6 +211,9 @@ export class LabSession {
    * circuit chunk, so the entry chunk can capture it synchronously.
    */
   circuitShare: (() => string | Record<string, unknown> | null) | null = null;
+
+  /** Home solar ↔ e-scooter energy transfer (ADR-0023); null until it is first switched on. */
+  mobility: LabMobilityStepper | null = null;
 
   /** This frame's {@link PlantBatch} (null before the first `stepPlant`). */
   plantBatch: PlantBatch | null = null;
@@ -323,6 +340,8 @@ export class LabSession {
         : { workerMs: 0, pendingSteps: 0, droppedResults: 0, wasmInWorker: false })
     };
     this.plantBatch = { simSteps, replayLocked, useWasm, drive, held: this.clock.held };
+    // Last: the timeline logs a plant step against the batch it belongs to.
+    this.mobility?.step(this.plantBatch);
     return this.plantBatch;
   }
 
@@ -568,7 +587,8 @@ export class LabSession {
     } else {
       this.cameraController?.focusOnDevice?.(this.currentView);
     }
-    if (this.currentView && this.currentView !== 'overview' && this.currentView !== prev) {
+    if (this.currentView && this.currentView !== 'overview' && this.currentView !== prev
+      && !this.mobility?.owns(this.currentView)) {
       this.devices[this.currentView]?.resetForModeEntry?.();
     }
     if (isWasmPlantModeSafe(this.plantFocus()) && segWasm.enabled) {

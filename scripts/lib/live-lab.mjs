@@ -76,6 +76,7 @@ function installBrowserStubs(search) {
     documentElement: { classList, setAttribute: noop, removeAttribute: noop }
   };
   globalThis.addEventListener = noop;
+  globalThis.CSS = { escape: (s) => String(s) };
   globalThis.fetch = async () => ({ ok: false, status: 404 });
 }
 

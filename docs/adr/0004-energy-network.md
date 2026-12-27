@@ -48,6 +48,11 @@ bus is live" would let a classroom that wanted coupled pipe watts silently also
 get a coupled tesla, and the two buses assert different things about different
 quantities.
 
+[ADR-0023](./0023-home-mobility-transfer.md) moves real plant energy between **one**
+pair, `home-solar` and `e-scooter`, on a shared clock and its own switch,
+`?homeMobility=1`. It does not change this ADR: the pipes stay display accounting,
+and nothing here feeds that link.
+
 ## Consequences
 
 - **Positive:** Overview reads as a lab network; disabled devices damp pipes; coupled mode throttles glow when demand exceeds simulated source watts; LOD can thin pipe particles.
