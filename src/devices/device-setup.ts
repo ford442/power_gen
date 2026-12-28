@@ -4,7 +4,7 @@ export const DeviceSetupMixin = {
   setupRollerCompute: async function (this: DeviceInstanceLike): Promise<void> {
     this.rollerComputeUniformBuffer = this.device.createBuffer({
       label: 'seg-roller-compute-uniforms',
-      size: 16,  // [time f32, speedMult f32, pad f32, pad f32]
+      size: 48,  // RollerUniforms: speedMult, prototypePreset, segOmega, pad, ringOrbit vec4, ringSpin vec4
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     });
 
@@ -28,7 +28,7 @@ export const DeviceSetupMixin = {
   setupFieldAdvect: async function (this: DeviceInstanceLike): Promise<void> {
     this.fieldAdvectUniformBuffer = this.device.createBuffer({
       label: 'seg-field-advect-uniforms',
-      size: 16,  // [time f32, speedMult f32, particleCount u32, pad f32]
+      size: 32,  // FieldUniforms: time, speedMult, particleCount, ringCount, ringRadii vec4
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     });
 

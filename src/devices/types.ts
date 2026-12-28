@@ -236,6 +236,8 @@ export interface VisualizerLike {
 
   // SEG operator physics + layout
   segOmega?: number;
+  /** SEG roller phase, rad (seg-kinematics.ts). */
+  segPhase?: number;
   corona?: number;
   segLayout?: SegLayout | null;
   prototypePreset?: string;
@@ -284,6 +286,7 @@ export interface VisualizerLike {
 
   // Shared geometry
   cylinderBuffer?: MeshBuffers | null;
+  electromagnetCoilBuffer?: MeshBuffers | null;
   kelvinRingBuffer?: MeshBuffers | null;
   deviceTubeBuffer?: MeshBuffers | null;
   solarPanelBuffer?: MeshBuffers | null;

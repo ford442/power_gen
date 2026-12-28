@@ -48,6 +48,7 @@ import {
   type SessionDeviceMap
 } from './apply-wasm-plant';
 import { PlantWorkerHost, type PlantStats } from './plant-worker-host';
+import { advanceSegPhase } from '../seg-kinematics';
 import { coerceLabField, labConfig, persistLabConfig, setLabUrlParam } from '../config/lab-config';
 
 export type { SessionDevice, SessionDeviceMap } from './apply-wasm-plant';
@@ -160,6 +161,8 @@ export class LabSession {
 
   speedMult = 1;
   segOmega = 0;
+  /** SEG roller phase, rad — plant state (`segOperator.physics.segPhase`), read by every SEG view. */
+  get segPhase(): number { return segOperator.physics.segPhase || 0; }
   corona = 0;
   replayLocked = false;
 
@@ -330,6 +333,11 @@ export class LabSession {
 
     this.segOmega = segOperator.physics.segOmega;
     this.corona = segOperator.physics.corona;
+    // The one integration of SEG roller motion (seg-kinematics.ts): sim time
+    // only, so pause, slow motion, replay, rewind and snapshots all carry it.
+    let simDt = 0;
+    for (const subDt of simSteps) if (subDt > 0) simDt += subDt;
+    segOperator.physics.segPhase = advanceSegPhase(segOperator.physics.segPhase, this.segOmega, simDt);
     this.plantStats = {
       backend: fallbackReason === null ? 'worker' : 'in-loop',
       fallbackReason,

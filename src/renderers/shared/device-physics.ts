@@ -37,6 +37,12 @@ export interface BaseDevicePhysicsState {
   /** Linked by a session bus (ADR-0023): the session steps it; a backend's own batch is ignored. */
   _busOwned?: boolean;
   segOmega: number;
+  /**
+   * SEG roller phase, rad: ∫ segPhaseRate(segOmega) dt on the sim clock
+   * (LabSession.stepPlants; src/seg-kinematics.ts). Every roller position —
+   * mesh, plan view, field sources, coil pickup — is a function of it.
+   */
+  segPhase: number;
   corona: number;
   heronHead: number;
   heronVExit: number;
@@ -476,6 +482,7 @@ export function createDevicePhysicsState(
   const base: BaseDevicePhysicsState = {
     deviceId,
     segOmega: 0,
+    segPhase: 0,
     corona: 0,
     heronHead: 0,
     heronVExit: 0,
@@ -635,30 +642,3 @@ export function deviceModeIndex(deviceId: string): number {
   return getDeviceModeIndex(deviceId);
 }
 
-/**
- * Compute roller positions for SEG (36 rollers).
- * @returns [x0,z0, x1,z1, ...]
- */
-export function computeRollerPositions(time: number, speedMult = 1): Float32Array {
-  const positions = new Float32Array(36 * 2);
-  const rings = [
-    { count: 8, radius: 2.5, speed: 2.0, index: 0 },
-    { count: 12, radius: 4.0, speed: 1.0, index: 1 },
-    { count: 16, radius: 5.5, speed: 0.5, index: 2 }
-  ];
-  let offset = 0;
-  for (const ring of rings) {
-    const startupRamp = Math.min(time * (0.25 + ring.index * 0.1), 1.0);
-    for (let i = 0; i < ring.count; i++) {
-      const jitterNoise = Math.sin(offset * 127.3 + ring.index * 53.7);
-      const speedJitter = 1.0 + 0.04 * Math.sin(time * 1.3 + jitterNoise * 12.7);
-      const angle = (i / ring.count) * Math.PI * 2
-        + time * 0.5 * ring.speed * speedJitter * startupRamp * speedMult
-        + ring.index * 0.22;
-      positions[offset * 2] = Math.cos(angle) * ring.radius;
-      positions[offset * 2 + 1] = Math.sin(angle) * ring.radius;
-      offset++;
-    }
-  }
-  return positions;
-}

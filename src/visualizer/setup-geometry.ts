@@ -23,6 +23,7 @@ import {
   generateDisc,
   generateDiscWithUVs
 } from './primitives.js';
+import { computeSegCoilLayout } from '../seg-coil-layout';
 import { buildStatorRingsMesh } from '../seg-stator-model';
 import { createDetailedRollerBuffers, ROLLER_DEFAULTS } from '../seg-roller-model';
 import {
@@ -338,16 +339,24 @@ export const geometrySetupMethods: ThisType<Host> & {
     // Pickup coils (renderPickupCoils, coil pipeline): 24 small cylinders on
     // the ring the pickup-energy model samples (seg-update.ts). Smaller than
     // the shared electromagnet cylinder so the two read as different parts.
-    const pickupData = generateCylinder(0.22, 0.7, 24);
+    // Both coil meshes are sized from the coil ring the instances stand on.
+    const coilRing = computeSegCoilLayout(layout);
+    const pickupData = generateCylinder(coilRing.pickup.meshRadius, coilRing.pickup.meshHeight, 24);
     const pickupVB = this.device.createBuffer({ label: 'seg-pickup-coil-vb', size: pickupData.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, pickupVB, pickupData.vertices);
     const pickupIB = this.device.createBuffer({ label: 'seg-pickup-coil-ib', size: pickupData.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, pickupIB, pickupData.indices);
     this.pickupCoilBuffer = { vertexBuffer: pickupVB, indexBuffer: pickupIB, indexCount: pickupData.indices.length };
 
+    const emCoilData = generateCylinder(coilRing.electromagnet.meshRadius, coilRing.electromagnet.meshHeight, 24);
+    const emCoilVB = this.device.createBuffer({ label: 'seg-electromagnet-vb', size: emCoilData.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    writeQueueBuffer(this.device, emCoilVB, emCoilData.vertices);
+    const emCoilIB = this.device.createBuffer({ label: 'seg-electromagnet-ib', size: emCoilData.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    writeQueueBuffer(this.device, emCoilIB, emCoilData.indices);
+    this.electromagnetCoilBuffer = { vertexBuffer: emCoilVB, indexBuffer: emCoilIB, indexCount: emCoilData.indices.length };
+
     // C-shaped pickup coil geometry (core, winding bundle, mounting foot)
     this.cCoreCoilBuffer = generateCCorePickupCoil(this.device, {
-      coilRadius,
       jawReach: statorH * 2.2,
       coreWidth: statorH * 2.4,
       coreHeight: statorH * 1.1,

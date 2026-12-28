@@ -28,27 +28,8 @@ import { kelvinSeedV } from '../shared/device-physics';
 import { KelvinEfficiency } from '../../physics/kelvin-dropper';
 import { segLayoutRingsForDraw } from '../shared/url-params';
 import { segOperator } from '../../seg-operator-state';
-
-/** Build flat [x,z,...] roller positions from SEG layout + spin. */
-function layoutRollerPositions(layout, time, speedMult, segOmega) {
-  if (!layout?.rings?.length) return new Float32Array(0);
-  const total = layout.totalRollers || 0;
-  const out = new Float32Array(total * 2);
-  let offset = 0;
-  const spin = Math.max(0.05, segOmega || 0) * speedMult;
-  for (const ring of layout.rings) {
-    const R = ring.orbitRadiusM * layout.worldScale;
-    const n = ring.count;
-    const speed = (ring.speed ?? 1) * spin * 0.5;
-    for (let i = 0; i < n; i++) {
-      const angle = (i / n) * Math.PI * 2 + time * speed + (ring.index ?? 0) * 0.22;
-      out[offset * 2] = Math.cos(angle) * R;
-      out[offset * 2 + 1] = Math.sin(angle) * R;
-      offset++;
-    }
-  }
-  return out;
-}
+import { buildAllRollerInstances } from '../../seg-roller-model';
+import { displaySegPhase } from '../../seg-kinematics';
 
 /** Scene height of the Heron nozzle mouth for the active layout preset (its `flow.apexY`). */
 let heronNozzleCache = { preset: '', y: 6.1 };
@@ -70,13 +51,16 @@ export const CORE_BENCHES = {
       return true;
     },
     drawAtAnyLod: true,
-    drawMesh(viz, meshes, device, viewProj, opts, speed) {
+    drawMesh(viz, meshes, device, viewProj, opts) {
       const pos = device.config.position;
-      const rollers = layoutRollerPositions(viz.segLayout, viz.time, speed, viz.segOmega);
+      // The same phase and kinematics the WebGPU compute pass is given.
+      const rollers = viz.segLayout?.rings?.length
+        ? buildAllRollerInstances(displaySegPhase(viz), viz.segLayout, { prototypePreset: viz.prototypePreset })
+        : new Float32Array(0);
       const assembly = { ...opts, frameLevel: viz.segFrameLevel, layout: viz.segLayout };
       meshes.drawSegStructure(viewProj, pos, assembly);
       meshes.drawStatorRings(viewProj, pos, assembly);
-      meshes.drawRollers(viewProj, pos, rollers, viz.time, {
+      meshes.drawRollers(viewProj, pos, rollers, {
         ...opts,
         corona: device.physics.corona,
         prototypePreset: viz.prototypePreset,

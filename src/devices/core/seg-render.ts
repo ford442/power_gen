@@ -38,7 +38,8 @@ export const drawSegWebgpu: NonNullable<DevicePlugin['drawWebgpu']> = (instance,
 
   instance.renderSegRollers(renderPass);
 
-  if (instance.electromagnetInstances && instance.coilPipeline && instance.coilMaterialBuffer) {
+  const magnetMesh = v.electromagnetCoilBuffer ?? v.cylinderBuffer;
+  if (instance.electromagnetInstances && instance.coilPipeline && instance.coilMaterialBuffer && magnetMesh) {
     const coilBindGroup = instance._cacheBg(`coil-em:${instance.id}`, 'coil', [
       { binding: 1, resource: instance._deviceUniformResource() },
       { binding: 2, resource: { buffer: instance.electromagnetInstances } },
@@ -47,10 +48,10 @@ export const drawSegWebgpu: NonNullable<DevicePlugin['drawWebgpu']> = (instance,
 
     renderPass.setPipeline(instance.coilPipeline);
     renderPass.setBindGroup(1, coilBindGroup, modeZero);
-    renderPass.setVertexBuffer(0, v.cylinderBuffer!.vertexBuffer);
-    renderPass.setIndexBuffer(v.cylinderBuffer!.indexBuffer, 'uint16');
+    renderPass.setVertexBuffer(0, magnetMesh.vertexBuffer);
+    renderPass.setIndexBuffer(magnetMesh.indexBuffer, 'uint16');
     const numCoils = v.emController?.numCoils || 8;
-    renderPass.drawIndexed(v.cylinderBuffer!.indexCount, numCoils);
+    renderPass.drawIndexed(magnetMesh.indexCount, numCoils);
   }
 
   // In focus at medium+ the field-volume tracer draws the lines (ADR-0017); these are the fallback.

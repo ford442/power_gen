@@ -7,10 +7,11 @@ import { _buildBoxPart, _buildWindingPart } from './helpers.js';
 // outer roller ring. This generator produces three separate mesh parts that
 // share one instance buffer: the laminated iron C-core, the enameled copper
 // winding bundle on the core back, and a small mounting foot.
+// The mesh is local to one coil; where the coils stand is the instance's
+// business (seg-coil-layout.ts), so there is no ring radius here.
 // ----------------------------------------------------------------------------
 export function generateCCorePickupCoil(device, options = {}) {
   const {
-    coilRadius = 7.2,
     jawReach = 1.7,
     coreWidth = 1.8,
     coreHeight = 0.70,

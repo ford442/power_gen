@@ -6,6 +6,7 @@ import { DEVICE_MESH_LAYOUTS } from './device-mesh-layouts';
 import { createDevicePhysicsState } from './renderers/shared/device-physics';
 import type { DevicePhysicsState, HeronLayout } from './renderers/shared/device-physics';
 import { getHeronLayout } from './heron-layout';
+import { MAX_ROLLERS } from './seg-layout';
 import { DEVICE_BY_ID } from '../generated/device-catalog';
 
 import {
@@ -120,7 +121,7 @@ export interface DeviceInstance {
   _packDeviceUniforms(out: Float32Array, base: number, renderMode: number, yOffset?: number): void;
   updateEmitterEffects(deltaTime: number, qualityScale: number): void;
   updateElectromagnetCoils(): void;
-  updatePickupCoilEnergies(rollerData?: Float32Array, compact?: boolean): void;
+  updatePickupCoilEnergies(rollerXZ?: Float32Array): void;
   updateEnergyArcs(): void;
   updateFieldLines(): void;
 
@@ -370,7 +371,7 @@ export class DeviceInstance {
     this.coilEnergies = undefined;
     this._lastCoilCount = undefined;
 
-    this._rollerPositions = new Float32Array(36 * 2);
+    this._rollerPositions = new Float32Array(MAX_ROLLERS * 2);
 
     this.maxEffectParticles = 512;
     this.effectParticleCount = 0;

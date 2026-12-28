@@ -222,6 +222,7 @@ layout(location=1) in vec3 a_normal;
 layout(location=4) in vec2 a_uv;
 layout(location=2) in vec3 a_instancePos;
 layout(location=3) in vec4 a_instanceColor;
+layout(location=5) in vec4 a_instanceRot; // spin quaternion (xyzw), about the roller's own axis
 uniform mat4 u_viewProj;
 uniform vec3 u_devicePos;
 uniform float u_scaleXZ;
@@ -229,12 +230,18 @@ uniform float u_scaleY;
 out vec3 v_normal;
 out vec3 v_color;
 out vec3 v_worldPos;
+out vec3 v_localPos; // reference roller mesh frame: the pole pattern turns with the roller
 out vec2 v_uv;
+vec3 quatRotate(vec4 q, vec3 v) {
+  vec3 t = 2.0 * cross(q.xyz, v);
+  return v + q.w * t + cross(q.xyz, t);
+}
 void main() {
   vec3 scaled = vec3(a_pos.x * u_scaleXZ, a_pos.y * u_scaleY, a_pos.z * u_scaleXZ);
-  vec3 worldPos = scaled + a_instancePos + u_devicePos;
+  vec3 worldPos = quatRotate(a_instanceRot, scaled) + a_instancePos + u_devicePos;
   v_worldPos = worldPos;
-  v_normal = normalize(vec3(a_normal.x / u_scaleXZ, a_normal.y / u_scaleY, a_normal.z / u_scaleXZ));
+  v_localPos = a_pos;
+  v_normal = quatRotate(a_instanceRot, normalize(vec3(a_normal.x / u_scaleXZ, a_normal.y / u_scaleY, a_normal.z / u_scaleXZ)));
   v_color = a_instanceColor.rgb;
   v_uv = a_uv;
   gl_Position = u_viewProj * vec4(worldPos, 1.0);
@@ -245,6 +252,7 @@ precision highp float;
 in vec3 v_normal;
 in vec3 v_color;
 in vec3 v_worldPos;
+in vec3 v_localPos;
 in vec2 v_uv;
 out vec4 fragColor;
 uniform vec3 u_lightPos;
@@ -313,30 +321,39 @@ void main() {
   float roughness = u_roughness;
 
   if (isCap) {
-    float radial = length(v_worldPos.xz) / 0.75;
+    float radial = length(v_localPos.xz) / 0.75;
     if (radial < 0.30) baseColor = vec3(0.74, 0.76, 0.78);
     else if (radial < 0.52) baseColor = vec3(0.92, 0.90, 0.85);
     else if (radial < 0.74) baseColor = vec3(0.88, 0.89, 0.91);
     else baseColor = vec3(0.85, 0.55, 0.28);
+    // Pole wedge on the end face, in the roller's own frame: the mark that
+    // shows the spin from above (twin of rollerCapShading in seg-enhanced-frag.wgsl).
+    float capTheta = atan(v_localPos.z, v_localPos.x);
+    // poleTintColor (seg-roller-model.ts): north red ≥ 0.78, south ≤ 0.48, in both presets.
+    bool isNorth = v_color.r > 0.6;
+    float dAng = abs(atan(sin(capTheta - (isNorth ? 0.0 : 3.14159265)), cos(capTheta - (isNorth ? 0.0 : 3.14159265))));
+    float wedge = smoothstep(0.42, 0.18, dAng) * smoothstep(0.27, 0.74, radial);
+    baseColor = mix(baseColor, isNorth ? vec3(0.62, 0.20, 0.08) : vec3(0.10, 0.18, 0.55), wedge * 0.85);
     metallic = mix(metallic, 0.90, 0.5);
     roughness = mix(roughness, 0.20, 0.5);
   } else {
-    float theta = atan(v_worldPos.z, v_worldPos.x);
+    // Roller-local angle: two N and two S quadrants that turn with the roller.
+    float theta = atan(v_localPos.z, v_localPos.x);
     vec3 northCol = vec3(0.92, 0.58, 0.35);
     vec3 southCol = vec3(0.38, 0.45, 0.68);
-    baseColor = mix(southCol, northCol, step(0.0, cos(theta)));
+    baseColor = mix(southCol, northCol, smoothstep(-0.15, 0.15, cos(theta * 2.0)));
     baseColor = mix(baseColor, v_color, 0.45);
-    if (length(v_worldPos.xz) > 0.76) {
+    if (length(v_localPos.xz) > 0.7525) {
       baseColor = mix(vec3(0.22, 0.24, 0.28), baseColor, 0.4);
       metallic = 0.42; roughness = 0.38;
     }
-    float yRel = v_worldPos.y + ROLLER_HEIGHT * 0.5;
+    float yRel = v_localPos.y + ROLLER_HEIGHT * 0.5;
     float segmentPitch = ROLLER_HEIGHT / ROLLER_SEGMENTS;
     float cyclePos = fract(yRel / segmentPitch) * segmentPitch;
     float bandHeight = segmentPitch - ROLLER_GROOVE_WIDTH;
     float distToBoundary = min(cyclePos, abs(cyclePos - bandHeight));
     if (distToBoundary < ROLLER_GROOVE_WIDTH * 0.5) baseColor *= 0.48;
-    float brush = fbm(vec3(v_worldPos.y * 6.0, theta * 2.0, 0.0));
+    float brush = fbm(vec3(v_localPos.y * 6.0, theta * 2.0, 0.0));
     vec3 upRef = abs(N.y) > 0.94 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
     vec3 T = normalize(cross(upRef, N));
     N = normalize(N + T * (brush - 0.5) * 0.12);

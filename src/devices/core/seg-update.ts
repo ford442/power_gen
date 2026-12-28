@@ -1,13 +1,9 @@
 import { frameVibrationOffset } from '../../seg-frame-model';
 import { MATERIAL_COIL_FORMER, MATERIAL_LAB_BASE, MATERIAL_STRUCTURAL } from '../material-roles';
-import type { DeviceInstanceLike, DevicePlugin } from '../types';
-
-const SEG_RINGS = [
-  { count: 8, radius: 2.5, speed: 2.0, index: 0 },
-  { count: 12, radius: 4.0, speed: 1.0, index: 1 },
-  { count: 16, radius: 5.5, speed: 0.5, index: 2 }
-];
-
+import type { DeviceInstanceLike, DevicePlugin, SegLayout } from '../types';
+import { computeRollerPositionsXZ, computeSEGLayout, MAX_ROLLERS } from '../../seg-layout';
+import { displaySegPhase, packRingPhases, ringOrbitAngle } from '../../seg-kinematics';
+import { computePickupCoilEnergies, computeSegCoilLayout, SEG_PICKUP_COIL_COUNT, type SegCoilLayout } from '../../seg-coil-layout';
 
 /**
  * Per-frame upload staging, reused. `queue.writeBuffer` copies at call time,
@@ -15,8 +11,10 @@ const SEG_RINGS = [
  * rewritten before each write.
  */
 const scratch = {
-  roller: new Float32Array(4),
-  advect: new Float32Array(4),
+  roller: new Float32Array(12),
+  rollerXZ: new Float32Array(MAX_ROLLERS * 2),
+  pickupRaw: new Float32Array(SEG_PICKUP_COIL_COUNT),
+  advect: new Float32Array(8),
   tracer: new Float32Array(8),
   frameInst: new Float32Array(12),
   electromagnets: new Float32Array(24 * 8),
@@ -27,6 +25,19 @@ const scratch = {
 function fill(out: Float32Array, ...values: number[]): Float32Array {
   for (let i = 0; i < values.length; i++) out[i] = values[i];
   return out;
+}
+
+let fallbackLayout: SegLayout | null = null;
+/** The visualizer's layout, or the default preset before it has one. */
+function segLayoutOf(instance: DeviceInstanceLike): SegLayout {
+  return instance.visualizer.segLayout ?? (fallbackLayout ??= computeSEGLayout());
+}
+
+let coilCache: { layout: SegLayout; coils: SegCoilLayout } | null = null;
+/** Coil ring of a layout (cached: layouts are replaced, not mutated). */
+export function segCoilsOf(layout: SegLayout): SegCoilLayout {
+  if (coilCache?.layout !== layout) coilCache = { layout, coils: computeSegCoilLayout(layout) };
+  return coilCache.coils;
 }
 
 export const segGetComputeSpeed: NonNullable<DevicePlugin['getComputeSpeed']> = (instance, baseSpeed) => {
@@ -40,18 +51,28 @@ export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (i
   const speedMult = instance.speedMult || 1.0;
   const { deltaTime } = ctx;
 
+  const layout = segLayoutOf(instance);
+  // One phase for the mesh, the plan view, the field sources and the pickup.
+  const phase = displaySegPhase(instance.visualizer);
+
   if (instance.rollerComputeUniformBuffer) {
     const presetVal = instance.visualizer.prototypePreset === 'lab' ? 1.0 : 0.0;
-    const segOmega = Math.max(0.02, instance.visualizer.segOmega ?? 1.0);
-    instance.device.queue.writeBuffer(
-      instance.rollerComputeUniformBuffer, 0,
-      fill(scratch.roller, time, speedMult, presetVal, segOmega)
-    );
+    const u = scratch.roller;
+    u[0] = speedMult;
+    u[1] = presetVal;
+    u[2] = Math.max(0, instance.visualizer.segOmega ?? 0);
+    u[3] = 0;
+    packRingPhases(phase, layout, u, 4);
+    instance.device.queue.writeBuffer(instance.rollerComputeUniformBuffer, 0, u);
   }
   if (instance.fieldAdvectUniformBuffer && instance.geometry.fieldLineParticles) {
     instance.device.queue.writeBuffer(
       instance.fieldAdvectUniformBuffer, 0,
-      fill(scratch.advect, time, speedMult, instance.fieldLineCount, 0)
+      fill(scratch.advect, time, speedMult, instance.fieldLineCount, layout.rings.length,
+        (layout.rings[0]?.orbitRadiusM ?? 0) * layout.worldScale,
+        (layout.rings[1]?.orbitRadiusM ?? 0) * layout.worldScale,
+        (layout.rings[2]?.orbitRadiusM ?? 0) * layout.worldScale,
+        0)
     );
   }
   if (instance.fluxTracerUniformBuffer) {
@@ -67,57 +88,10 @@ export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (i
 
   segUpdateFrameVibration(instance);
 
-  const hw = instance.visualizer.hardwareBridge;
-  const useHardware = hw?.isConnected && (hw.mirrorEnabled || hw.twinMode === 'closed');
-  const hardwarePhaseRad = useHardware ? (hw!.actualPhase! * Math.PI / 180) : null;
-  const spinFactor = Math.max(0.02, instance.visualizer.segOmega ?? 1.0);
+  const rollerPositions = computeRollerPositionsXZ(phase, layout, scratch.rollerXZ);
+  instance._rollerPositions = rollerPositions;
 
-  const layout = instance.visualizer.segLayout;
-  const rollerPositions = instance._rollerPositions!;
-  let rollerOffset = 0;
-
-  if (layout?.rings?.length) {
-    for (const ring of layout.rings) {
-      const orbitR = ring.orbitRadiusM * layout.worldScale;
-      const startupRamp = Math.min(time * (0.25 + ring.index * 0.1), 1.0);
-      for (let i = 0; i < ring.count; i++) {
-        const jitterNoise = Math.sin(rollerOffset * 127.3 + ring.index * 53.7);
-        const speedJitter = 1.0 + 0.04 * Math.sin(time * 1.3 + jitterNoise * 12.7);
-        let angle;
-        if (useHardware) {
-          angle = (i / ring.count) * Math.PI * 2 + hardwarePhaseRad! * ring.speed;
-        } else {
-          angle = (i / ring.count) * Math.PI * 2
-            + time * 0.5 * ring.speed * speedJitter * startupRamp * spinFactor
-            + ring.index * 0.22;
-        }
-        rollerPositions[rollerOffset * 2] = Math.cos(angle) * orbitR;
-        rollerPositions[rollerOffset * 2 + 1] = Math.sin(angle) * orbitR;
-        rollerOffset++;
-      }
-    }
-  } else {
-    for (const ring of SEG_RINGS) {
-      const startupRamp = Math.min(time * (0.25 + ring.index * 0.1), 1.0);
-      for (let i = 0; i < ring.count; i++) {
-        const jitterNoise = Math.sin(rollerOffset * 127.3 + ring.index * 53.7);
-        const speedJitter = 1.0 + 0.04 * Math.sin(time * 1.3 + jitterNoise * 12.7);
-        let angle;
-        if (useHardware) {
-          angle = (i / ring.count) * Math.PI * 2 + hardwarePhaseRad! * ring.speed;
-        } else {
-          angle = (i / ring.count) * Math.PI * 2
-            + time * 0.5 * ring.speed * speedJitter * startupRamp * spinFactor
-            + ring.index * 0.22;
-        }
-        rollerPositions[rollerOffset * 2] = Math.cos(angle) * ring.radius;
-        rollerPositions[rollerOffset * 2 + 1] = Math.sin(angle) * ring.radius;
-        rollerOffset++;
-      }
-    }
-  }
-
-  segUpdatePickupCoilEnergies(instance, rollerPositions, true);
+  segUpdatePickupCoilEnergies(instance, rollerPositions);
   segUpdateElectromagnetCoils(instance);
 };
 
@@ -139,39 +113,36 @@ export const segUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (ins
   const opCorona = instance.visualizer.corona ?? 0;
   const coronaStrength = Math.max(0.0, Math.min(1.0,
     opCorona * 0.85 + (speedMult - 1.0) * 0.15 + coilEnergy * 0.5 + Math.pow(energy, 1.4) * 0.6));
-  const layout = instance.visualizer.segLayout;
-  const ws = layout?.worldScale ?? 1.0;
+  const layout = segLayoutOf(instance);
+  const ws = layout.worldScale;
+  const coils = segCoilsOf(layout);
+  // Radii as shares of the roller envelope, heights of the stator height —
+  // the corona hugs the device at any preset's scale.
+  const env = coils.envelopeRadius;
+  const tall = layout.statorHeightM * ws;
   const coronaCount = Math.floor((28 + budget * 0.55) * coronaStrength);
 
   for (let i = 0; i < coronaCount; i++) {
     const a = (i / Math.max(1, coronaCount)) * Math.PI * 2 + time * (0.35 + coronaStrength);
-    let radius = 3.0;
-    let y = 0.0;
-    if (layout?.rings?.length) {
-      const ring = layout.rings[i % layout.rings.length];
-      radius = ring.orbitRadiusM * ws + Math.sin(i * 2.31 + time) * 0.12;
-      y = (Math.sin(i * 1.93 + time * 1.9) * 0.6 + (Math.random() - 0.5) * 0.25) * (0.8 + coronaStrength * 1.2);
-    } else {
-      const ring = i % 3;
-      radius = (ring === 0 ? 2.4 : ring === 1 ? 3.9 : 5.4) + Math.sin(i * 2.31 + time) * 0.16;
-      y = (Math.sin(i * 1.93 + time * 1.9) * 0.8 + (Math.random() - 0.5) * 0.3) * (0.8 + coronaStrength * 1.4);
-    }
+    const ring = layout.rings[i % layout.rings.length];
+    const radius = ring.orbitRadiusM * ws + Math.sin(i * 2.31 + time) * ring.rollerRadiusM * ws * 0.5;
+    const y = (Math.sin(i * 1.93 + time * 1.9) * 0.6 + (Math.random() - 0.5) * 0.25) * (0.8 + coronaStrength * 1.2) * tall;
     pushParticle(Math.cos(a) * radius, y, Math.sin(a) * radius, 2.0 + Math.random());
   }
 
   const sheathCount = Math.floor(budget * 0.22 * coronaStrength);
   for (let i = 0; i < sheathCount; i++) {
     const a = Math.random() * Math.PI * 2;
-    const r = 2.0 + Math.random() * 4.5;
-    const y = (Math.random() - 0.5) * 1.2;
+    const r = env * (0.3 + Math.random() * 0.75);
+    const y = (Math.random() - 0.5) * 1.2 * tall;
     pushParticle(Math.cos(a) * r, y, Math.sin(a) * r, 2.5 + Math.random());
   }
 
   const burstBase = Math.floor(budget * (0.08 + coronaStrength * 0.35));
   for (let i = 0; i < burstBase; i++) {
     const a = Math.random() * Math.PI * 2;
-    const radius = 2.8 + Math.random() * 3.2;
-    const y = (Math.random() - 0.5) * 1.6;
+    const radius = env * (0.45 + Math.random() * 0.5);
+    const y = (Math.random() - 0.5) * 1.6 * tall;
     pushParticle(Math.cos(a) * radius, y, Math.sin(a) * radius, 1.0 + Math.random());
   }
 
@@ -179,8 +150,8 @@ export const segUpdateEffects: NonNullable<DevicePlugin['updateEffects']> = (ins
     const sparkCount = Math.floor(budget * 0.12 * (coronaStrength - 0.45) * 1.8);
     for (let i = 0; i < sparkCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 2.2 + Math.random() * 5.0;
-      pushParticle(Math.cos(a) * r, (Math.random() - 0.5) * 0.9, Math.sin(a) * r, 1.0 + Math.random());
+      const r = env * (0.35 + Math.random() * 0.8);
+      pushParticle(Math.cos(a) * r, (Math.random() - 0.5) * 0.9 * tall, Math.sin(a) * r, 1.0 + Math.random());
     }
   }
   return true;
@@ -203,8 +174,8 @@ export function segUpdateElectromagnetCoils(instance: DeviceInstanceLike): void 
     numCoils = hw!.config!.numCoils!;
     coilMask = hw!.coilMask || 0;
   } else if (em) {
-    const simulatedSpeed = 30;
-    phaseDeg = (instance.visualizer.time * simulatedSpeed * 6) % 360;
+    // Commutate on the rotor's own angle — the phase the rollers are drawn at.
+    phaseDeg = (displaySegPhase(instance.visualizer) * 180 / Math.PI) % 360;
     if (phaseDeg < 0) phaseDeg += 360;
     coilMask = em.computeCoilMask!(phaseDeg, 1);
     pwmValues = em.computePwmValues!(phaseDeg, 1);
@@ -224,7 +195,7 @@ export function segUpdateElectromagnetCoils(instance: DeviceInstanceLike): void 
 
   const maxCoils = 24;
   const instanceData = scratch.electromagnets;
-  const radius = 7.2;
+  const radius = segCoilsOf(segLayoutOf(instance)).electromagnet.radius;
   const offsetRad = ((em?.offsetAngle || 0) * Math.PI) / 180;
   const t = instance.visualizer.time;
   const waveSpeed = 3.0;
@@ -280,17 +251,25 @@ export function segUpdateElectromagnetCoils(instance: DeviceInstanceLike): void 
 
 export function segUpdatePickupCoilEnergies(
   instance: DeviceInstanceLike,
-  rollerData?: Float32Array,
-  compact = false
+  rollerXZ?: Float32Array
 ): void {
   if (!instance.coilInstances) return;
 
-  const numCoils = 24;
-  const coilRadius = 7.0;
+  const numCoils = SEG_PICKUP_COIL_COUNT;
+  const layout = segLayoutOf(instance);
+  const coils = segCoilsOf(layout);
+  const coilRadius = coils.pickup.radius;
 
   if (!instance.coilEnergies) {
     instance.coilEnergies = new Float32Array(numCoils);
   }
+
+  const raw = computePickupCoilEnergies(
+    layout, coils,
+    rollerXZ ?? computeRollerPositionsXZ(displaySegPhase(instance.visualizer), layout, scratch.rollerXZ),
+    instance.visualizer.segOmega ?? 0,
+    scratch.pickupRaw
+  );
 
   // coil-vert.wgsl CoilInstance: position xyz, angle, activeIntensity,
   // coilIndex, pad, pad. Reused across frames (writeBuffer copies at call time).
@@ -298,36 +277,11 @@ export function segUpdatePickupCoilEnergies(
 
   for (let i = 0; i < numCoils; i++) {
     const coilAngle = (i / numCoils) * Math.PI * 2;
-    const coilX = Math.cos(coilAngle) * coilRadius;
-    const coilZ = Math.sin(coilAngle) * coilRadius;
+    instance.coilEnergies[i] = instance.coilEnergies[i] * 0.9 + raw[i] * 0.1;
 
-    let minDistance = Infinity;
-    let nearestRollerSpeed = 0;
-
-    for (let r = 0; r < 36; r++) {
-      const rollerX = compact ? rollerData![r * 2] : rollerData![r * 12];
-      const rollerZ = compact ? rollerData![r * 2 + 1] : rollerData![r * 12 + 2];
-
-      const dx = coilX - rollerX;
-      const dz = coilZ - rollerZ;
-      const dist = Math.sqrt(dx * dx + dz * dz);
-
-      if (dist < minDistance) {
-        minDistance = dist;
-        if (r < 8) nearestRollerSpeed = 2.0;
-        else if (r < 20) nearestRollerSpeed = 1.0;
-        else nearestRollerSpeed = 0.5;
-      }
-    }
-
-    const energy = Math.max(0, 1 - minDistance / 3.0) * nearestRollerSpeed * 0.5;
-    instance.coilEnergies[i] = instance.coilEnergies[i] * 0.9 + energy * 0.1;
-
-    // Before, this packed a quaternion into the angle / intensity slots, so
-    // the coil shader read activeIntensity = sin(θ/2) and never the energy.
-    coilInstanceData[i * 8] = coilX;
+    coilInstanceData[i * 8] = Math.cos(coilAngle) * coilRadius;
     coilInstanceData[i * 8 + 1] = 0;
-    coilInstanceData[i * 8 + 2] = coilZ;
+    coilInstanceData[i * 8 + 2] = Math.sin(coilAngle) * coilRadius;
     coilInstanceData[i * 8 + 3] = coilAngle + Math.PI;
     coilInstanceData[i * 8 + 4] = instance.coilEnergies[i];
     coilInstanceData[i * 8 + 5] = i;
@@ -348,19 +302,27 @@ export function segUpdateEnergyArcs(instance: DeviceInstanceLike): void {
   const arcData = scratch.arcs;
   const time = instance.visualizer.time;
   const speedMult = instance.speedMult || 1.0;
+  // The arcs run in the gap between the outer rollers and the pickup coils,
+  // and travel round with the outer ring.
+  const layout = segLayoutOf(instance);
+  const coils = segCoilsOf(layout);
+  const outer = layout.rings[layout.rings.length - 1];
+  const sweep = ringOrbitAngle(outer, displaySegPhase(instance.visualizer));
+  const jitter = coils.clearance + coils.pickup.meshRadius;
+  const reach = coils.pickup.meshRadius * 2;
 
   for (let i = 0; i < arcCount; i++) {
     const idx = i * 8;
-    const arcAngle = (i / arcCount) * Math.PI * 2 + time * 0.3 * speedMult;
-    const arcRadius = 5.5 + (Math.random() - 0.5) * 0.8;
-    const arcHeight = (Math.random() - 0.5) * 0.6;
+    const arcAngle = (i / arcCount) * Math.PI * 2 + sweep;
+    const arcRadius = coils.arcRadius + (Math.random() - 0.5) * jitter;
+    const arcHeight = (Math.random() - 0.5) * coils.pickup.meshHeight;
 
     arcData[idx] = Math.cos(arcAngle) * arcRadius;
     arcData[idx + 1] = arcHeight;
     arcData[idx + 2] = Math.sin(arcAngle) * arcRadius;
-    arcData[idx + 3] = Math.cos(arcAngle) * 0.5;
-    arcData[idx + 4] = 0.1;
-    arcData[idx + 5] = Math.sin(arcAngle) * 0.5;
+    arcData[idx + 3] = Math.cos(arcAngle) * reach;
+    arcData[idx + 4] = reach * 0.2;
+    arcData[idx + 5] = Math.sin(arcAngle) * reach;
     arcData[idx + 6] = Math.sin(time * 5.0 * speedMult + i * 0.3) * 0.5 + 0.5;
     arcData[idx + 7] = Math.min(1.0, 0.4 + 0.6 * speedMult * 0.2);
   }

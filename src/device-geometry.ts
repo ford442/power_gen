@@ -1,4 +1,5 @@
-import { MAX_ROLLERS } from './seg-layout';
+import { MAX_ROLLERS, computeSEGLayout } from './seg-layout';
+import { computeSegCoilLayout } from './seg-coil-layout';
 import {
   DEVICE_MESH_LAYOUTS,
   instancesToBufferData,
@@ -475,7 +476,7 @@ export class DeviceGeometry {
     });
     this.visualizer.profiler?.trackBuffer?.(`device-${this.id}-electromagnets`, maxCoils * 48, GPUBufferUsage.STORAGE);
 
-    // Initialize with default 8-coil layout at radius 7.0
+    // Default 8-coil layout on the layout's electromagnet ring
     this.updateElectromagnetLayout(8, 0);
   }
 
@@ -483,7 +484,8 @@ export class DeviceGeometry {
     if (!this.electromagnetInstances) return;
     const maxCoils = 24;
     const instanceData = new Float32Array(maxCoils * 8);
-    const radius = 7.2; // Just outside outer roller ring (5.5)
+    // Outside the outer rollers and the pickup coils (seg-coil-layout.ts).
+    const radius = computeSegCoilLayout(this.visualizer.segLayout ?? computeSEGLayout()).electromagnet.radius;
     const offsetRad = (offsetAngleDeg * Math.PI) / 180;
 
     for (let i = 0; i < maxCoils; i++) {

@@ -16,6 +16,7 @@ import {
 import { fieldParticlePlan, type FieldParticlePlan, type FieldSpecies } from '../physics/field-particles';
 import { fieldProbePoint, setFieldProbeContext } from '../physics/field-probe';
 import { labConfig } from '../config/lab-config';
+import { displaySegPhase } from '../seg-kinematics';
 import type { ResourceLifetime } from './frame-graph';
 import type { MultiDeviceVisualizer } from '../multi-device-visualizer.js';
 
@@ -76,7 +77,7 @@ function driveState(host: Host): DriveState {
     s = { benches: new Map(), bRef: new Map(), lastWall: 0 };
     drives.set(host, s);
     // SEG probes (record keys, readouts) need the drawn roller layout and phase.
-    setFieldProbeContext(() => ({ time: host.time ?? 0, segLayout: host.segLayout ?? null, segOmega: host.segOmega ?? 0 }));
+    setFieldProbeContext(() => ({ time: host.time ?? 0, segLayout: host.segLayout ?? null, segOmega: host.segOmega ?? 0, segPhase: displaySegPhase(host) }));
   }
   return s;
 }
@@ -108,6 +109,7 @@ function rebuild(host: Host, bench: BenchField, state: Readonly<Record<string, u
     time: host.time ?? 0,
     segLayout: host.segLayout ?? null,
     segOmega: host.segOmega ?? 0,
+    segPhase: displaySegPhase(host),
     unitM: seg ? 1 / host.segLayout!.worldScale : undefined
   });
 }

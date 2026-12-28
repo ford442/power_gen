@@ -278,9 +278,12 @@ export const DeviceUpdateMixin = {
 
     for (let i = 0; i < this.fieldLineCount; i++) {
       const idx = i * 8;
-      const ringIdx = i % 3;
-      const ringRadii = [2.5, 4.0, 5.5];
-      const ringRadius = ringRadii[ringIdx];
+      // On the layout's roller orbits (the default Searl ones before a layout exists).
+      const rings = this.visualizer.segLayout?.rings;
+      const ringIdx = i % (rings?.length || 3);
+      const ringRadius = rings
+        ? rings[ringIdx].orbitRadiusM * (this.visualizer.segLayout?.worldScale ?? 1)
+        : [0.61, 1.74, 3.0][ringIdx];
       const baseAngle = (i / this.fieldLineCount) * Math.PI * 20 + time * (0.5 + ringIdx * 0.3);
       const heightOffset = Math.sin(time * 0.5 + i * 0.1) * 0.8;
 

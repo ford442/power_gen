@@ -11,13 +11,15 @@
 //
 // Derivation rule (single gap/ratio constraint):
 //   - A roller ring of count N orbiting at radius R with air gap g has roller
-//     diameter d = (2πR / N) - g.
+//     diameter d = 2R·sin(π/N) - g: neighbours are separated by the chord
+//     between their centres, not by the arc (the arc rule made ten inner
+//     rollers 2.4 mm too wide, so they cut into each other).
 //   - The stator ring beneath each roller orbit has a square cross-section of
 //     side h_s, so stator radial thickness = stator height = h_s.
 //   - Starting from the central shaft and working outward, each successive
 //     roller orbit sits just outside the previous stator ring plus the air gap:
-//       R_i = (R_{i-1} + r_{i-1} + h_s + 1.5g) / (1 - π/N_i)
-//       r_i = πR_i / N_i - g/2
+//       R_i = (R_{i-1} + r_{i-1} + h_s + 1.5g) / (1 - sin(π/N_i))
+//       r_i = R_i·sin(π/N_i) - g/2
 //   - h_s is chosen per preset so the outermost ring lands at the documented
 //     scale (Searl ~1.5 m outer radius, Roschin–Godin ~0.5 m radius).
 //
@@ -26,6 +28,7 @@
 // ============================================================================
 
 import type { SegLayout, SegLayoutRing } from './devices/types';
+import { ringOrbitAngle, rollerBaseAngle } from './seg-kinematics';
 
 export const MAX_RINGS = 3;
 export const MAX_ROLLERS = 72; // next multiple of 8 above 70 (10+25+35)
@@ -126,9 +129,10 @@ function deriveRingsFromShaft(shaftR: number, h_s: number, gap: number, counts: 
   let prevRollerR = 0;
   for (let i = 0; i < counts.length; i++) {
     const N = counts[i];
-    const denom = 1 - Math.PI / N;
-    const R = (prevR + prevRollerR + h_s + 1.5 * gap) / denom;
-    const rollerR = (Math.PI * R) / N - gap * 0.5;
+    // Chord between neighbouring centres is 2R·sin(π/N); d = chord − gap.
+    const chordHalf = Math.sin(Math.PI / N);
+    const R = (prevR + prevRollerR + h_s + 1.5 * gap) / (1 - chordHalf);
+    const rollerR = R * chordHalf - gap * 0.5;
     const rollerD = rollerR * 2;
     rings.push({
       index: i,
@@ -302,26 +306,19 @@ export function packSEGLayoutUniforms(
   return data;
 }
 
-export interface ComputeRollerPositionsOptions {
-  useHardware?: boolean;
-  hardwarePhaseRad?: number;
-  speedMult?: number;
-}
-
-export function computeRollerPositionsXZ(time: number, layout: SegLayout, options: ComputeRollerPositionsOptions = {}): Float32Array {
-  const { useHardware = false, hardwarePhaseRad = 0 } = options;
-  const positions = new Float32Array(MAX_ROLLERS * 2);
+/**
+ * Roller centres [x0, z0, x1, z1, …] in scene units for the session's SEG
+ * phase (seg-kinematics.ts) — the positions the mesh, the plan view, the
+ * field sources and the coil pickup all read. `out` is reused when given.
+ */
+export function computeRollerPositionsXZ(phase: number, layout: SegLayout, out?: Float32Array): Float32Array {
+  const positions = out ?? new Float32Array(MAX_ROLLERS * 2);
   let flat = 0;
   for (const ring of layout.rings) {
-    const startupRamp = Math.min(time * (0.25 + ring.index * 0.1), 1.0);
+    const r = ring.orbitRadiusM * layout.worldScale;
+    const orbit = ringOrbitAngle(ring, phase);
     for (let i = 0; i < ring.count; i++) {
-      const jitterNoise = Math.sin(flat * 127.3 + ring.index * 53.7);
-      const speedJitter = 1.0 + 0.04 * Math.sin(time * 1.3 + jitterNoise * 12.7);
-      const baseAngle = (i / ring.count) * Math.PI * 2 + ring.index * 0.22;
-      const angle = useHardware
-        ? baseAngle + hardwarePhaseRad * ring.speed
-        : baseAngle + time * 0.5 * ring.speed * speedJitter * startupRamp;
-      const r = ring.orbitRadiusM * layout.worldScale;
+      const angle = rollerBaseAngle(ring, i) + orbit;
       positions[flat * 2] = Math.cos(angle) * r;
       positions[flat * 2 + 1] = Math.sin(angle) * r;
       flat++;

@@ -292,7 +292,11 @@ export class PlantWorkerHost {
     }
 
     segOperator.status = res.status;
+    // The roller phase is integrated on this thread (LabSession.stepPlants);
+    // the worker's copy is the one this batch was posted with.
+    const segPhase = segOperator.physics.segPhase;
     Object.assign(segOperator.physics, res.physics);
+    segOperator.physics.segPhase = segPhase;
 
     // A core plant's ownership is this verdict, not `_wasmPlantActive`.
     reportFocusRefused(rec.focus, res.focusRefused);

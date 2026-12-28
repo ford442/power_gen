@@ -30,6 +30,8 @@ export interface BenchFieldInputs {
   time?: number;
   segLayout?: SegLayout | null;
   segOmega?: number;
+  /** SEG roller phase, rad (seg-kinematics.ts). */
+  segPhase?: number;
   /** Overrides the catalog unitM (SEG: 1 / layout worldScale, which depends on the preset). */
   unitM?: number;
 }
@@ -134,7 +136,8 @@ export class BenchField {
       time: inputs.time ?? 0,
       unitM: u,
       segLayout: inputs.segLayout,
-      segOmega: inputs.segOmega
+      segOmega: inputs.segOmega,
+      segPhase: inputs.segPhase
     };
     for (const g of this.decl.groups) {
       const k = driveValue(g.drive, state);

@@ -7,23 +7,18 @@
 
 const PI: f32 = 3.14159265359;
 
-fn ringRadius(ringIdx: u32) -> f32 {
-  if (ringIdx == 0u) { return 2.5; }
-  if (ringIdx == 1u) { return 4.0; }
-  return 5.5;
-}
-
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
-  if (i >= uniforms.particleCount) { return; }
+  if (i >= u32(uniforms.particleCount)) { return; }
 
   let t = uniforms.time;
   let sm = uniforms.speedMult;
-  let ringIdx = i % 3u;
-  let r = ringRadius(ringIdx);
+  // On the layout's roller orbits (segUpdateDynamics packs them).
+  let ringIdx = i % max(u32(uniforms.ringCount), 1u);
+  let r = uniforms.ringRadii[ringIdx];
 
-  let angle = (f32(i) / f32(uniforms.particleCount)) * PI * 20.0
+  let angle = (f32(i) / max(uniforms.particleCount, 1.0)) * PI * 20.0
             + t * (0.5 + f32(ringIdx) * 0.3);
   let heightOffset = sin(t * 0.5 + f32(i) * 0.1) * 0.8;
 

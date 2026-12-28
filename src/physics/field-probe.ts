@@ -32,6 +32,8 @@ export interface FieldProbeContext {
   time: number;
   segLayout: SegLayout | null;
   segOmega: number;
+  /** SEG roller phase, rad (seg-kinematics.ts). */
+  segPhase: number;
 }
 let contextProvider: (() => FieldProbeContext | null) | null = null;
 
@@ -83,7 +85,7 @@ function inputs(deviceId: string, state: State): BenchFieldInputs | null {
   const ctx = contextProvider?.() ?? null;
   if (deviceId === 'seg') {
     if (!ctx?.segLayout) return null;
-    return { state, time: ctx.time, segLayout: ctx.segLayout, segOmega: ctx.segOmega, unitM: 1 / ctx.segLayout.worldScale };
+    return { state, time: ctx.time, segLayout: ctx.segLayout, segOmega: ctx.segOmega, segPhase: ctx.segPhase, unitM: 1 / ctx.segLayout.worldScale };
   }
   return { state, time: ctx?.time ?? 0 };
 }
