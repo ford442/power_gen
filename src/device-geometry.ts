@@ -401,9 +401,8 @@ export class DeviceGeometry {
     });
     this.visualizer.profiler?.trackBuffer?.(`device-${this.id}-core`, 100 * 32, GPUBufferUsage.STORAGE);
 
-    const core = this.config.core;
-    const frameDims = this.visualizer?.segFrameBuffers?.dims;
-    const plateY = frameDims?.plateY ?? core?.plateY ?? 2.5;
+    // Core meshes are built in place (setup-geometry.ts): every instance is
+    // the identity transform and only names the material.
 
     // Instance buffer for bearing shaft (ringIndex = -1 signals steel to shader)
     this.shaftInstanceBuffer = this.device.createBuffer({
@@ -441,7 +440,7 @@ export class DeviceGeometry {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
     });
     const topPlateData = new Float32Array([
-      0, plateY, 0,  // position
+      0, 0, 0,       // position
       MATERIAL_STRUCTURAL,
       0, 0, 0, 1,    // rotation quaternion
       0.78, 0.58, 0.22, // brass color
@@ -456,7 +455,7 @@ export class DeviceGeometry {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
     });
     const bottomPlateData = new Float32Array([
-      0, -plateY, 0, // position
+      0, 0, 0,       // position
       MATERIAL_STRUCTURAL,
       0, 0, 0, 1,    // rotation quaternion
       0.78, 0.58, 0.22, // brass color

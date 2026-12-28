@@ -8,6 +8,7 @@ export function generateBearingShaft(device, options = {}) {
     flangeThickness = 0.20,
     topRingRadius = 1.1,
     topRingThickness = 0.15,
+    centerY = 0,
     segments = 48
   } = options;
 
@@ -117,19 +118,19 @@ export function generateBearingShaft(device, options = {}) {
       // Bottom face
       indices.push(b + 2, b + 3, n + 2, n + 2, b + 3, n + 3);
       // Outer side
-      indices.push(b + 4, b + 5, n + 4, n + 4, b + 5, n + 5);
+      indices.push(b + 4, n + 4, b + 5, b + 5, n + 4, n + 5);
       // Inner side
-      indices.push(b + 6, n + 6, b + 7, b + 7, n + 6, n + 7);
+      indices.push(b + 6, b + 7, n + 6, n + 6, b + 7, n + 7);
     }
   }
 
   // Build the shaft assembly
   // Main vertical shaft
-  addCylinder(shaftRadius, shaftHeight, 0, segments);
+  addCylinder(shaftRadius, shaftHeight, centerY, segments);
   // Bottom flange
-  addAnnulus(shaftRadius * 1.1, flangeRadius, flangeThickness, -shaftHeight / 2 - flangeThickness / 2, segments);
+  addAnnulus(shaftRadius * 1.1, flangeRadius, flangeThickness, centerY - shaftHeight / 2 - flangeThickness / 2, segments);
   // Top retaining ring
-  addAnnulus(shaftRadius * 1.05, topRingRadius, topRingThickness, shaftHeight / 2 + topRingThickness / 2, segments);
+  addAnnulus(shaftRadius * 1.05, topRingRadius, topRingThickness, centerY + shaftHeight / 2 + topRingThickness / 2, segments);
 
   // Pack into interleaved vertex format: position(3) + normal(3) + uv(2)
   const vertexData = new Float32Array(vertices.length / 3 * 8);

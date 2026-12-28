@@ -32,6 +32,8 @@ export class DevicePipelineManager {
   fluxSegmentPipeline: GPURenderPipeline | null = null;
   energyArcPipeline: GPURenderPipeline | null = null;
   segEnhancedPipeline: GPURenderPipeline | null = null;
+  /** segEnhanced with per-ring roller scaling — SEG rollers only. */
+  segRollerPipeline: GPURenderPipeline | null = null;
   fieldLinePipeline: GPURenderPipeline | null = null;
   coilPipeline: GPURenderPipeline | null = null;
   ringPipeline: GPURenderPipeline | null = null;
@@ -96,8 +98,9 @@ export class DevicePipelineManager {
     if (this.id === 'seg') {
       this.energyArcPipeline = get('energyArc');
       this.segEnhancedPipeline = get('segEnhanced');
+      this.segRollerPipeline = get('segRoller');
       this.corePipeline = this.segEnhancedPipeline || this.rollerPipeline;
-      // Connection rings are UV cylinders on the segEnhanced layout
+      // Connection rings are UV annuli on the segEnhanced layout
       // (renderPickupCoils builds a segEnhanced bind group), so they share
       // its pipeline. Was always null, so the pickup coils never drew.
       this.ringPipeline = this.segEnhancedPipeline;
@@ -124,6 +127,7 @@ export class DevicePipelineManager {
       roller: 'roller',
       particle: 'particle',
       segEnhanced: 'segEnhanced',
+      segRoller: 'segEnhanced',
       fluxSegment: 'fluxSegment',
       fieldLine: 'fieldParticles',
       energyArc: 'fieldParticles',

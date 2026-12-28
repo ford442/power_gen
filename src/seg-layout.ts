@@ -201,10 +201,11 @@ export function computeSEGLayout(presetName: string = SEG_LAYOUT_PRESETS.searl, 
 
   // Camera framing derived from actual outer radius. Both renderers now apply
   // it (applySegFraming); WebGL2 used the stock [0, 3, 8] and cropped the rollers (#280 B4).
+  // Looks down at 48°: lower, each ring's front rollers hide the stator behind them.
   const cameraOffset = [
     0,
-    outerRadiusM * def.worldScale * 1.6,
-    outerRadiusM * def.worldScale * 4.0
+    outerRadiusM * def.worldScale * 3.05,
+    outerRadiusM * def.worldScale * 2.75
   ];
 
   // Base plate is 1.5× the outer roller orbit in radius.
@@ -299,33 +300,6 @@ export function packSEGLayoutUniforms(
     rollerOffset += ring.count;
   }
   return data;
-}
-
-export interface RollerCutout {
-  angle: number;
-  radius: number;
-  size: number;
-}
-
-/**
- * Build roller cutout descriptors for core plates from full (undecimated) counts.
- */
-export function buildRollerCutouts(layout: SegLayout): RollerCutout[] {
-  const cutouts: RollerCutout[] = [];
-  const ws = layout.worldScale;
-  for (const ring of layout.rings) {
-    const n = ring.fullCount ?? ring.count;
-    const r = ring.orbitRadiusM * ws;
-    const size = ring.rollerRadiusM * ws * 2.1;
-    for (let i = 0; i < n; i++) {
-      cutouts.push({
-        angle: (i / n) * Math.PI * 2,
-        radius: r,
-        size
-      });
-    }
-  }
-  return cutouts;
 }
 
 export interface ComputeRollerPositionsOptions {

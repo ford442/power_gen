@@ -19,6 +19,8 @@ import { makeGeomBuffers } from './helpers.js';
 //   ribCount: number of ribs
 //   ribHeight: height of ribs above plate surface
 //   segments: 64-128 (smoothness)
+//   centerY: height of the plate's mid-plane
+//   boltCircleRadius: radius the bolt heads sit on
 // ----------------------------------------------------------------------------
 export function generatePlateWithCutouts(device, options = {}) {
   const {
@@ -31,7 +33,10 @@ export function generatePlateWithCutouts(device, options = {}) {
     hasRibs = true,
     ribCount = 8,
     ribHeight = 0.08,
-    segments = 96
+    segments = 96,
+    // Mid-plane height, so a plate can be built where it stands.
+    centerY = 0,
+    boltCircleRadius = outerRadius * 0.92
   } = options;
 
   const vertices = [];
@@ -92,7 +97,7 @@ export function generatePlateWithCutouts(device, options = {}) {
       const b = topOuterBase + i;
       const an = topInnerBase + i + 1;
       const bn = topOuterBase + i + 1;
-      indices.push(a, b, an, an, b, bn);
+      indices.push(a, an, b, b, an, bn);
     }
 
     // Bottom face
@@ -109,32 +114,34 @@ export function generatePlateWithCutouts(device, options = {}) {
       const b = botOuterBase + i;
       const an = botInnerBase + i + 1;
       const bn = botOuterBase + i + 1;
-      indices.push(a, an, b, b, an, bn);
+      indices.push(a, b, an, an, b, bn);
     }
+  }
 
-    // Outer rim wall
+  // Rim walls: outer edge, and the bore (facing the axis).
+  for (const [radius, sign] of [[outerRadius, 1], [innerRadius, -1]]) {
     const rimBase = vOff;
     for (let i = 0; i <= segments; i++) {
       const theta = (i / segments) * Math.PI * 2;
       const c = Math.cos(theta), s = Math.sin(theta);
-      vertices.push(c * rOuter, h2, s * rOuter);
-      normals.push(c, 0, s);
+      vertices.push(c * radius, h2, s * radius);
+      normals.push(sign * c, 0, sign * s);
       uvs.push(i / segments, 1);
-      vertices.push(c * rOuter, -h2, s * rOuter);
-      normals.push(c, 0, s);
+      vertices.push(c * radius, -h2, s * radius);
+      normals.push(sign * c, 0, sign * s);
       uvs.push(i / segments, 0);
       vOff += 2;
     }
     for (let i = 0; i < segments; i++) {
       const b = rimBase + i * 2;
-      const n = rimBase + ((i + 1) % (segments + 1)) * 2;
-      indices.push(b, n, b + 1, b + 1, n, n + 1);
+      const n = b + 2;
+      if (sign > 0) indices.push(b, n, b + 1, b + 1, n, n + 1);
+      else indices.push(b, b + 1, n, n, b + 1, n + 1);
     }
   }
 
   // Bolt heads with hexagonal caps and washers around the plate perimeter.
   if (boltHoles > 0) {
-    const boltCircleRadius = outerRadius * 0.92;
     for (let b = 0; b < boltHoles; b++) {
       const angle = (b / boltHoles) * Math.PI * 2;
       const bx = Math.cos(angle) * boltCircleRadius;
@@ -263,7 +270,7 @@ export function generatePlateWithCutouts(device, options = {}) {
   const vertexData = new Float32Array(vertices.length / 3 * 8);
   for (let i = 0; i < vertices.length / 3; i++) {
     vertexData[i * 8] = vertices[i * 3];
-    vertexData[i * 8 + 1] = vertices[i * 3 + 1];
+    vertexData[i * 8 + 1] = vertices[i * 3 + 1] + centerY;
     vertexData[i * 8 + 2] = vertices[i * 3 + 2];
     vertexData[i * 8 + 3] = normals[i * 3];
     vertexData[i * 8 + 4] = normals[i * 3 + 1];

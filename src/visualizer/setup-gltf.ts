@@ -6,7 +6,7 @@
  * GPU never holds two benches' CAD at once. SEG's resident housing is the one
  * exception and survives a mode change.
  *
- * Scale: SEG props bake through the layout's `worldScale` and frame base offset
+ * Scale: SEG props bake to the layout's outer orbit and frame base offset
  * (the assembly's size is preset-driven); every other bench bakes at scale 1
  * with no Y offset, because its GLB is authored in its own metres and the device
  * uniform already supplies world position and rotation.
@@ -29,7 +29,7 @@ import {
   type SegGltfPropDef
 } from '../assets/gltf/prop-registry';
 import { attachGltfHousingPickHandler } from '../assets/gltf/gltf-housing-pick';
-import { computeFrameDimensions } from '../seg-frame-model';
+import { computeFrameDimensions, SEG_CAD_REF_ORBIT } from '../seg-frame-model';
 import type { SceneAnchor, SceneMaterial } from '../assets/scene/scene-node.js';
 import type { MultiDeviceVisualizer, GltfPickable } from '../multi-device-visualizer.js';
 import { bindHostMethods } from './bind-host-methods.js';
@@ -185,7 +185,7 @@ export const gltfSetupMethods: ThisType<Host> & {
       const layout = this.segLayout || this.refreshSEGLayout?.(1.0);
       if (!layout) return;
       const frameDims = computeFrameDimensions(layout);
-      scale = layout.worldScale;
+      scale = frameDims.outerR / SEG_CAD_REF_ORBIT;
       yOffset = frameDims.baseBottomY;
     }
 

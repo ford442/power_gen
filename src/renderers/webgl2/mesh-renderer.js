@@ -2,8 +2,11 @@ import { linkProgram, getUniformLocations } from './shader-utils.js';
 import { MESH_VERT, MESH_FRAG, ROLLER_VERT, ROLLER_FRAG } from './shaders.js';
 import { generateCylinder, generateDisc, generateTorus, uploadMesh, uploadMeshWithUV } from '../shared/primitive-geometry';
 import { buildDetailedRollerMesh, poleTintColor, isNorthPole } from '../../seg-roller-model';
-import { computeSEGLayout, SEG_LAYOUT_PRESETS } from '../../seg-layout';
-import { computeFrameDimensions, parseSegFrameLevel } from '../../seg-frame-model';
+import { buildStatorRingsMesh } from '../../seg-stator-model';
+import {
+  buildControlBoxMesh, buildLabBenchMesh, buildSafetyCageMesh, buildSegBaseMesh, buildStructuralFrameMesh,
+  computeFrameDimensions
+} from '../../seg-frame-model';
 import {
   buildHeronMesh,
   HERON_LAYOUT_PRESETS
@@ -22,6 +25,7 @@ import {
 
 /** Instance record: vec3 position + vec4 rgba + vec4 rotation quat — 44 bytes. */
 const INSTANCE_STRIDE_FLOATS = 11;
+const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 /**
  * Instanced mesh renderer for rollers, stator rings, and simple device geometry.
@@ -50,9 +54,69 @@ export class MeshRenderer {
     this.kelvinRing = uploadMesh(gl, generateTorus(1.0, 0.14, 32, 12));
     this.solarPanel = uploadMesh(gl, generateDisc(0.05, 5.5, 0.06, 48));
     this.disc = uploadMesh(gl, generateDisc(2.0, 2.6, 0.15, 48));
-    this.statorDisc = uploadMesh(gl, generateDisc(2.2, 2.5, 0.08, 48));
     this.detailedRoller = uploadMeshWithUV(gl, buildDetailedRollerMesh());
     this.lighting = null;
+    /** The SEG's preset-sized meshes, with what they were built from. */
+    this.segAssembly = null;
+    this._placedBuf = gl.createBuffer();
+  }
+
+  /**
+   * Stator rings and structure of `layout`, in scene units. A preset change
+   * hands over a new layout object, and that (or a new frame level) rebuilds
+   * them.
+   * @param {import('../../devices/types').SegLayout} layout
+   * @param {import('../../seg-frame-model').SegFrameLevel} level
+   */
+  _segAssembly(layout, level) {
+    const old = this.segAssembly;
+    if (old && old.layout === layout && old.level === level) return old;
+    const gl = this.gl;
+    for (const mesh of old ? [old.stators, ...old.parts.map((p) => p.mesh)] : []) {
+      gl.deleteVertexArray(mesh.vao);
+      gl.deleteBuffer(mesh.vbo);
+      gl.deleteBuffer(mesh.ibo);
+    }
+    const dims = computeFrameDimensions(layout);
+    const part = (raw, color, metallic, roughness) => ({ mesh: uploadMeshWithUV(gl, raw), color, metallic, roughness });
+    const parts = [];
+    if (level !== 'off') {
+      parts.push(
+        part(buildLabBenchMesh(dims), [0.42, 0.40, 0.38], 0.08, 0.82),
+        part(buildSegBaseMesh(dims), [0.08, 0.08, 0.12], 0.72, 0.38),
+        part(buildStructuralFrameMesh(dims, level), [0.74, 0.76, 0.80], 0.88, 0.28)
+      );
+    }
+    if (level === 'full') {
+      parts.push(
+        part(buildControlBoxMesh(dims), [0.62, 0.64, 0.68], 0.55, 0.42),
+        part(buildSafetyCageMesh(dims), [0.50, 0.54, 0.60], 0.82, 0.35)
+      );
+    }
+    this.segAssembly = { layout, level, stators: uploadMeshWithUV(gl, buildStatorRingsMesh(layout)), parts };
+    return this.segAssembly;
+  }
+
+  /** One instance of a mesh already in scene units, at the bench's origin. */
+  _drawPlaced(mesh, viewProj, devicePos, color, material, opts) {
+    const gl = this.gl;
+    const instance = new Float32Array(INSTANCE_STRIDE_FLOATS);
+    this._packInstance(instance, 0, [0, 0, 0], color, material.emissive ?? 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this._placedBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, instance, gl.DYNAMIC_DRAW);
+
+    gl.useProgram(this.program);
+    gl.uniformMatrix4fv(this.locs.u_viewProj, false, viewProj);
+    gl.uniformMatrix4fv(this.locs.u_model, false, IDENTITY);
+    gl.uniform3fv(this.locs.u_devicePos, devicePos);
+    this._applyLighting(this.locs, this.program);
+    gl.uniform3fv(this.locs.u_cameraPos, opts.cameraPos || [0, 8, 18]);
+    gl.uniform1f(this.locs.u_emissive, material.emissive ?? 0);
+    gl.uniform1f(this.locs.u_metallic, material.metallic);
+    gl.uniform1f(this.locs.u_roughness, material.roughness);
+    gl.uniform1f(this.locs.u_wireframe, opts.wireframe ? 1 : 0);
+    gl.uniform1f(this.locs.u_debugMode, opts.debugMode || 0);
+    this._drawInstanced(mesh, this._placedBuf, 1);
   }
 
   /**
@@ -102,17 +166,17 @@ export class MeshRenderer {
     if (locs.u_rimColor) gl.uniform3fv(locs.u_rimColor, L.rimColor);
   }
 
-  _bindInstanceAttribs(instanceBuffer) {
+  _bindInstanceAttribs(instanceBuffer, byteOffset = 0) {
     const gl = this.gl;
     const stride = INSTANCE_STRIDE_FLOATS * 4;
     gl.bindBuffer(gl.ARRAY_BUFFER, instanceBuffer);
-    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, byteOffset);
     gl.enableVertexAttribArray(2);
     gl.vertexAttribDivisor(2, 1);
-    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 12);
+    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, byteOffset + 12);
     gl.enableVertexAttribArray(3);
     gl.vertexAttribDivisor(3, 1);
-    gl.vertexAttribPointer(5, 4, gl.FLOAT, false, stride, 28);
+    gl.vertexAttribPointer(5, 4, gl.FLOAT, false, stride, byteOffset + 28);
     gl.enableVertexAttribArray(5);
     gl.vertexAttribDivisor(5, 1);
   }
@@ -158,9 +222,9 @@ export class MeshRenderer {
     const instanceData = new Float32Array(count * INSTANCE_STRIDE_FLOATS);
     const glow = 0.3 + 0.7 * (opts.corona || 0);
     const rings = opts.rings || [
-      { count: 8, index: 0, rollerRadius: 0.75, scale: 0.75 },
-      { count: 12, index: 1, rollerRadius: 0.75, scale: 0.75 },
-      { count: 16, index: 2, rollerRadius: 0.75, scale: 0.75 }
+      { count: 8, index: 0, scaleXZ: 1, scaleY: 1 },
+      { count: 12, index: 1, scaleXZ: 1, scaleY: 1 },
+      { count: 16, index: 2, scaleXZ: 1, scaleY: 1 }
     ];
 
     let flat = 0;
@@ -191,57 +255,27 @@ export class MeshRenderer {
     gl.uniform1f(this.rollerLocs.u_emissive, glow * 0.5);
     gl.uniform1f(this.rollerLocs.u_metallic, 0.90);
     gl.uniform1f(this.rollerLocs.u_roughness, 0.28);
-    gl.uniform1f(this.rollerLocs.u_scaleXZ, opts.scaleXZ ?? 1.0);
-    gl.uniform1f(this.rollerLocs.u_scaleY, opts.scaleY ?? 1.0);
 
+    // One reference-size roller mesh, one draw per ring at that ring's size.
     gl.bindVertexArray(this.detailedRoller.vao);
-    this._bindInstanceAttribs(this._rollerInstanceBuf);
-    gl.drawElementsInstanced(gl.TRIANGLES, this.detailedRoller.indexCount, gl.UNSIGNED_SHORT, 0, count);
+    let first = 0;
+    for (const ring of rings) {
+      const n = Math.min(ring.count, count - first);
+      if (n < 1) break;
+      gl.uniform1f(this.rollerLocs.u_scaleXZ, ring.scaleXZ);
+      gl.uniform1f(this.rollerLocs.u_scaleY, ring.scaleY);
+      this._bindInstanceAttribs(this._rollerInstanceBuf, first * INSTANCE_STRIDE_FLOATS * 4);
+      gl.drawElementsInstanced(gl.TRIANGLES, this.detailedRoller.indexCount, gl.UNSIGNED_SHORT, 0, n);
+      first += n;
+    }
     this._unbindInstanceAttribs();
     gl.bindVertexArray(null);
   }
 
-  drawStatorRings(viewProj, devicePos, opts = {}) {
-    const gl = this.gl;
-    const radii = [2.4, 4.1, 5.8];
-    const copper = [0.85, 0.48, 0.25];
-    const instanceData = new Float32Array(radii.length * INSTANCE_STRIDE_FLOATS);
-    for (let i = 0; i < radii.length; i++) {
-      this._packInstance(instanceData, i, [0, 0.12 * i, 0], copper, 0.15);
-    }
-    if (!this._statorBuf) this._statorBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this._statorBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, instanceData, gl.STATIC_DRAW);
-
-    gl.useProgram(this.program);
-    gl.uniformMatrix4fv(this.locs.u_viewProj, false, viewProj);
-    gl.uniformMatrix4fv(this.locs.u_model, false, new Float32Array(16).fill(0).map((_, i) => (i % 5 === 0 ? 1 : 0)));
-    gl.uniform3fv(this.locs.u_devicePos, devicePos);
-    this._applyLighting(this.locs, this.program);
-    gl.uniform3fv(this.locs.u_cameraPos, opts.cameraPos || [0, 8, 18]);
-    gl.uniform1f(this.locs.u_emissive, 0.05);
-    gl.uniform1f(this.locs.u_metallic, 0.9);
-    gl.uniform1f(this.locs.u_roughness, 0.4);
-    gl.uniform1f(this.locs.u_wireframe, opts.wireframe ? 1 : 0);
-    gl.uniform1f(this.locs.u_debugMode, opts.debugMode || 0);
-
-    for (let i = 0; i < radii.length; i++) {
-      const scale = radii[i] / 2.35;
-      const inst = new Float32Array(INSTANCE_STRIDE_FLOATS);
-      this._packInstance(inst, 0, [0, 0.12 * i, 0], copper, 0.2);
-      const buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
-      gl.bindVertexArray(this.statorDisc.vao);
-      this._bindInstanceAttribs(buf);
-      const model = new Float32Array(16);
-      model[0] = scale; model[5] = 1; model[10] = scale; model[15] = 1;
-      gl.uniformMatrix4fv(this.locs.u_model, false, model);
-      gl.drawElementsInstanced(gl.TRIANGLES, this.statorDisc.indexCount, gl.UNSIGNED_SHORT, 0, 1);
-      gl.deleteBuffer(buf);
-      this._unbindInstanceAttribs();
-      gl.bindVertexArray(null);
-    }
+  /** Every stator ring of the layout preset, on the rollers' plane. */
+  drawStatorRings(viewProj, devicePos, opts) {
+    const { stators } = this._segAssembly(opts.layout, opts.frameLevel);
+    this._drawPlaced(stators, viewProj, devicePos, [0.80, 0.82, 0.86], { metallic: 0.88, roughness: 0.3, emissive: 0.05 }, opts);
   }
 
   drawSimpleBase(viewProj, devicePos, color, opts = {}) {
@@ -273,86 +307,10 @@ export class MeshRenderer {
     gl.bindVertexArray(null);
   }
 
-  /**
-   * Lab bench, base platform, radial columns, and optional cage (WebGL2 fallback).
-   */
-  drawSegStructure(viewProj, devicePos, opts = {}) {
-    const level = opts.frameLevel ?? parseSegFrameLevel();
-    if (level === 'off') return;
-
-    const layout = opts.layout ?? computeSEGLayout(SEG_LAYOUT_PRESETS.searl, 1.0);
-    const dims = computeFrameDimensions(layout);
-    const gl = this.gl;
-
-    const drawBox = (pos, scale, color, metallic = 0.65, roughness = 0.45) => {
-      const instanceData = new Float32Array(INSTANCE_STRIDE_FLOATS);
-      this._packInstance(instanceData, 0, pos, color, 0);
-      const buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, instanceData, gl.DYNAMIC_DRAW);
-      gl.useProgram(this.program);
-      gl.uniformMatrix4fv(this.locs.u_viewProj, false, viewProj);
-      const model = new Float32Array(16);
-      model[0] = scale[0]; model[5] = scale[1]; model[10] = scale[2]; model[15] = 1;
-      gl.uniformMatrix4fv(this.locs.u_model, false, model);
-      gl.uniform3fv(this.locs.u_devicePos, devicePos);
-      this._applyLighting(this.locs, this.program);
-      gl.uniform3fv(this.locs.u_cameraPos, opts.cameraPos || [0, 8, 18]);
-      gl.uniform1f(this.locs.u_emissive, 0);
-      gl.uniform1f(this.locs.u_metallic, metallic);
-      gl.uniform1f(this.locs.u_roughness, roughness);
-      gl.uniform1f(this.locs.u_wireframe, opts.wireframe ? 1 : 0);
-      gl.uniform1f(this.locs.u_debugMode, opts.debugMode || 0);
-      gl.bindVertexArray(this.disc.vao);
-      this._bindInstanceAttribs(buf);
-      gl.drawElementsInstanced(gl.TRIANGLES, this.disc.indexCount, gl.UNSIGNED_SHORT, 0, 1);
-      this._unbindInstanceAttribs();
-      gl.bindVertexArray(null);
-      gl.deleteBuffer(buf);
-    };
-
-    const pad = dims.basePlateRadius * 1.15;
-    drawBox(
-      [0, dims.benchTopY - dims.benchThickness * 0.5, 0],
-      [pad * 2, dims.benchThickness, pad * 1.35],
-      [0.42, 0.40, 0.38], 0.08, 0.82
-    );
-
-    drawBox(
-      [0, dims.baseCenterY, 0],
-      [dims.basePlateRadius * 2, dims.baseHeight, dims.basePlateRadius * 2],
-      [0.08, 0.08, 0.12], 0.72, 0.38
-    );
-
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const c = Math.cos(angle);
-      const s = Math.sin(angle);
-      const r = dims.outerR * 1.04;
-      drawBox(
-        [c * r * 0.78, (dims.baseTopY + dims.statorY) * 0.5, s * r * 0.78],
-        [dims.statorH * 0.28, dims.statorY - dims.baseTopY + dims.statorH * 0.5, dims.statorH * 0.28],
-        [0.74, 0.76, 0.80], 0.88, 0.28
-      );
-    }
-
-    if (level === 'full') {
-      drawBox(
-        [dims.outerR * 1.12, dims.baseCenterY + dims.baseHeight * 0.35, dims.basePlateRadius * 0.35],
-        [dims.statorH * 2.8, dims.statorH * 2.2, dims.statorH * 1.9],
-        [0.62, 0.64, 0.68], 0.55, 0.42
-      );
-      for (let i = 0; i < 12; i++) {
-        const angle = (i / 12) * Math.PI * 2;
-        const c = Math.cos(angle);
-        const s = Math.sin(angle);
-        const cageR = dims.outerR * 1.14;
-        drawBox(
-          [c * cageR, (dims.baseTopY + dims.plateY) * 0.5, s * cageR],
-          [dims.statorH * 0.09, dims.plateY - dims.baseTopY + dims.statorH, dims.statorH * 0.09],
-          [0.50, 0.54, 0.60], 0.82, 0.35
-        );
-      }
+  /** Lab bench, base, shaft, frame and cage — the frame model WebGPU draws too. */
+  drawSegStructure(viewProj, devicePos, opts) {
+    for (const part of this._segAssembly(opts.layout, opts.frameLevel).parts) {
+      this._drawPlaced(part.mesh, viewProj, devicePos, part.color, part, opts);
     }
   }
 

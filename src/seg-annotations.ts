@@ -190,8 +190,11 @@ export class SEGAnnotations {
     const outerR = layout.outerRadiusM * ws;
     const innerR = layout.rings[0].orbitRadiusM * ws;
     const midR = layout.rings.length > 1 ? layout.rings[1].orbitRadiusM * ws : innerR * 1.5;
-    const plateY = layout.statorHeightM * ws * 0.5;
-    const baseY = -plateY * 1.2;
+    const statorHalf = layout.statorHeightM * ws * 0.5;
+    const midRing = layout.rings[Math.min(1, layout.rings.length - 1)];
+    const statorMidR = (midRing.statorInnerM + midRing.statorOuterM) * 0.5 * ws;
+    const rollerHalf = Math.max(...layout.rings.map((r: { rollerHeightM: number }) => r.rollerHeightM)) * ws * 0.5;
+    const baseY = -rollerHalf * 1.4;
 
     const gltfById = new Map<string, number[]>(
       (visualizer?.gltfHousingEnabled && visualizer?.gltfAnnotationPoints || [])
@@ -210,7 +213,7 @@ export class SEGAnnotations {
     const anchors: AnnotationAnchor[] = [
       mk('shaft', 'Central Shaft', 'Bearing axis', [0, 0, 0], [0, -42]),
       mk('inner-ring', `Inner Rollers (${layout.rings[0].count}×)`, 'NdFeB segments', [innerR * 0.9, 0.35, 0], [48, -28]),
-      mk('stator', 'Stator Rings', 'Copper windings', [outerR * 0.5, plateY * 0.25, 0], [-58, -22]),
+      mk('stator', 'Stator Rings', 'Copper windings', [statorMidR, statorHalf, 0], [-58, -22]),
       mk('base', 'Base Plate', 'Structural mount', [outerR * 0.85, baseY, outerR * 0.3], [52, 18]),
       mk('coil', 'Pickup Coils', 'EMF induction', [outerR * 1.1, 0.15, 0], [62, -8]),
       mk('flux', 'Magnetic Flux (B)', 'RK4 field lines', [midR * 0.55, 1.6, midR * 0.45], [-70, -36]),
@@ -233,7 +236,7 @@ export class SEGAnnotations {
         'separator',
         'Ring Separator',
         'Insulated gap',
-        [midR, -plateY * 0.15, midR * 0.7],
+        [midR * 0.8, 0, midR * 0.6],
         [-64, 12]
       ));
     }

@@ -71,7 +71,7 @@ Foundation issues (WASM flags, TS Wave 2, device strategies, LED-solar naga, Ene
       (`I_p`), Kelvin's induction rings (accumulated charge) and Heron's water.
       CAD covers the bench, not the physics.
 - [x] **Preset-shaped benches** — SEG's presets rescale one assembly, so its
-      props bake through `worldScale`. Heron's five presets re-route the
+      props bake to its outer orbit. Heron's five presets re-route the
       plumbing instead, so `heronVessels` is baked for `classic` only and
       `setHeronLayoutPreset()` re-runs `ensureGltfPropsForView()` to free it
       when the user switches preset without leaving the bench. Pinned in both

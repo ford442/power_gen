@@ -95,6 +95,9 @@ WASM plants: `physics/devices.json` `wasmMode` (codegen `enum SimMode`). Shader
 slots are a separate `shaderMode` namespace — see docs/MODE_MATRIX.md.
 
 - **SEG** is the highest-fidelity path (layout presets, flux, PBR).
+  Every SEG mesh is built in scene units from the layout and drawn by `segEnhanced` unscaled; only rollers go
+  through `segRoller`, which scales one reference mesh per ring. Rings and rollers share the plane y = 0
+  (`seg-stator-model.ts`, both renderers); meshes are wound counter-clockwise from outside (`seg-rings` tests).
 - **Peltier** is a resolved 1-D thermoelectric cooler (28 nodes, `ros23`). **MHD** is one
   mean speed whose friction and braking are derived from the analytic Hartmann profile and the
   circuit (`physics/mhd-duct.ts`). Its parcels draw that profile; on WebGPU in focus a lattice-Boltzmann

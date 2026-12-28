@@ -27,7 +27,9 @@ const ENTRY = `
   export { WebgpuReduce } from './src/gpu-chores/reduce-webgpu.ts';
   export { reduceF32Js, finalizeReduce, CHORES_GOLDEN_INPUT, CHORES_GOLDEN_ACCUM } from './src/gpu-chores/reduce-js.ts';
   export * as segLayout from './src/seg-layout.ts';
-  export { buildAllRollerInstances } from './src/seg-roller-model.ts';
+  export { buildAllRollerInstances, buildDetailedRollerMesh } from './src/seg-roller-model.ts';
+  export { buildStatorRingsMesh } from './src/seg-stator-model.ts';
+  export { ensureShadowCasterPipelines } from './src/pipeline-layout/factories/device-pipelines.ts';
   export * as cull from './src/devices/overview-cull.ts';
   export { overviewLodParticleCount } from './src/renderers/shared/view-lod.ts';
   export { MultiDeviceCamera } from './src/multi-device-camera.ts';

@@ -45,7 +45,7 @@ export interface SegGltfPropDef {
   /** Future / not yet authored — registry placeholder. */
   placeholder?: boolean;
   /**
-   * Bake vertices through the SEG layout's `worldScale` / frame base offset.
+   * Bake vertices to the SEG layout's outer orbit / frame base offset.
    *
    * True for SEG, whose assembly size is layout-preset-driven. False elsewhere:
    * a bench's GLB is authored in its own metres, and the device uniform already

@@ -58,9 +58,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
   let gearRatio = radius / max(rollerR, 1e-4);
   let selfRotAngle = angle * gearRatio * 0.5;
-  let tangentAngle = angle + PI / 2.0;
-  let rollAxisX = cos(tangentAngle);
-  let rollAxisZ = sin(tangentAngle);
   let halfAngle = selfRotAngle / 2.0;
 
   let isNorth = ((localI + ringIdx) & 1u) == 0u;
@@ -71,12 +68,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var r: RollerInstance;
   r.position = vec3f(x, 0.0, z);
   r.ringIndex = f32(ringIdx);
-  r.rotation = vec4f(
-    rollAxisX * sin(halfAngle),
-    0.0,
-    rollAxisZ * sin(halfAngle),
-    cos(halfAngle)
-  );
+  // Upright, spinning about its own axis the way it orbits (-Y: the orbit
+  // angle runs x -> z). A tilted roller would sweep through the stator rings.
+  r.rotation = vec4f(0.0, -sin(halfAngle), 0.0, cos(halfAngle));
   r.copperColor = poleTint(ringIdx, localI, lab);
   r.greenEmissive = emissive;
 

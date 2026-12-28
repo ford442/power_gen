@@ -10,6 +10,8 @@
  *     call and 24 coils from the pickup mesh; the coil instances are packed in
  *     coil-vert.wgsl's CoilInstance layout (angle, energy, index — the old
  *     quaternion packing fed sin(θ/2) in as the intensity).
+ *  2b. SEG stators: one instance on the unscaled segEnhanced pipeline; only the
+ *     rollers use the per-ring-scaled segRoller one, in the shadow pass too.
  *  3. BindGroupCache rebuilds a group when the buffer under its key changes
  *     (focus-only glTF props are destroyed on leaving SEG and re-uploaded:
  *     "Buffer used in submit while destroyed" every frame after a return).
@@ -69,7 +71,7 @@ function mockPipelineCache(names) {
     createBindGroup: (layout, entries, label) => ({ layout, entries, label })
   };
 }
-const BASE = ['roller', 'particle', 'coil', 'fluxSegment', 'energyArc', 'segEnhanced', 'fieldLine', 'roller_shadow', 'segEnhanced_shadow'];
+const BASE = ['roller', 'particle', 'coil', 'fluxSegment', 'energyArc', 'segEnhanced', 'fieldLine', 'roller_shadow', 'segEnhanced_shadow', 'segRoller', 'segRoller_shadow'];
 
 describe('transformer flux', () => {
   let pm;
@@ -170,6 +172,40 @@ describe('pickup coils + connection rings', () => {
     assert.ok(written[i * 8 + 5] === i, 'coil instance [5] is the coil index');
     assert.ok(written[4] > 0, `coil 0 (next to a roller) carries energy — ${written[4]}`);
   });
+});
+
+describe('SEG stator rings and rollers', () => {
+  const instanceOn = (pm) => ({
+    id: 'seg',
+    geometry: { statorRingBuffer: { label: 'stator-instance' } },
+    rollerInstances: { label: 'roller-instances' },
+    get segEnhancedPipeline() { return pm.segEnhancedPipeline; },
+    get segRollerPipeline() { return pm.segRollerPipeline; },
+    visualizer: {
+      segLayout: { totalRollers: 70 },
+      currentView: 'seg',
+      statorRingUVBuffer: { vertexBuffer: {}, indexBuffer: {}, indexCount: 6912 },
+      enhancedRollerBuffer: { vertexBuffer: {}, indexBuffer: {}, indexCount: 18048 }
+    },
+    _enhancedBindGroup: (buffer) => ({ buffer }),
+    _deviceUniformOffset: (part) => part * 256
+  });
+
+  for (const [variant, suffix] of [['base', ''], ['shadow', '_shadow']]) {
+    it(`${variant}: one stator mesh, unscaled; every roller through the roller entry point`, async () => {
+      const pm = new DevicePipelineManager({}, 'seg', { pipelineCache: mockPipelineCache(BASE) });
+      await pm.setupPipelines();
+      pm.applyPassVariant(variant);
+      const pass = mockPass();
+      const instance = instanceOn(pm);
+      DeviceRenderMixin.renderStatorRings.call(instance, pass);
+      DeviceRenderMixin.renderSegRollers.call(instance, pass);
+      const [stator, rollers] = pass.draws();
+      // The mesh holds all the rings: 3 instances read past its 1-instance buffer.
+      assert.deepEqual([stator.count, stator.inst, stator.pipeline.label], [6912, 1, `segEnhanced${suffix}`]);
+      assert.deepEqual([rollers.count, rollers.inst, rollers.pipeline.label], [18048, 70, `segRoller${suffix}`]);
+    });
+  }
 });
 
 describe('BindGroupCache token', () => {

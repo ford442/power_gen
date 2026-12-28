@@ -24,7 +24,11 @@ export interface RollerBuildOptions {
   magnetSegmentCount: number;
 }
 
-/** Default mesh dimensions (reference units; per-ring scale applied in shader). */
+/**
+ * Default mesh dimensions (reference units; per-ring scale applied in shader).
+ * Nothing may reach past `radius` by more than the narrowest stator gap
+ * (roschin: 0.0058), or the roller cuts into the ring it rolls on.
+ */
 export const ROLLER_DEFAULTS: RollerBuildOptions = {
   radius: REF_ROLLER_RADIUS,
   height: REF_ROLLER_HEIGHT,
@@ -33,7 +37,7 @@ export const ROLLER_DEFAULTS: RollerBuildOptions = {
   grooveDepth: 0.035,
   grooveWidth: 0.045,
   shaftRadius: 0.14,
-  bearingOuterScale: 1.06,
+  bearingOuterScale: 0.985,
   bearingThickness: 0.14,
   bearingInset: 0.04,
   magnetSegmentCount: 4
@@ -249,10 +253,15 @@ function _buildEndBearings(opts: RollerBuildOptions): MeshPart {
     for (let i = 0; i < segments; i++) {
       const b = base + i * 4;
       const n = base + ((i + 1) % (segments + 1)) * 4;
-      indices.push(b, n, b + 1, b + 1, n, n + 1);
-      indices.push(b + 2, b + 3, n + 2, n + 2, b + 3, n + 3);
-      indices.push(b + 1, n + 1, b + 2, b + 2, n + 1, n + 2);
-      indices.push(b, n, b + 3, b + 3, n, n + 3);
+      // Outer face, inner face, outer wall, bore — mirrored for the lower bearing.
+      const quad = (p0: number, p1: number, p2: number, p3: number) => {
+        if (ny > 0) indices.push(p0, p1, p2, p2, p1, p3);
+        else indices.push(p0, p2, p1, p1, p2, p3);
+      };
+      quad(b, n, b + 1, n + 1);
+      quad(b + 2, n + 2, b + 3, n + 3);
+      quad(b + 1, n + 1, b + 2, n + 2);
+      quad(b + 3, n + 3, b, n);
     }
   }
 
@@ -273,7 +282,7 @@ function _buildMagnetSegments(opts: RollerBuildOptions): MeshPart {
   const stripHeight = height * 0.72;
   const yBottom = -stripHeight * 0.5;
   const yTop = stripHeight * 0.5;
-  const bulge = 0.018;
+  const bulge = 0.005;
 
   for (let seg = 0; seg < magnetSegmentCount * 2; seg++) {
     const theta0 = (seg / (magnetSegmentCount * 2)) * Math.PI * 2;
@@ -380,21 +389,15 @@ export function packRollerInstance({
 }
 
 /**
- * Compute self-rotation quaternion for orbital rolling motion.
+ * Self-rotation quaternion of an orbiting roller. Its axis is vertical — it
+ * rolls on the stator's side wall — and it spins the way it orbits: −Y,
+ * because the orbit angle runs x → z. Twin of seg-roller-compute.wgsl.
  */
 export function computeRollerRotation(angle: number, orbitRadius: number, rollerRadius: number): [number, number, number, number] {
   const gearRatio = orbitRadius / Math.max(rollerRadius, 0.01);
   const selfRotAngle = angle * gearRatio * 0.5;
-  const tangentAngle = angle + Math.PI / 2;
-  const rollAxisX = Math.cos(tangentAngle);
-  const rollAxisZ = Math.sin(tangentAngle);
   const half = selfRotAngle / 2;
-  return [
-    rollAxisX * Math.sin(half),
-    0,
-    rollAxisZ * Math.sin(half),
-    Math.cos(half)
-  ];
+  return [0, -Math.sin(half), 0, Math.cos(half)];
 }
 
 export interface BuildAllRollerInstancesOptions {

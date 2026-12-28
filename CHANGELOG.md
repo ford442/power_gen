@@ -23,6 +23,8 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 - Auto-quality lowers the render resolution (to 0.6) before it drops effects.
 
 ### Fixes
+- The SEG shows its three concentric stator rings with 10, 25 and 35 upright rollers around them, in both renderers. WebGPU shrank every part of the bench to a roller's size, and WebGL2 drew rings and rollers at fixed sizes of its own. Shaft, plates, frame, cage and CAD housing are at full size too, the top plate is an open rim, and the camera looks down on the rings.
+- Metal parts on WebGPU are no longer nearly black, and the CAD props of every bench are drawn right side out.
 - A display capped at 30 fps (Energy Saver, Low Power Mode, projectors) keeps full quality instead of falling to the `critical` tier within 8 s.
 - WebGPU no longer clips what is between 0.1 and 0.2 units from the camera: the projection now writes WebGPU's 0..1 clip depth.
 - Clicking the SEG housing or placing the field probe follows the pointer. The pick ray used to be the same for every pixel.

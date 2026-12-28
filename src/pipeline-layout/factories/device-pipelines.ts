@@ -25,6 +25,8 @@ interface MeshPipelineSpec {
   layout: PipelineLayoutName;
   vert: [label: string, code: string];
   frag: [label: string, code: string];
+  /** Vertex entry point (default `main`). */
+  vertEntry?: string;
   buffers: GPUVertexBufferLayout[];
   /** Material G-buffer target: written (`true`) or masked. */
   gbuffer: boolean;
@@ -52,9 +54,17 @@ function meshSpecs(shaders: MultiDeviceShaders): MeshPipelineSpec[] {
       buffers: [], gbuffer: false, blend: ADDITIVE_BLEND, topology: 'triangle-strip', depthWrite: false
     },
     {
-      // Rollers, magnets, bearings and the CAD housing / frame all draw with
-      // this pipeline and write real G-buffer values; see docs/BINDINGS.md.
+      // Stator rings, core, frame and the CAD props: meshes in scene units,
+      // drawn unscaled. Writes real G-buffer values; see docs/BINDINGS.md.
       name: 'segEnhanced', layout: 'segEnhanced',
+      vert: ['seg-enhanced-vert', shaders.segEnhancedVertShader], frag: ['seg-enhanced-frag', shaders.segEnhancedFragShader],
+      buffers: [VB_POS_NORMAL_UV], gbuffer: true, blend: ALPHA_BLEND, topology: 'triangle-list',
+      cullMode: 'back', depthWrite: true
+    },
+    {
+      // SEG rollers: the same shaders and layout through the vertex entry
+      // point that applies each ring's roller size to the reference mesh.
+      name: 'segRoller', layout: 'segEnhanced', vertEntry: 'rollers',
       vert: ['seg-enhanced-vert', shaders.segEnhancedVertShader], frag: ['seg-enhanced-frag', shaders.segEnhancedFragShader],
       buffers: [VB_POS_NORMAL_UV], gbuffer: true, blend: ALPHA_BLEND, topology: 'triangle-list',
       cullMode: 'back', depthWrite: true
@@ -106,7 +116,7 @@ export async function ensureDevicePipelines(
       cache.device.createRenderPipelineAsync({
         label: `${s.name}Pipeline${suffix}`,
         layout: cache.getPipelineLayout(s.layout),
-        vertex: { module: cache.shaderModule(s.vert[0], s.vert[1]), entryPoint: 'main', buffers: s.buffers },
+        vertex: { module: cache.shaderModule(s.vert[0], s.vert[1]), entryPoint: s.vertEntry ?? 'main', buffers: s.buffers },
         fragment: {
           module: cache.shaderModule(s.frag[0], s.frag[1]),
           entryPoint: 'main',
@@ -156,16 +166,17 @@ export async function ensureShadowCasterPipelines(
   cache: PipelineLayoutCache,
   shaders: MultiDeviceShaders
 ): Promise<void> {
-  const casters: Array<[name: string, layout: PipelineLayoutName, vert: [string, string], buffers: GPUVertexBufferLayout[]]> = [
-    ['roller', 'roller', ['roller-vert', shaders.rollerVertShader], [VB_POS_NORMAL]],
-    ['segEnhanced', 'segEnhanced', ['seg-enhanced-vert', shaders.segEnhancedVertShader], [VB_POS_NORMAL_UV]]
+  const casters: Array<[name: string, layout: PipelineLayoutName, vert: [string, string], buffers: GPUVertexBufferLayout[], entryPoint: string]> = [
+    ['roller', 'roller', ['roller-vert', shaders.rollerVertShader], [VB_POS_NORMAL], 'main'],
+    ['segEnhanced', 'segEnhanced', ['seg-enhanced-vert', shaders.segEnhancedVertShader], [VB_POS_NORMAL_UV], 'main'],
+    ['segRoller', 'segEnhanced', ['seg-enhanced-vert', shaders.segEnhancedVertShader], [VB_POS_NORMAL_UV], 'rollers']
   ];
-  await Promise.all(casters.map(([name, layout, vert, buffers]) =>
+  await Promise.all(casters.map(([name, layout, vert, buffers, entryPoint]) =>
     cache.getOrCreatePipeline(`${name}_shadow`, () =>
       cache.device.createRenderPipelineAsync({
         label: `${name}ShadowPipeline`,
         layout: cache.getPipelineLayout(layout),
-        vertex: { module: cache.shaderModule(vert[0], vert[1]), entryPoint: 'main', buffers },
+        vertex: { module: cache.shaderModule(vert[0], vert[1]), entryPoint, buffers },
         primitive: { topology: 'triangle-list', cullMode: 'none' },
         depthStencil: SHADOW_CASTER_DEPTH
       })

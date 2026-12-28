@@ -18,7 +18,7 @@ WebGPU; it does **not** implement every WebGPU visual feature.
 | `segOperator` START/STOP + drive | Yes → non-zero RPM/V/I/P |
 | TelemetryHub publish each frame | Yes (same as WebGPU) |
 | Mode buttons (`window.setMode`) | Yes — camera focus + device reset + hub view |
-| SEG layout presets | Yes — roller orbit counts/radii from `seg-layout.ts` |
+| SEG layout presets | Yes — rollers and stator rings (`seg-stator-model.ts`) sized from `seg-layout.ts` |
 | `prototype` URL param | Yes — pole tint + Roschin layout when `lab` (shared `url-params.ts`) |
 | `anomalousEffectsEnabled` | Yes — parsed from `prototype=lab`; toggle in debug panel (walls WebGPU-only) |
 | Heron layout presets | Yes |
@@ -171,16 +171,16 @@ renderers (`?seed=1&taa=0`, scene time held at 8 s, particles left out,
 520×566, both on SwiftShader) and compares the frames with pixelmatch. This
 is a measurement, never a gate: the renderers differ by design (the gaps
 above), and both sides are software-rasterised frames — WebGPU at its `low`
-tier, without IBL or SSR. First numbers, 2026-11-22:
+tier, without IBL or SSR. Numbers of 2026-12-28 (transformer: 2026-11-22):
 
 | View | Pixels differing | Mean abs. channel difference (0–255) |
 |---|---|---|
-| SEG focus, studio | 71.5 % | 76.7 |
-| SEG focus, lab | 69.8 % | 69.1 |
-| SEG focus, drama | 76.1 % | 80.6 |
-| overview | 78.9 % | 114.6 |
+| SEG focus, studio | 37.9 % | 31.3 |
+| SEG focus, lab | 38.2 % | 28.3 |
+| SEG focus, drama | 52.0 % | 48.7 |
+| overview | 67.1 % | 72.5 |
 | transformer | 15.9 % | 29.6 |
-| heron | 36.0 % | 52.0 |
+| heron | 5.7 % | 20.6 |
 
 What the pictures behind the SEG and overview numbers show
 (`e2e/baselines/{webgpu,webgl2}-swiftshader/`):
@@ -188,14 +188,11 @@ What the pictures behind the SEG and overview numbers show
 - **Exposure.** The WebGPU frames are much brighter and less saturated than
   the WebGL2 ones (overview's foreground cylinders are near white on WebGPU,
   saturated red / green on WebGL2).
-- **SEG rollers.** On WebGPU the rollers lie at assorted tilts; on WebGL2
-  they stand upright on their rings. The WebGPU instance buffer comes from
-  `seg-roller-compute.wgsl`, whose rolling quaternion turns each roller about
-  the orbit tangent.
-- **SEG framing.** In SEG focus WebGL2 draws the CAD housing and base plate
-  large in frame; WebGPU shows the bench from further back.
+- **SEG parts.** Both draw the same stator rings, rollers, base, frame and
+  cage at the same size and from the same camera. WebGPU adds the CAD props,
+  coils, wiring, top rim and flux lines that WebGL2 does not draw.
 
-Whether the first two also show on a hardware GPU is not known from these
+Whether the first also shows on a hardware GPU is not known from these
 captures. The report CI uploads (`webgpu-baseline-report` → `parity/`) has
 the per-view diff images; rerun `npm run test:e2e:webgpu` to refresh the
 table after a rendering change.
