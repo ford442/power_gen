@@ -10,8 +10,8 @@ import { box, writePlaceholderGlb } from './lib/seg-placeholder-glb.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'src', 'public', 'assets', 'seg', 'base-plate.glb');
 
-// Housing plinth is 12.5×0.38 at y≈−2.55. Plate is larger and lower.
-const plateMesh = box(0, -2.85, 0, 14.0, 0.12, 14.0);
+// Housing plinth is 17.9×0.38 at y≈−2.55. Plate is larger and lower.
+const plateMesh = box(0, -2.85, 0, 19.6, 0.12, 19.6);
 
 const result = writePlaceholderGlb(OUT, {
   generator: 'power_gen generate-seg-base-plate-glb',

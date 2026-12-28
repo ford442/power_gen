@@ -41,7 +41,7 @@ function box(cx, cy, cz, w, h, d) {
       normals.push(f.n[0], f.n[1], f.n[2]);
       uvs.push(i < 2 ? 0 : 1, i % 3 === 0 || i === 3 ? 0 : 1);
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     base += 4;
   }
   return { positions, normals, uvs, indices };
@@ -72,7 +72,7 @@ function cylinderY(cx, cy, cz, radius, height, segments = 12) {
       positions.push(x0, cy - hh, z0, x1, cy - hh, z1, x1, cy + hh, z1, x0, cy + hh, z0);
       normals.push(nx0, 0, nz0, nx1, 0, nz1, nx1, 0, nz1, nx0, 0, nz0);
       uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
       void start;
       void ny;
     }
@@ -94,8 +94,8 @@ function cylinderY(cx, cy, cz, radius, height, segments = 12) {
       );
       normals.push(0, ny, 0, 0, ny, 0);
       uvs.push(0, 0, 1, 0);
-      if (ny > 0) indices.push(center, i0, i0 + 1);
-      else indices.push(center, i0 + 1, i0);
+      if (ny > 0) indices.push(center, i0 + 1, i0);
+      else indices.push(center, i0, i0 + 1);
     }
   };
   addCap(cy + hh, 1);
@@ -118,7 +118,8 @@ function merge(parts) {
   return { positions, normals, uvs, indices };
 }
 
-// Local metres; placed near coil annotation ([5.4, 0.15, 0.2] in housing).
+// Reference units; stands on the base plate, between the cage and the housing
+// wall, at the coil annotation ([7.7, 1.0, 0.2] in housing).
 const formerMesh = merge([
   cylinderY(0, 0, 0, 0.42, 0.95, 14),
   // flanges
@@ -187,7 +188,7 @@ const gltf = {
     {
       name: 'seg_coil_former_root',
       children: [1],
-      translation: [5.4, 0.15, 0.2],
+      translation: [7.7, 1.0, 0.2],
       extras: {
         power_gen: {
           role: 'coil_former',

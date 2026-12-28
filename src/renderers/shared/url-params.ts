@@ -2,7 +2,7 @@
 // Used by WebGPU (MultiDeviceVisualizer) and WebGL2 fallback so agent/CI
 // query strings behave the same on both backends.
 
-import { SEG_LAYOUT_PRESETS } from '../../seg-layout';
+import { REF_ROLLER_HEIGHT, REF_ROLLER_RADIUS, SEG_LAYOUT_PRESETS } from '../../seg-layout';
 import { FDTD_DRIVE_SOURCES, type FdtdDriveSource } from '../../physics/fdtd-tmz';
 import { labConfigFor, type ResolvedLabConfig } from '../../config/lab-config';
 
@@ -11,8 +11,9 @@ export type PrototypePreset = 'showroom' | 'lab';
 export interface SegLayoutRingDrawOpts {
   count: number;
   index: number;
-  rollerRadius: number;
-  scale: number;
+  /** This ring's roller over the reference roller mesh. */
+  scaleXZ: number;
+  scaleY: number;
 }
 
 /** Minimal layout shape consumed by WebGL2 drawRollers. */
@@ -21,6 +22,7 @@ export interface SegLayoutForDraw {
     count: number;
     index: number;
     rollerRadiusM: number;
+    rollerHeightM: number;
   }>;
   worldScale?: number;
 }
@@ -166,7 +168,7 @@ export function segLayoutRingsForDraw(
   return layout.rings.map((r) => ({
     count: r.count,
     index: r.index,
-    rollerRadius: r.rollerRadiusM * ws,
-    scale: (r.rollerRadiusM * ws) / 0.75
+    scaleXZ: (r.rollerRadiusM * ws) / REF_ROLLER_RADIUS,
+    scaleY: (r.rollerHeightM * ws) / REF_ROLLER_HEIGHT
   }));
 }

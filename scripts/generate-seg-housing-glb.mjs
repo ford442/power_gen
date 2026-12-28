@@ -40,7 +40,7 @@ function box(cx, cy, cz, w, h, d) {
       normals.push(f.n[0], f.n[1], f.n[2]);
       uvs.push(i < 2 ? 0 : 1, i % 3 === 0 || i === 3 ? 0 : 1);
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     base += 4;
   }
   return { positions, normals, uvs, indices };
@@ -61,24 +61,29 @@ function merge(parts) {
   return { positions, normals, uvs, indices };
 }
 
-// Reference metres — scaled at runtime via SEG layout worldScale.
+// Reference units: the outer roller orbit is 5.5 (SEG_CAD_REF_ORBIT in
+// src/seg-frame-model.ts); the runtime scales by the layout's orbit. y = 0 is
+// the underside of the procedural base plate (17.05 square), which this tray
+// surrounds — walls outside it, tops below the roller plane, front open.
+const WALL = 8.75;
 const housingMesh = merge([
-  box(0, -2.55, 0, 12.5, 0.38, 12.5),
-  box(0, -0.95, -5.95, 12.2, 3.2, 0.22),
-  box(-5.95, -0.95, 0, 0.22, 3.2, 11.6),
-  box(5.95, -0.95, 0, 0.22, 3.2, 11.6),
-  box(0, 0.72, 5.95, 12.2, 0.18, 0.22),
-  box(0, -0.35, 0, 10.8, 0.12, 10.8)
+  box(0, -2.55, 0, 17.9, 0.38, 17.9),
+  box(0, -0.95, -WALL, 17.72, 3.2, 0.22),
+  box(-WALL, -0.95, 0, 0.22, 3.2, 17.28),
+  box(WALL, -0.95, 0, 0.22, 3.2, 17.28),
+  box(0, 0.72, WALL, 17.72, 0.18, 0.22),
+  box(0, -0.35, 0, 17.0, 0.12, 17.0)
 ]);
 
 /** Tour-linked housing callouts — `extras.annotationId` on pick-proxy nodes. */
 const HOUSING_ANNOTATIONS = [
-  { id: 'shaft', translation: [0, 0, 0] },
-  { id: 'inner-ring', translation: [2.8, 0.35, 0] },
-  { id: 'stator', translation: [4.2, 0.1, 0] },
-  { id: 'separator', translation: [3.0, -0.5, 2.2] },
-  { id: 'outer-ring', translation: [4.8, 0.25, 2.8] },
-  { id: 'coil', translation: [5.4, 0.15, 0.2] }
+  // On the searl preset's parts: orbits 1.93 / 3.77 / 5.5, roller plane y 1.43.
+  { id: 'shaft', translation: [0, 2.4, 0] },
+  { id: 'inner-ring', translation: [1.93, 1.8, 0] },
+  { id: 'stator', translation: [2.92, 1.8, 0] },
+  { id: 'separator', translation: [3.0, 1.43, 2.28] },
+  { id: 'outer-ring', translation: [4.76, 1.8, 2.75] },
+  { id: 'coil', translation: [7.7, 1.0, 0.2] }
 ];
 
 const pickMesh = box(0, 0, 0, 0.75, 0.75, 0.75);
@@ -135,8 +140,8 @@ outBytes.set(pickPackedBytes, housingVertBytes);
 outBytes.set(housingIdxBytes, housingIdxOffset);
 outBytes.set(pickIdxBytes, pickIdxOffset);
 
-const posMin = [-6.5, -2.8, -6.5];
-const posMax = [6.5, 1.0, 6.5];
+const posMin = [-8.95, -2.74, -8.95];
+const posMax = [8.95, 0.81, 8.95];
 const pickMin = [-0.5, -0.5, -0.5];
 const pickMax = [0.5, 0.5, 0.5];
 
@@ -165,8 +170,8 @@ const gltf = {
           deviceId: 'seg',
           anchors: [
             { name: 'assembly_origin', position: [0, 0, 0] },
-            { name: 'telemetry_mount', position: [0, 1.1, 5.2] },
-            { name: 'power_feed', position: [-5.2, 0.2, -5.2] }
+            { name: 'telemetry_mount', position: [0, 1.1, 8.0] },
+            { name: 'power_feed', position: [-8.0, 0.2, -8.0] }
           ]
         }
       }

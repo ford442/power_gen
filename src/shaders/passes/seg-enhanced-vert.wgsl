@@ -87,13 +87,7 @@ struct Uniforms {
         return segLayout.ring0;
       }
 
-      @vertex
-      fn main(input: VertexInput, @builtin(instance_index) instanceIdx: u32) -> VertexOutput {
-        let instance = instances[instanceIdx];
-        let ring = ringForInstance(instanceIdx);
-
-        let scaleXZ = ring.rollerRadius / max(segLayout.refRollerRadius, 1e-4);
-        let scaleY = ring.rollerHeight / max(segLayout.refRollerHeight, 1e-4);
+      fn place(input: VertexInput, instance: InstanceData, scaleXZ: f32, scaleY: f32) -> VertexOutput {
         let scaledPos = vec3f(input.position.x * scaleXZ, input.position.y * scaleY, input.position.z * scaleXZ);
         let scaledNormal = normalize(vec3f(input.normal.x / scaleXZ, input.normal.y / scaleY, input.normal.z / scaleXZ));
 
@@ -113,4 +107,23 @@ struct Uniforms {
         output.scaleXZ = scaleXZ;
         output.scaleY = scaleY;
         return output;
+      }
+
+      // Everything whose mesh is already in scene units: stator rings, base,
+      // frame, core, bolts, wiring and the glTF CAD props (every bench's).
+      @vertex
+      fn main(input: VertexInput, @builtin(instance_index) instanceIdx: u32) -> VertexOutput {
+        return place(input, instances[instanceIdx], 1.0, 1.0);
+      }
+
+      // SEG rollers only (`segRoller` pipelines): one reference-size mesh,
+      // scaled to the roller of the ring this instance belongs to.
+      @vertex
+      fn rollers(input: VertexInput, @builtin(instance_index) instanceIdx: u32) -> VertexOutput {
+        let ring = ringForInstance(instanceIdx);
+        return place(
+          input, instances[instanceIdx],
+          ring.rollerRadius / max(segLayout.refRollerRadius, 1e-4),
+          ring.rollerHeight / max(segLayout.refRollerHeight, 1e-4)
+        );
       }

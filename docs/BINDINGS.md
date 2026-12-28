@@ -115,6 +115,13 @@ WGSL: `passes/particle-vert.wgsl`, `passes/particle-frag.wgsl` + `common/particl
 WGSL: `passes/seg-enhanced-vert.wgsl`, `passes/seg-enhanced-frag.wgsl` (frame
 bindings 4–11: layout pack, lighting, IBL, shadow)
 
+Two pipelines share this layout and both modules. `segEnhanced` (vertex entry
+`main`) draws a mesh at the size it was built — stator rings, base, frame,
+core, bolts, wiring, every CAD prop. `segRoller` (vertex entry `rollers`)
+scales the reference roller mesh to the ring its instance belongs to. A new
+part goes on `segEnhanced`; the roller scale is never inferred from
+`renderMode`, which core plates and bolts share with the rollers.
+
 ### `fluxSegment` — RK4 flux billboards — `@group(1)`
 
 | Binding | Type | Stages | Resource |
@@ -426,7 +433,7 @@ The scene render pass itself (`sky` → `grid` → per-device meshes →
 attachments once the G-buffer is allocated: slot 0 is the existing scene
 color, slot 1 is the `rg8unorm` G-buffer. Every pipeline drawn in that pass
 must declare a `fragment.targets` array with two entries to stay compatible —
-`segEnhanced`/`roller` write real `{ format: 'rg8unorm' }` values at slot 1;
+`segEnhanced`/`segRoller`/`roller` write real `{ format: 'rg8unorm' }` values at slot 1;
 every other pipeline in that pass (`sky`, `grid`, `particle`, `fluxSegment`,
 `energyArc`, `fieldLine`, `coil`, `anomalyWall`, `energyPipe`) declares `null`
 at slot 1 instead, which is valid WebGPU (that pipeline simply doesn't write
@@ -478,7 +485,7 @@ swaps in `render-passes.ts` (sky, grid, anomalyWall, energyPipe) pick the
 active variant each pass — no GPU work. Layouts are identical between
 variants.
 
-**Shadow caster variants:** `roller_shadow` and `segEnhanced_shadow` are the
+**Shadow caster variants:** `roller_shadow`, `segEnhanced_shadow` and `segRoller_shadow` are the
 same vertex shaders and layouts with no fragment stage, `cullMode: 'none'`, a
 slope-scaled depth bias and a `depth32float` target (`ensureShadowCasterPipelines`).
 They are the `shadow` tier: compiled on first use, never in overview.

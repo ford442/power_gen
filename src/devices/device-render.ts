@@ -409,15 +409,8 @@ export const DeviceRenderMixin = {
       renderPass.setBindGroup(1, bindGroup, offset);
       renderPass.setVertexBuffer(0, v.statorRingUVBuffer.vertexBuffer);
       renderPass.setIndexBuffer(v.statorRingUVBuffer.indexBuffer, 'uint16');
-      renderPass.drawIndexed(v.statorRingUVBuffer.indexCount, 3);
-    } else if (this.rollerPipeline && v.cylinderBuffer) {
-      // Fallback `roller` layout: same ring slot, so mode 2 survives the rollers' mode 0.
-      const bindGroup = this._rollerBindGroup(this.geometry.statorRingBuffer, 'stator-fb');
-      renderPass.setPipeline(this.rollerPipeline);
-      renderPass.setBindGroup(1, bindGroup, offset);
-      renderPass.setVertexBuffer(0, v.cylinderBuffer.vertexBuffer);
-      renderPass.setIndexBuffer(v.cylinderBuffer.indexBuffer, 'uint16');
-      renderPass.drawIndexed(v.cylinderBuffer.indexCount, 3);
+      // One instance: the mesh already holds every ring of the layout.
+      renderPass.drawIndexed(v.statorRingUVBuffer.indexCount, 1);
     }
   },
 
@@ -469,11 +462,12 @@ export const DeviceRenderMixin = {
     if (v.coreMagnetBuffer && this.magnetInstanceBuffer) {
       drawComponent(v.coreMagnetBuffer, this.magnetInstanceBuffer, 'magnet', 1);
     }
-    if (v.corePlateBuffer && this.topPlateInstanceBuffer) {
-      drawComponent(v.corePlateBuffer, this.topPlateInstanceBuffer, 'topPlate', 1);
+    // The top rim stands on the frame's columns; without the frame it would float.
+    if (v.coreTopPlateBuffer && this.topPlateInstanceBuffer && v.segFrameLevel !== 'off') {
+      drawComponent(v.coreTopPlateBuffer, this.topPlateInstanceBuffer, 'topPlate', 1);
     }
-    if (v.corePlateBuffer && this.bottomPlateInstanceBuffer) {
-      drawComponent(v.corePlateBuffer, this.bottomPlateInstanceBuffer, 'bottomPlate', 1);
+    if (v.coreBottomPlateBuffer && this.bottomPlateInstanceBuffer) {
+      drawComponent(v.coreBottomPlateBuffer, this.bottomPlateInstanceBuffer, 'bottomPlate', 1);
     }
     if (v.coreBoltBuffer && v.coreBoltInstanceBuffer && v.coreBoltPositions) {
       drawComponent(v.coreBoltBuffer, v.coreBoltInstanceBuffer, 'bolts', v.coreBoltPositions.length / 3);
@@ -488,9 +482,9 @@ export const DeviceRenderMixin = {
     this.renderMode = 0;
     const numCoils = 24;
 
-    // Top / bottom rings: one instanced draw. Each ring's ±2 y lives in its
+    // Top / bottom rings: one instanced draw. Each ring's y lives in its
     // own instance (setup-geometry.ts connectionRingInstances), so the slot
-    // is the plain rollers one — a ±2 slot offset on top would double it.
+    // is the plain rollers one — a slot offset on top would double it.
     const ringBindGroup = this._cacheBg(`ring:${this.id}`, 'segEnhanced', [
       { binding: 1, resource: this._deviceUniformResource() },
       { binding: 2, resource: { buffer: this.visualizer.connectionRingInstances } },
@@ -516,10 +510,10 @@ export const DeviceRenderMixin = {
     renderPass.drawIndexed(this.visualizer.pickupCoilBuffer.indexCount, numCoils);
   },
 
-  /** SEG rollers (segEnhanced, instanced, inside-ring cull) — scene pass and shadow casters. */
+  /** SEG rollers (segRoller, instanced, inside-ring cull) — scene pass and shadow casters. */
   renderSegRollers: function (this: DeviceInstanceLike, renderPass: RenderEncoder): void {
     const v = this.visualizer;
-    if (!this.rollerInstances || !this.segEnhancedPipeline || !v.enhancedRollerBuffer) return;
+    if (!this.rollerInstances || !this.segRollerPipeline || !v.enhancedRollerBuffer) return;
     const layoutRollers = v.segLayout?.totalRollers ?? 36;
     const segPos = this.position || [0, 0, 0];
     const rings = v.segLayout?.rings;
@@ -534,7 +528,7 @@ export const DeviceRenderMixin = {
       inside,
       v.rollerInstanceCullEnabled !== false
     );
-    renderPass.setPipeline(this.segEnhancedPipeline);
+    renderPass.setPipeline(this.segRollerPipeline);
     renderPass.setBindGroup(1, this._enhancedBindGroup(this.rollerInstances, 'rollers'),
       [this._deviceUniformOffset(DEVICE_PART.rollers, 'rollers')]);
     renderPass.setVertexBuffer(0, v.enhancedRollerBuffer.vertexBuffer);

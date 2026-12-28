@@ -292,7 +292,8 @@ export interface VisualizerLike {
   wiringUVBuffer?: MeshBuffers | null;
   coreShaftBuffer?: MeshBuffers | null;
   coreMagnetBuffer?: MeshBuffers | null;
-  corePlateBuffer?: MeshBuffers | null;
+  coreTopPlateBuffer?: MeshBuffers | null;
+  coreBottomPlateBuffer?: MeshBuffers | null;
   coreBoltBuffer?: MeshBuffers | null;
   connectionRingBuffer?: MeshBuffers | null;
   connectionRingInstances?: GPUBuffer | null;
@@ -395,6 +396,7 @@ export interface DeviceInstanceLike {
   rollerPipeline?: GPURenderPipeline | null;
   fieldLinePipeline?: GPURenderPipeline | null;
   segEnhancedPipeline?: GPURenderPipeline | null;
+  segRollerPipeline?: GPURenderPipeline | null;
   coilPipeline?: GPURenderPipeline | null;
   ringPipeline?: GPURenderPipeline | null;
   /** Getter proxying pipelineManager.energyArcPipeline (device-instance.ts). */

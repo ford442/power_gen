@@ -23,7 +23,7 @@ import {
   generateDisc,
   generateDiscWithUVs
 } from './primitives.js';
-import { buildRollerCutouts } from '../seg-layout';
+import { buildStatorRingsMesh } from '../seg-stator-model';
 import { createDetailedRollerBuffers, ROLLER_DEFAULTS } from '../seg-roller-model';
 import {
   createSegFrameBuffers,
@@ -157,8 +157,10 @@ export const geometrySetupMethods: ThisType<Host> & {
     const statorH = layout.statorHeightM * ws;
     const outerR = layout.outerRadiusM * ws;
     const basePlateSize = layout.basePlateRadiusM * ws * 2;
-    const coilRadius = outerR * 1.15;
     const frameDims = computeFrameDimensions(layout);
+    const { unit, shaftR } = frameDims;
+    // Harness circle: just outside the safety cage.
+    const coilRadius = frameDims.cageR * 1.06;
 
     const generators = {
       generateBearingShaft,
@@ -184,7 +186,7 @@ export const geometrySetupMethods: ThisType<Host> & {
     this.profiler.trackBuffer('seg-coil-uv-indices', coilCylData.indices.byteLength, GPUBufferUsage.INDEX);
 
     // Industrial base box (UV mesh for enhanced PBR pipeline)
-    const baseBoxData = generateBoxWithUVs(basePlateSize, statorH * 0.45, basePlateSize);
+    const baseBoxData = generateBoxWithUVs(basePlateSize, frameDims.baseHeight, basePlateSize);
     const baseBoxVB = this.device.createBuffer({ size: baseBoxData.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, baseBoxVB, baseBoxData.vertices);
     const baseBoxIB = this.device.createBuffer({ size: baseBoxData.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
@@ -217,59 +219,81 @@ export const geometrySetupMethods: ThisType<Host> & {
     this.profiler.trackBuffer('enhanced-roller-vertices', this.enhancedRollerBuffer.vertexBuffer.size, GPUBufferUsage.VERTEX);
     this.profiler.trackBuffer('enhanced-roller-indices', this.enhancedRollerBuffer.indexBuffer.size, GPUBufferUsage.INDEX);
 
-    // Central bearing shaft (replaces sphere)
+    // Central bearing shaft: stands on the carrier plate, inside the inner
+    // stator ring's bore. The flange stays under that ring, the retaining ring
+    // narrow enough not to cover it.
+    const flangeThickness = unit * 0.2;
+    const shaftBottomY = frameDims.carrierTopY + flangeThickness;
     this.coreShaftBuffer = generateBearingShaft(this.device, {
-      shaftRadius: layout.shaftRadiusM * ws,
-      shaftHeight: layout.shaftHeightM * ws,
-      flangeRadius: layout.shaftRadiusM * ws * 3.6,
-      topRingRadius: layout.shaftRadiusM * ws * 2.6,
+      shaftRadius: shaftR,
+      shaftHeight: frameDims.shaftTopY - shaftBottomY,
+      centerY: (frameDims.shaftTopY + shaftBottomY) * 0.5,
+      flangeRadius: Math.min(shaftR * 2.2, frameDims.ringOrbits[0].statorOuter * 0.95),
+      flangeThickness,
+      topRingRadius: shaftR * 1.3,
+      topRingThickness: unit * 0.2,
       segments: 48
     });
     this.profiler.trackBuffer('core-shaft-vertices', this.coreShaftBuffer.vertexBuffer.size, GPUBufferUsage.VERTEX);
 
-    // Magnetic core (simple cylinder with UVs for enhanced pipeline)
-    const magnetData = generateCylinderWithUVs(0.8, 2.5, 64);
+    // Magnetic core: a sleeve on the shaft, showing just above the inner ring
+    const magnetData = generateDiscWithUVs(shaftR, shaftR * 1.12, statorH + unit * 0.5, 64);
     const magnetVB = this.device.createBuffer({ size: magnetData.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, magnetVB, magnetData.vertices);
     const magnetIB = this.device.createBuffer({ size: magnetData.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, magnetIB, magnetData.indices);
     this.coreMagnetBuffer = { vertexBuffer: magnetVB, indexBuffer: magnetIB, indexCount: magnetData.indices.length };
 
-    // Core plates with roller cutouts derived from layout (full roller counts).
-    const rollerCutouts = buildRollerCutouts(layout);
-    const plateData = generatePlateWithCutouts(this.device, {
-      innerRadius: layout.shaftRadiusM * ws * 1.2,
-      outerRadius: outerR * 1.08,
-      thickness: statorH * 0.55,
-      rollerCutouts,
-      boltHoles: 16,
-      hasRibs: true,
-      ribCount: 8,
+    // Core plates, meshes in place (their instances are identity, so a preset
+    // change moves them): the carrier under the rollers, and a top plate cut
+    // away to a rim outside the roller envelope — a full disc hid the rings.
+    const carrier = generatePlateWithCutouts(this.device, {
+      innerRadius: shaftR * 1.05,
+      outerRadius: frameDims.carrierRadius,
+      thickness: frameDims.carrierThickness,
+      centerY: frameDims.carrierTopY - frameDims.carrierThickness * 0.5,
+      boltHoles: 0,
+      hasRibs: false,
       segments: 96
     });
-    this.corePlateBuffer = plateData;
-    this.profiler.trackBuffer('seg-core-plate-vertices', plateData.vertexBuffer.size, GPUBufferUsage.VERTEX);
-    this.profiler.trackBuffer('seg-core-plate-indices', plateData.indexBuffer.size, GPUBufferUsage.INDEX);
+    const topRim = generatePlateWithCutouts(this.device, {
+      innerRadius: frameDims.topPlateInnerR,
+      outerRadius: frameDims.topPlateOuterR,
+      thickness: unit * 0.2,
+      centerY: frameDims.plateY,
+      boltHoles: 16,
+      boltRadius: unit * 0.16,
+      boltCircleRadius: (frameDims.topPlateInnerR + frameDims.topPlateOuterR) * 0.5,
+      hasRibs: false,
+      segments: 96
+    });
+    this.coreBottomPlateBuffer = carrier;
+    this.coreTopPlateBuffer = topRim;
+    for (const [name, plate] of [['bottom', carrier], ['top', topRim]] as const) {
+      this.profiler.trackBuffer(`seg-core-${name}-plate-vertices`, plate.vertexBuffer.size, GPUBufferUsage.VERTEX);
+      this.profiler.trackBuffer(`seg-core-${name}-plate-indices`, plate.indexBuffer.size, GPUBufferUsage.INDEX);
+    }
 
-    // Bolt geometry (small cylinder with UVs)
-    const boltData = generateCylinderWithUVs(0.08, 0.15, 8);
+    // Bolt geometry (small solid cylinder with UVs)
+    const boltData = generateDiscWithUVs(0, unit * 0.18, unit * 0.3, 8);
     const boltVB = this.device.createBuffer({ size: boltData.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, boltVB, boltData.vertices);
     const boltIB = this.device.createBuffer({ size: boltData.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, boltIB, boltData.indices);
     this.coreBoltBuffer = { vertexBuffer: boltVB, indexBuffer: boltIB, indexCount: boltData.indices.length };
 
-    // Bolt positions (16 bolts around perimeter)
+    // Anchor bolts (16) on the base plate, between the carrier and its edge
     const boltPositions: number[] = [];
     const boltInstanceData: number[] = [];
     const boltCount = 16;
-    const boltRadius = outerR * 1.02;
+    const boltRadius = (frameDims.carrierRadius + frameDims.basePlateRadius) * 0.5;
+    const boltY = frameDims.baseTopY + unit * 0.15;
     for (let i = 0; i < boltCount; i++) {
       const angle = (i / boltCount) * Math.PI * 2;
-      boltPositions.push(Math.cos(angle) * boltRadius, 0, Math.sin(angle) * boltRadius);
+      boltPositions.push(Math.cos(angle) * boltRadius, boltY, Math.sin(angle) * boltRadius);
       // Instance: position(3) + ringIndex(1) + rotation(4) + color(3) + emissive(1) = 12 floats
       boltInstanceData.push(
-        Math.cos(angle) * boltRadius, 0, Math.sin(angle) * boltRadius,
+        Math.cos(angle) * boltRadius, boltY, Math.sin(angle) * boltRadius,
         11.0, // ringIndex hack for plate/structural
         0, 0, 0, 1, // rotation
         0.70, 0.72, 0.74, // steel bolt color
@@ -284,8 +308,9 @@ export const geometrySetupMethods: ThisType<Host> & {
     writeQueueBuffer(this.device, this.coreBoltInstanceBuffer, new Float32Array(boltInstanceData));
     this.profiler.trackBuffer('core-bolt-instances', boltInstanceData.length * 4, GPUBufferUsage.STORAGE);
 
-    // Connection rings (thin UV cylinders, instanced at y = +/-2.0)
-    const ringData = generateCylinderWithUVs(0.15, 0.3, 48);
+    // Connection rings (thin annuli, two instances): collars on the
+    // shaft, below its retaining ring and just above the flange.
+    const ringData = generateDiscWithUVs(shaftR, shaftR * 1.2, unit * 0.12, 48);
     const ringVB = this.device.createBuffer({ size: ringData.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, ringVB, ringData.vertices);
     const ringIB = this.device.createBuffer({ size: ringData.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
@@ -298,12 +323,12 @@ export const geometrySetupMethods: ThisType<Host> & {
     });
     writeQueueBuffer(this.device, this.connectionRingInstances, new Float32Array([
       // top ring
-      0, 2.0, 0,  0.0,
+      0, frameDims.shaftTopY - unit * 0.12, 0,  0.0,
       0, 0, 0, 1,
       0.85, 0.48, 0.25,
       0.0,
       // bottom ring
-      0, -2.0, 0,  0.0,
+      0, shaftBottomY + unit * 0.1, 0,  0.0,
       0, 0, 0, 1,
       0.85, 0.48, 0.25,
       0.0
@@ -346,12 +371,12 @@ export const geometrySetupMethods: ThisType<Host> & {
     // Support stand — legs span lab bench top → base plate bottom
     this.standBuffer = generateSupportStand(this.device, {
       legCount: 4,
-      legRadius: statorH * 0.22,
+      legRadius: unit * 0.22,
       legLength: outerR * 0.95,
       baseRadius: outerR * 0.52,
-      baseThickness: statorH * 0.18,
+      baseThickness: unit * 0.18,
       height: frameDims.standHeight,
-      footRadius: statorH * 0.55,
+      footRadius: unit * 0.55,
       segments: 24,
       platformY: frameDims.baseBottomY
     });
@@ -382,9 +407,9 @@ export const geometrySetupMethods: ThisType<Host> & {
       const angle1 = (i / coilCount) * Math.PI * 2;
       const angle2 = ((i + 1) / coilCount) * Math.PI * 2;
       this.wireBuffers.push(generateWireHarness(this.device, {
-        start: [Math.cos(angle1) * coilRadius, statorH * 1.2, Math.sin(angle1) * coilRadius],
-        end: [Math.cos(angle2) * coilRadius, statorH * 1.2, Math.sin(angle2) * coilRadius],
-        radius: statorH * 0.08, sag: statorH * 0.9, segments: 16
+        start: [Math.cos(angle1) * coilRadius, unit * 1.2, Math.sin(angle1) * coilRadius],
+        end: [Math.cos(angle2) * coilRadius, unit * 1.2, Math.sin(angle2) * coilRadius],
+        radius: unit * 0.08, sag: unit * 0.9, segments: 16
       }));
     }
 
@@ -403,45 +428,8 @@ export const geometrySetupMethods: ThisType<Host> & {
       segments: 96
     });
 
-    // Stator rings: annular discs with square cross-section (h_s × h_s) per ring.
-    const ringSegs = 96;
-    const ringVCount = layout.rings.map((ring) => {
-      const inner = ring.statorInnerM * ws;
-      const outer = ring.statorOuterM * ws;
-      const d = generateDiscWithUVs(inner, outer, statorH, ringSegs);
-      return { data: d, vertexCount: d.vertices.length / 8 };
-    });
-
-    let ringTotalVerts = 0;
-    let ringTotalIdx = 0;
-    for (const r of ringVCount) {
-      ringTotalVerts += r.vertexCount;
-      ringTotalIdx += r.data.indices.length;
-    }
-    const ringVertices = new Float32Array(ringTotalVerts * 8);
-    const ringIndices = new Uint16Array(ringTotalIdx);
-    let vOff = 0;
-    let iOff = 0;
-    for (let ri = 0; ri < ringVCount.length; ri++) {
-      const y = statorH * 0.5;
-      const src = ringVCount[ri].data;
-      const vCount = ringVCount[ri].vertexCount;
-      for (let i = 0; i < vCount; i++) {
-        ringVertices[(vOff + i) * 8 + 0] = src.vertices[i * 8 + 0];
-        ringVertices[(vOff + i) * 8 + 1] = src.vertices[i * 8 + 1] + y;
-        ringVertices[(vOff + i) * 8 + 2] = src.vertices[i * 8 + 2];
-        ringVertices[(vOff + i) * 8 + 3] = src.vertices[i * 8 + 3];
-        ringVertices[(vOff + i) * 8 + 4] = src.vertices[i * 8 + 4];
-        ringVertices[(vOff + i) * 8 + 5] = src.vertices[i * 8 + 5];
-        ringVertices[(vOff + i) * 8 + 6] = src.vertices[i * 8 + 6];
-        ringVertices[(vOff + i) * 8 + 7] = src.vertices[i * 8 + 7];
-      }
-      for (let i = 0; i < src.indices.length; i++) {
-        ringIndices[iOff + i] = src.indices[i] + vOff;
-      }
-      vOff += vCount;
-      iOff += src.indices.length;
-    }
+    // Stator rings: every ring of the layout merged into one mesh, in scene units.
+    const { vertices: ringVertices, indices: ringIndices } = buildStatorRingsMesh(layout);
 
     const statorRingVB = this.device.createBuffer({ size: ringVertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     writeQueueBuffer(this.device, statorRingVB, ringVertices);

@@ -73,12 +73,9 @@ export const CORE_BENCHES = {
     drawMesh(viz, meshes, device, viewProj, opts, speed) {
       const pos = device.config.position;
       const rollers = layoutRollerPositions(viz.segLayout, viz.time, speed, viz.segOmega);
-      meshes.drawSegStructure(viewProj, pos, {
-        ...opts,
-        frameLevel: viz.segFrameLevel,
-        layout: viz.segLayout
-      });
-      meshes.drawStatorRings(viewProj, pos, opts);
+      const assembly = { ...opts, frameLevel: viz.segFrameLevel, layout: viz.segLayout };
+      meshes.drawSegStructure(viewProj, pos, assembly);
+      meshes.drawStatorRings(viewProj, pos, assembly);
       meshes.drawRollers(viewProj, pos, rollers, viz.time, {
         ...opts,
         corona: device.physics.corona,

@@ -1,26 +1,18 @@
 /**
  * Shared procedural GLB packer + tiny GPU-native KTX2 blobs for SEG placeholders.
  *
- * ## Triangle winding convention — get this wrong and the prop vanishes
+ * ## Triangle winding — get this wrong and the prop is drawn inside-out
  *
- * CAD props are drawn by the `segEnhanced` pipeline, which is the **only** one in
- * the repo with `cullMode: 'back'` (`pipeline-layout/factories/device-pipelines.ts`).
- * The roller pipeline has no cull mode, so meshes built for *it* are not evidence
- * of anything.
+ * CAD props are drawn by the `segEnhanced` pipeline, which culls back faces
+ * (`pipeline-layout/factories/device-pipelines.ts`) with WebGPU's default front
+ * face: **counter-clockwise seen from outside**, so a triangle's geometric
+ * normal (right-hand rule over its index order) points the same way as its
+ * vertex normals — the glTF convention too. Wound the other way, a closed prop
+ * does not vanish: you see the inside of its far walls, lit as if from behind.
  *
- * Every primitive here must therefore match the convention of the meshes that
- * demonstrably render: `box()` below, and `cylinderY()` in
- * `generate-seg-coil-former-glb.mjs`. Empirically, both wind each face so that
- * the triangle's geometric normal (right-hand rule over its index order) is
- * **anti-parallel to the outward vertex normal**.
- *
- * Concretely, for a side quad spanning angles a0 to a1, emit the vertices in the
- * order (bottom a0, bottom a1, top a1, top a0) and index them (0,1,2),(0,2,3) —
- * exactly as `cylinderY` does.
- *
- * `npm run test:props` checks this on every committed GLB, because it is
- * invisible to typecheck, invisible to naga, and invisible to any test without a
- * GPU: a prop with reversed winding simply is not there.
+ * `npm run test:props` checks this on every committed GLB, and
+ * scripts/tests/gpu/golden-seg-rings.test.mjs checks on a GPU that it is this
+ * way round.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -73,7 +65,7 @@ export function box(cx, cy, cz, w, h, d) {
       normals.push(f.n[0], f.n[1], f.n[2]);
       uvs.push(i < 2 ? 0 : 1, i % 3 === 0 || i === 3 ? 0 : 1);
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     base += 4;
   }
   return { positions, normals, uvs, indices };
@@ -85,8 +77,8 @@ export function box(cx, cy, cz, w, h, d) {
  * without spending the placeholder byte budget on smoothness nobody will see
  * from focus distance.
  *
- * The Y path emits the same vertex and index order as the shipped `cylinderY`
- * in generate-seg-coil-former-glb.mjs. The X path maps the radial components to
+ * The Y path emits the same vertex and index order as `cylinderY` in
+ * generate-seg-coil-former-glb.mjs. The X path maps the radial components to
  * (y, z) instead of (x, z), which is an odd permutation of the axes and so flips
  * handedness — its winding is reversed to compensate. See the file header.
  */
@@ -129,9 +121,9 @@ export function cylinder(cx, cy, cz, radius, height, segments = 16, opts = {}) {
       uvs.push(vert.u, vert.v);
     }
     if (flipWinding) {
-      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
-    } else {
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    } else {
+      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
     base += 4;
 
@@ -142,7 +134,7 @@ export function cylinder(cx, cy, cz, radius, height, segments = 16, opts = {}) {
         const p1 = place(c1 * radius, s1 * radius, ax);
         const n = [axisNormal[0] * sign, axisNormal[1] * sign, axisNormal[2] * sign];
         // Wind the two caps oppositely, then mirror the pair on the X path.
-        const forward = sign > 0 ? [centre, p0, p1] : [centre, p1, p0];
+        const forward = sign > 0 ? [centre, p1, p0] : [centre, p0, p1];
         const tri = flipWinding ? [forward[0], forward[2], forward[1]] : forward;
         for (const p of tri) {
           positions.push(p[0], p[1], p[2]);
@@ -163,8 +155,7 @@ export function cylinder(cx, cy, cz, radius, height, segments = 16, opts = {}) {
  *
  * `j` runs north (phi 0, +Y) to south, so `j + 1` is the *lower* ring. The quad
  * is emitted lower-ring-first to match `cylinderY`'s (bottom a0, bottom a1,
- * top a1, top a0) order — emitting it upper-first reverses the winding and the
- * whole sphere is back-face culled by `segEnhanced`.
+ * top a1, top a0) order — upper-first with the same indices reverses the winding.
  */
 export function sphere(cx, cy, cz, radius, segU = 16, segV = 8) {
   const u = Math.max(3, Math.floor(segU));
@@ -192,7 +183,7 @@ export function sphere(cx, cy, cz, radius, segU = 16, segV = 8) {
         normals.push(vert.n[0], vert.n[1], vert.n[2]);
         uvs.push(vert.u, vert.v);
       }
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
       base += 4;
     }
   }

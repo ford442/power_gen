@@ -97,7 +97,7 @@ export function generateWireHarness(device, options = {}) {
     for (let j = 0; j < radialSegs; j++) {
       const a = i * (radialSegs + 1) + j;
       const b = a + radialSegs + 1;
-      indices.push(a, b, a + 1, a + 1, b, b + 1);
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
 

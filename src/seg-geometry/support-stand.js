@@ -78,7 +78,7 @@ export function generateSupportStand(device, options = {}) {
     const n = baseStart + ((i + 1) % (segments + 1)) * 6;
     indices.push(b, n, b + 1, b + 1, n, n + 1);         // top
     indices.push(b + 2, b + 3, n + 2, n + 2, b + 3, n + 3); // bottom
-    indices.push(b + 4, b + 5, n + 4, n + 4, b + 5, n + 5); // outer wall
+    indices.push(b + 4, n + 4, b + 5, b + 5, n + 4, n + 5); // outer wall
   }
 
   // Legs angled outward
@@ -151,7 +151,7 @@ export function generateSupportStand(device, options = {}) {
         const b = a + legSegs + 1;
         const an = a + 1;
         const bn = b + 1;
-        indices.push(a, b, an, an, b, bn);
+        indices.push(a, an, b, b, an, bn);
       }
     }
 

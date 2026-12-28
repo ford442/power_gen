@@ -32,9 +32,9 @@ async function expectNoGpuErrors(page, where) {
  * more. `compute:` entries are compute dispatches.
  */
 const MUST_DRAW = {
-  // Rollers / stator / CAD on the PBR pipeline, pickup coils, RK4 flux
+  // Stator / CAD on the PBR pipeline, rollers on its per-ring-scaled twin, pickup coils, RK4 flux
   // ribbons (always null before #252), particles.
-  seg: ['segEnhancedPipeline', 'coilPipeline', 'fluxSegmentPipeline', 'particlePipeline', 'compute:seg-roller-compute-pipeline', 'compute:flux-tracer-pipeline'],
+  seg: ['segEnhancedPipeline', 'segRollerPipeline', 'coilPipeline', 'fluxSegmentPipeline', 'particlePipeline', 'compute:seg-roller-compute-pipeline', 'compute:flux-tracer-pipeline'],
   // Flux ribbons around the core: never drew on WebGPU before #252.
   transformer: ['rollerPipeline', 'particlePipeline', 'fluxSegmentPipeline', 'compute:transformer-flux-compute-pipeline'],
   // The liquid solver (ADR-0022): on at the low tier this file pins, so its
@@ -121,7 +121,7 @@ test.describe('WebGPU on SwiftShader', () => {
     expect(info?.frameGraph?.allocated).toEqual(expect.arrayContaining(['taa', 'history', 'shadow']));
     expect(info?.frameGraph?.allocated, 'TAA frames need no 4× targets').not.toEqual(expect.arrayContaining(['msaa']));
     expect(info?.pipelineTiers?.states.msaa, 'nor the 4× pipelines').toBe('idle');
-    expect(await missingDraws(page, ['segEnhancedPipeline', 'segEnhancedShadowPipeline', 'coilPipeline',
+    expect(await missingDraws(page, ['segEnhancedPipeline', 'segEnhancedShadowPipeline', 'segRollerPipeline', 'segRollerShadowPipeline', 'coilPipeline',
       'particlePipeline', 'sceneShade', 'taa-resolve-pipeline']), 'SEG at high tier: pipelines that never drew').toEqual([]);
     await expectNoGpuErrors(page, 'SEG focus at high tier');
 
@@ -136,7 +136,7 @@ test.describe('WebGPU on SwiftShader', () => {
     info = await rendererInfo(page);
     expect(info?.frameGraph?.ran).toEqual(expect.arrayContaining(['scene', 'depth-resolve', 'composite', 'fxaa']));
     expect(info?.frameGraph?.ran).not.toEqual(expect.arrayContaining(['taa']));
-    expect(await missingDraws(page, ['segEnhancedPipeline_msaa4', 'coilPipeline_msaa4', 'particlePipeline_msaa4',
+    expect(await missingDraws(page, ['segEnhancedPipeline_msaa4', 'segRollerPipeline_msaa4', 'coilPipeline_msaa4', 'particlePipeline_msaa4',
       'depthResolvePipeline', 'bloomCompositeFxaa', 'fxaa']), 'SEG at high tier, ?taa=0: pipelines that never drew').toEqual([]);
     await expectNoGpuErrors(page, 'SEG focus at high tier, TAA off');
 

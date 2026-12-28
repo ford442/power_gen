@@ -294,11 +294,11 @@ struct Uniforms {
         let upRef = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(N.y) > 0.99);
         let T = normalize(cross(upRef, N));
         let B = cross(N, T);
-        let albedo = mix(baseColor, vec3f(0.0), metallic);
-
         let keyVis = keyLightVisibility(input.worldPos, normalize(input.normal),
                                         lightDirFromPos(lighting.key.posOrDir));
-        var color = evaluatePBR(N, V, albedo, metallic, roughness, T, B, lighting, useAniso, keyVis);
+        // The base colour as it is: evaluatePBR takes a metal's F0 from it and
+        // drops its diffuse itself. Zeroed by `metallic` first, metals were black.
+        var color = evaluatePBR(N, V, baseColor, metallic, roughness, T, B, lighting, useAniso, keyVis);
 
         // PBR-friendly emissive / corona (additive after lighting)
         let NdotV = max(dot(N, V), 0.0);

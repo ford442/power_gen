@@ -8,6 +8,7 @@
 
 import type { SegLayout, SegLayoutRing, MeshBuffers } from './devices/types';
 import { labConfigFor } from './config/lab-config';
+import { generateDiscWithUVs } from './visualizer/primitives';
 
 export type SegFrameLevel = 'off' | 'minimal' | 'full';
 
@@ -30,7 +31,14 @@ export function parseSegFrameLevel(params?: URLSearchParams): SegFrameLevel {
   return 'full';
 }
 
-/** Per-ring stator collar radii, scaled to world units. */
+/**
+ * Outer roller orbit the SEG CAD props are authored around (their generators:
+ * scripts/generate-seg-*-glb.mjs). They fit a layout by its orbit, not by its
+ * metres-to-scene `worldScale`, which says nothing about the assembly's size.
+ */
+export const SEG_CAD_REF_ORBIT = 5.5;
+
+/** Per-ring radii, scaled to world units. */
 export interface FrameRingOrbit {
   orbit: number;
   statorOuter: number;
@@ -43,16 +51,34 @@ export interface FrameDimensions {
   statorH: number;
   outerR: number;
   innerR: number;
+  /** Outermost radius a roller reaches; nothing fixed may stand inside it at roller height. */
+  rollerEnvelopeR: number;
+  /** Half the tallest roller: rollers fill ±this about y = 0. */
+  rollerHalfH: number;
+  /** Size module of brackets, boxes and bars — follows the assembly's radius, not the stator section. */
+  unit: number;
+  /** Safety cage / column circle, clear of the rollers. */
+  cageR: number;
   basePlateRadius: number;
   baseHeight: number;
   baseCenterY: number;
   baseBottomY: number;
   baseTopY: number;
+  /** Carrier plate the shaft and stator pedestals stand on, just under the rollers. */
+  carrierTopY: number;
+  carrierThickness: number;
+  carrierRadius: number;
+  /** Centre plane of the stator rings (and of the rollers). */
   statorY: number;
   benchTopY: number;
   benchThickness: number;
   standHeight: number;
+  /** Top plate: an open rim, low enough that it hides no roller from the default camera. */
   plateY: number;
+  topPlateInnerR: number;
+  topPlateOuterR: number;
+  shaftR: number;
+  shaftTopY: number;
   ringOrbits: FrameRingOrbit[];
 }
 
@@ -64,31 +90,49 @@ export function computeFrameDimensions(layout: SegLayout): FrameDimensions {
   const statorH = layout.statorHeightM * ws;
   const outerR = layout.outerRadiusM * ws;
   const basePlateRadius = layout.basePlateRadiusM * ws;
-  const baseHeight = statorH * 0.45;
-  const baseCenterY = -statorH * 0.35;
-  const baseBottomY = baseCenterY - baseHeight * 0.5;
-  const baseTopY = baseCenterY + baseHeight * 0.5;
-  const statorY = statorH * 0.5;
+  const unit = outerR * 0.137;
+  const rollerEnvelopeR = Math.max(...layout.rings.map((r) => r.orbitRadiusM + r.rollerRadiusM)) * ws;
+  const rollerHalfH = Math.max(...layout.rings.map((r) => r.rollerHeightM)) * ws * 0.5;
+  const cageR = rollerEnvelopeR * 1.15;
+  // Stack downwards from the rollers: carrier plate, base plate, stand, bench.
+  const carrierTopY = -rollerHalfH - unit * 0.2;
+  const carrierThickness = unit * 0.35;
+  const baseHeight = unit * 0.45;
+  const baseTopY = carrierTopY - carrierThickness;
+  const baseCenterY = baseTopY - baseHeight * 0.5;
+  const baseBottomY = baseTopY - baseHeight;
+  const statorY = layout.rings[0].statorY * ws;
   const benchTopY = baseBottomY - outerR * 0.55;
-  const benchThickness = statorH * 0.35;
+  const benchThickness = unit * 0.35;
   const standHeight = baseBottomY - benchTopY;
-  const plateY = Math.max(statorH * 3.2, outerR * 0.85);
+  const plateY = rollerHalfH + unit * 0.5;
 
   return {
     ws,
     statorH,
     outerR,
     innerR: layout.innerRadiusM * ws,
+    rollerEnvelopeR,
+    rollerHalfH,
+    unit,
+    cageR,
     basePlateRadius,
     baseHeight,
     baseCenterY,
     baseBottomY,
     baseTopY,
+    carrierTopY,
+    carrierThickness,
+    carrierRadius: cageR * 1.02,
     statorY,
     benchTopY,
     benchThickness,
     standHeight,
     plateY,
+    topPlateInnerR: rollerEnvelopeR * 1.07,
+    topPlateOuterR: cageR * 1.04,
+    shaftR: layout.shaftRadiusM * ws,
+    shaftTopY: rollerHalfH + unit * 0.6,
     ringOrbits: layout.rings.map((r: SegLayoutRing) => ({
       orbit: r.orbitRadiusM * ws,
       statorOuter: r.statorOuterM * ws,
@@ -195,42 +239,9 @@ class MeshBuilder {
   }
 
   appendAnnulus(y: number, innerR: number, outerR: number, thickness: number, segments = 48): void {
-    const h2 = thickness * 0.5;
-    for (let i = 0; i <= segments; i++) {
-      const theta = (i / segments) * Math.PI * 2;
-      const c = Math.cos(theta);
-      const s = Math.sin(theta);
-      const u = i / segments;
-
-      const push = (r: number, ny: number, v: number) => {
-        this.positions.push(c * r, y + v, s * r);
-        this.normals.push(c * (v === 0 ? 0 : 0), ny, s * (v === 0 ? 0 : 0));
-        if (ny === 0) {
-          this.normals[this.normals.length - 3] = c;
-          this.normals[this.normals.length - 1] = s;
-        }
-        this.uvs.push(u, v > 0 ? 1 : 0);
-      };
-
-      const topIn = this.positions.length / 3;
-      push(innerR, 1, h2);
-      const topOut = this.positions.length / 3;
-      push(outerR, 1, h2);
-      const botOut = this.positions.length / 3;
-      push(outerR, -1, -h2);
-      const botIn = this.positions.length / 3;
-      push(innerR, -1, -h2);
-
-      if (i < segments) {
-        this.indices.push(topIn, topOut, topIn + 4, topIn + 4, topOut, topOut + 4);
-        this.indices.push(botIn, botIn + 4, botOut, botOut, botIn + 4, botOut + 4);
-        const wallOutA = topOut;
-        const wallOutB = botOut;
-        const wallOutAn = topOut + 4;
-        const wallOutBn = botOut + 4;
-        this.indices.push(wallOutA, wallOutB, wallOutAn, wallOutAn, wallOutB, wallOutBn);
-      }
-    }
+    const mesh = generateDiscWithUVs(innerR, outerR, thickness, segments);
+    for (let k = 1; k < mesh.vertices.length; k += 8) mesh.vertices[k] += y;
+    this.appendMesh(mesh.vertices, mesh.indices);
   }
 
   appendRadialColumn(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, radius: number, segments = 8): void {
@@ -275,7 +286,7 @@ class MeshBuilder {
       for (let i = 0; i < segments; i++) {
         const a = ringStarts[step] + i;
         const b = ringStarts[step + 1] + i;
-        this.indices.push(a, b, a + 1, a + 1, b, b + 1);
+        this.indices.push(a, a + 1, b, b, a + 1, b + 1);
       }
     }
   }
@@ -323,48 +334,55 @@ export function buildLabBenchMesh(dims: FrameDimensions): RawMesh {
   return mb.build();
 }
 
+/** Base plate, carrier plate and central shaft in one mesh (WebGL2; WebGPU has detailed parts). */
+export function buildSegBaseMesh(dims: FrameDimensions): RawMesh {
+  const mb = new MeshBuilder();
+  const side = dims.basePlateRadius * 2;
+  mb.appendBox(0, dims.baseCenterY, 0, side, dims.baseHeight, side);
+  mb.appendAnnulus(dims.carrierTopY - dims.carrierThickness * 0.5, 0, dims.carrierRadius, dims.carrierThickness, 64);
+  mb.appendAnnulus((dims.carrierTopY + dims.shaftTopY) * 0.5, 0, dims.shaftR, dims.shaftTopY - dims.carrierTopY, 32);
+  return mb.build();
+}
+
 /**
- * Radial alignment columns + outer stator collars + tie ring.
+ * Columns, stator pedestals + tie ring. All of it stays out of the rollers'
+ * way: under the stator rings, or outside the roller envelope.
  */
 export function buildStructuralFrameMesh(dims: FrameDimensions, level: SegFrameLevel): RawMesh {
   const mb = new MeshBuilder();
-  const colR = dims.statorH * 0.14;
+  const colR = dims.unit * 0.14;
   const colCount = 8;
+  const colOrbit = dims.rollerEnvelopeR * 1.11;
 
   for (let i = 0; i < colCount; i++) {
     const angle = (i / colCount) * Math.PI * 2;
     const c = Math.cos(angle);
     const s = Math.sin(angle);
-    const r = dims.outerR * 1.04;
     mb.appendRadialColumn(
-      c * r * 0.55, dims.baseTopY, s * r * 0.55,
-      c * r, dims.statorY + dims.statorH * 0.35, s * r,
+      c * colOrbit, dims.carrierTopY, s * colOrbit,
+      c * colOrbit, dims.plateY, s * colOrbit,
       colR, 10
     );
     // Foot bracket pad
-    mb.appendBox(c * r * 0.55, dims.baseTopY - dims.statorH * 0.08, s * r * 0.55,
-      colR * 4, dims.statorH * 0.12, colR * 4);
+    mb.appendBox(c * colOrbit, dims.carrierTopY + dims.unit * 0.05, s * colOrbit,
+      colR * 4, dims.unit * 0.1, colR * 4);
   }
 
-  // Outer stator collar per ring
+  // Pedestal under each stator ring, down to the carrier plate
+  const statorBottom = dims.statorY - dims.statorH * 0.5;
   for (const ring of dims.ringOrbits) {
+    const inset = (ring.statorOuter - ring.statorInner) * 0.2;
     mb.appendAnnulus(
-      dims.statorY,
-      ring.statorOuter * 1.02,
-      ring.statorOuter * 1.08,
-      dims.statorH * 0.22,
+      (statorBottom + dims.carrierTopY) * 0.5,
+      ring.statorInner + inset,
+      ring.statorOuter - inset,
+      statorBottom - dims.carrierTopY,
       48
     );
   }
 
-  // Mid-height tie ring
-  mb.appendAnnulus(
-    dims.statorY * 0.55,
-    dims.outerR * 0.92,
-    dims.outerR * 1.02,
-    dims.statorH * 0.18,
-    64
-  );
+  // Mid-height tie ring between the columns
+  mb.appendAnnulus(dims.statorY, colOrbit - colR * 1.5, colOrbit + colR * 1.5, dims.unit * 0.18, 64);
 
   if (level === 'full') {
     // Access panel hatches on base perimeter
@@ -373,7 +391,7 @@ export function buildStructuralFrameMesh(dims: FrameDimensions, level: SegFrameL
       const c = Math.cos(angle);
       const s = Math.sin(angle);
       const pr = dims.basePlateRadius * 0.78;
-      mb.appendBox(c * pr, dims.baseCenterY, s * pr, dims.statorH * 1.6, dims.baseHeight * 0.55, dims.statorH * 0.9);
+      mb.appendBox(c * pr, dims.baseCenterY, s * pr, dims.unit * 1.6, dims.baseHeight * 0.55, dims.unit * 0.9);
     }
   }
 
@@ -385,28 +403,30 @@ export function buildStructuralFrameMesh(dims: FrameDimensions, level: SegFrameL
  */
 export function buildControlBoxMesh(dims: FrameDimensions): RawMesh {
   const mb = new MeshBuilder();
-  const bx = dims.outerR * 1.12;
-  const by = dims.baseCenterY + dims.baseHeight * 0.35;
-  const bz = dims.basePlateRadius * 0.35;
-  const bw = dims.statorH * 2.8;
-  const bh = dims.statorH * 2.2;
-  const bd = dims.statorH * 1.9;
+  const u = dims.unit;
+  const bw = u * 2.2;
+  const bh = u * 1.7;
+  const bd = u * 1.5;
+  // Rear corner of the base plate: the only spot outside the cage circle.
+  const bx = dims.basePlateRadius * 0.98 - bw * 0.5;
+  const by = dims.baseTopY + bh * 0.5;
+  const bz = -(dims.basePlateRadius * 0.98 - bd * 0.5);
 
   mb.appendBox(bx, by, bz, bw, bh, bd);
 
   // Terminal strip (green PCB face)
-  mb.appendBox(bx + bw * 0.42, by + bh * 0.15, bz + bd * 0.52, bw * 0.35, bh * 0.55, dims.statorH * 0.08);
+  mb.appendBox(bx + bw * 0.42, by + bh * 0.15, bz + bd * 0.52, bw * 0.35, bh * 0.55, u * 0.08);
 
   // Screw terminals
   for (let i = 0; i < 6; i++) {
     mb.appendCylinder(bx + bw * 0.42, by + bh * (0.05 + i * 0.12), bz + bd * 0.58,
-      dims.statorH * 0.045, dims.statorH * 0.06, 6);
+      u * 0.045, u * 0.06, 6);
   }
 
   // Cooling vent fins on side
   for (let i = 0; i < 7; i++) {
-    mb.appendBox(bx - bw * 0.52, by - bh * 0.25 + i * dims.statorH * 0.22, bz,
-      dims.statorH * 0.04, dims.statorH * 0.55, bd * 0.85);
+    mb.appendBox(bx - bw * 0.52, by - bh * 0.36 + i * bh * 0.12, bz,
+      u * 0.04, bh * 0.05, bd * 0.85);
   }
 
   // Cable gland ports on base edge
@@ -416,7 +436,7 @@ export function buildControlBoxMesh(dims: FrameDimensions): RawMesh {
     const s = Math.sin(angle);
     const gr = dims.basePlateRadius * 0.88;
     mb.appendCylinder(c * gr, dims.baseCenterY - dims.baseHeight * 0.15, s * gr,
-      dims.statorH * 0.12, dims.statorH * 0.35, 10);
+      u * 0.12, u * 0.35, 10);
   }
 
   return mb.build();
@@ -428,10 +448,10 @@ export function buildControlBoxMesh(dims: FrameDimensions): RawMesh {
 export function buildSafetyCageMesh(dims: FrameDimensions): RawMesh {
   const mb = new MeshBuilder();
   const bars = 12;
-  const barR = dims.statorH * 0.045;
-  const cageR = dims.outerR * 1.14;
-  const yBot = dims.baseTopY;
-  const yTop = dims.plateY + dims.statorH * 0.4;
+  const barR = dims.unit * 0.045;
+  const cageR = dims.cageR;
+  const yBot = dims.carrierTopY;
+  const yTop = dims.plateY + dims.unit * 0.4;
 
   for (let i = 0; i < bars; i++) {
     const angle = (i / bars) * Math.PI * 2;
@@ -444,12 +464,12 @@ export function buildSafetyCageMesh(dims: FrameDimensions): RawMesh {
     );
   }
 
-  for (const y of [yBot + (yTop - yBot) * 0.15, yTop - dims.statorH * 0.15]) {
+  for (const y of [yBot + (yTop - yBot) * 0.15, yTop - dims.unit * 0.15]) {
     mb.appendAnnulus(y, cageR * 0.98, cageR * 1.02, barR * 1.6, 48);
   }
 
   // Top cap ring
-  mb.appendAnnulus(yTop, cageR * 0.94, cageR * 1.06, barR * 2.2, 48);
+  mb.appendAnnulus(yTop, cageR * 0.98, cageR * 1.02, barR * 2.2, 48);
 
   return mb.build();
 }

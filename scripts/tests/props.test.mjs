@@ -241,14 +241,11 @@ describe('prop assets', () => {
         }
       });
 
-      // Triangle winding. `segEnhanced` is the only pipeline in the repo with
-      // `cullMode: 'back'`, and it is the one that draws these props, so a prop
-      // wound the wrong way simply is not on screen. Nothing else can catch that:
-      // not typecheck, not naga, not any test without a GPU.
-      //
-      // The convention (see scripts/lib/seg-placeholder-glb.mjs) is that each
-      // triangle's geometric normal is ANTI-parallel to its vertex normals, as
-      // box() and the shipped coil-former cylinderY both emit.
+      // Triangle winding. `segEnhanced` draws these props and culls back faces,
+      // so a prop wound the wrong way shows its inside. Each triangle's geometric
+      // normal must point the way its vertex normals do (counter-clockwise from
+      // outside, scripts/lib/seg-placeholder-glb.mjs); that this is the side
+      // culling keeps is measured in gpu/golden-seg-rings.test.mjs.
       it(`${p.id} winding matches the culled-pipeline convention`, () => {
         assert.ok(extracted, `${p.id} did not parse`);
         const prims = (extracted.meshes ?? []).flatMap((mesh) => mesh.primitives ?? []);
@@ -278,7 +275,7 @@ describe('prop assets', () => {
             const vl = Math.hypot(...vn);
             // Degenerate triangles and zero normals carry no winding information.
             if (gl < 1e-9 || vl < 1e-9) continue;
-            const align = -(g[0] * vn[0] + g[1] * vn[1] + g[2] * vn[2]) / (gl * vl);
+            const align = (g[0] * vn[0] + g[1] * vn[1] + g[2] * vn[2]) / (gl * vl);
             checked += 1;
             worstFacing = Math.min(worstFacing, align);
             if (align < 0.2) flipped += 1;
@@ -286,7 +283,7 @@ describe('prop assets', () => {
           assert.ok(checked > 0 && flipped === 0,
             `${p.id} winding matches the culled-pipeline convention (${checked} tris, worst ${worstFacing.toFixed(2)}): `
             + `${flipped} of ${checked} triangle(s) wound the wrong way — segEnhanced `
-            + 'culls back faces, so those surfaces are invisible');
+            + 'culls back faces, so those surfaces show their inside');
         }
       });
 

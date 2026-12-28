@@ -215,6 +215,7 @@ export class DeviceInstance {
   energyArcPipeline!: GPURenderPipeline | null;
   coilPipeline!: GPURenderPipeline | null;
   segEnhancedPipeline!: GPURenderPipeline | null;
+  segRollerPipeline!: GPURenderPipeline | null;
   ringPipeline!: GPURenderPipeline | null;
   fluxSegmentPipeline!: GPURenderPipeline | null;
 
@@ -299,6 +300,7 @@ export class DeviceInstance {
     Object.defineProperty(this, 'electromagnetInstances', { get: () => this.geometry.electromagnetInstances });
     Object.defineProperty(this, 'coilPipeline', { get: () => this.pipelineManager.coilPipeline });
     Object.defineProperty(this, 'segEnhancedPipeline', { get: () => this.pipelineManager.segEnhancedPipeline });
+    Object.defineProperty(this, 'segRollerPipeline', { get: () => this.pipelineManager.segRollerPipeline });
     Object.defineProperty(this, 'ringPipeline', { get: () => this.pipelineManager.ringPipeline });
     Object.defineProperty(this, 'fluxSegmentBuffer', { get: () => this.geometry.fluxSegmentBuffer });
     Object.defineProperty(this, 'fluxSegmentPipeline', { get: () => this.pipelineManager.fluxSegmentPipeline });

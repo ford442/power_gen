@@ -199,9 +199,9 @@ export function generateDiscWithUVs(innerRadius: number, outerRadius: number, th
       const b = i * 8;
       const n = ((i + 1) % (segments + 1)) * 8;
       indices.push(b, n, b + 1, b + 1, n, n + 1);
-      indices.push(b + 2, b + 3, n + 2, n + 2, b + 3, n + 3);
-      indices.push(b + 4, b + 5, n + 4, n + 4, b + 5, n + 5);
-      indices.push(b + 6, n + 6, b + 7, b + 7, n + 6, n + 7);
+      indices.push(b + 2, n + 2, b + 3, b + 3, n + 2, n + 3);
+      indices.push(b + 4, n + 4, b + 5, b + 5, n + 4, n + 5);
+      indices.push(b + 6, b + 7, n + 6, n + 6, b + 7, n + 7);
     }
 
     const vertexData = new Float32Array(vertices.length / 3 * 8);

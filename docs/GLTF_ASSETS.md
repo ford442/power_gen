@@ -58,8 +58,9 @@ benches' CAD at once.
 emissive scale) over glTF extras. Runtime load/dispose: `setup-gltf.ts`
 `ensureGltfPropsForView()` from `onModeChange`.
 
-**Scale and placement.** SEG props are baked through the SEG layout's `worldScale`
-and frame `baseBottomY`, because the SEG assembly's size is layout-preset-driven.
+**Scale and placement.** SEG props are authored around an outer roller orbit of
+5.5 units (`SEG_CAD_REF_ORBIT`) and baked to the layout's orbit and frame
+`baseBottomY`, because the SEG assembly's size is layout-preset-driven.
 Non-SEG props are baked at **scale 1, no Y offset**: they are authored in their
 bench's own device-local units, and the device uniform supplies the world position
 and rotation, exactly as it does for the procedural cylinder instances. That is
@@ -79,8 +80,7 @@ out something the demonstration depends on — not because it would look nicer.
 
 **Props are additive, and back faces are culled.** `render()` draws a bench's CAD
 *before* its procedural mesh, so the GLB is a backdrop the instances draw over —
-not a replacement. And `segEnhanced` is the only pipeline in the repo with
-`cullMode: 'back'`, so a single-sided wall wrapped around a procedural instance
+not a replacement. And the `segEnhanced` pipelines cull back faces, so a single-sided wall wrapped around a procedural instance
 shows only its near half and hides whatever is inside it. That is why
 `heronVessels` marks the vessel *ends* instead of walling them, and why
 `kelvinJars` puts the jar under the collection can rather than around it: the
@@ -99,7 +99,7 @@ position or glow *is* the simulation must not be baked into it:
 - Heron's **water column and jet** — particle passes, not geometry.
 
 **Preset-shaped benches.** SEG's layout presets rescale one assembly, so its props
-bake through `worldScale` (`layoutScaled: true`). Heron's five presets instead move
+bake to its outer orbit (`layoutScaled: true`). Heron's five presets instead move
 the vessels to different heights and re-route the plumbing: no single GLB follows
 them and no scale factor can. `heronVessels` is therefore baked for `classic` and
 `parseGltfHeronVesselsEnabled()` returns false for the other four, which keep the
@@ -191,7 +191,7 @@ external tools such as cgltf / gltfpack are not.
 
    | Bench | Units | Origin |
    |-------|-------|--------|
-   | `seg` | metres | SEG assembly centre; baked through `worldScale` / `baseBottomY` |
+   | `seg` | reference units, outer roller orbit = 5.5 | shaft axis at the underside of the base plate; baked to the layout's orbit / `baseBottomY` |
    | `transformer`, `vdg` | metres, tracking `physics/constants.json` | bench floor plane |
    | `heron`, `kelvin`, `jumping-ring` | **device-local render units** (the shared instance cylinder is r = 0.8, h = 2.5) | the bench's own procedural origin |
 
@@ -261,7 +261,7 @@ Use a small invisible **pick-proxy** mesh (see `annotation_pick_proxy` in `housi
 physics/constants.json     seg-layout.ts PRESET_DEFS
         │                          │
         ▼                          ▼
- procedural rollers/rings    layout worldScale + frameDims
+ procedural rollers/rings    layout orbit + frameDims
         │                          │
         └──────────┬─────────────────┘
                    ▼

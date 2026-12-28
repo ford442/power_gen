@@ -144,7 +144,8 @@ export interface VisualizerHostFields {
   wiringUVBuffer?: MeshBuffers | null;
   coreShaftBuffer?: MeshBuffers | null;
   coreMagnetBuffer?: MeshBuffers | null;
-  corePlateBuffer?: MeshBuffers | null;
+  coreTopPlateBuffer?: MeshBuffers | null;
+  coreBottomPlateBuffer?: MeshBuffers | null;
   coreBoltBuffer?: MeshBuffers | null;
   connectionRingBuffer?: MeshBuffers | null;
   standBuffer?: MeshBuffers | null;

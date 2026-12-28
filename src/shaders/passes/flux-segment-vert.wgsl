@@ -65,7 +65,7 @@ struct Uniforms {
         // Half-width: scales with |B| and live energy level
         let t = clamp(sqrt(seg.strength * 2.0e6), 0.0, 1.0);
         let energy = clamp(device.timeScale, 0.0, 1.0);
-        let halfWidth = 0.0028 + t * 0.011 + energy * 0.004;
+        let halfWidth = 0.0012 + t * 0.0025 + energy * 0.0008;
 
         // Ring index tint (inner=cyan, mid=blue, outer=amber)
         let lineIdx = instIdx / 120u;
