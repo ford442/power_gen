@@ -362,6 +362,7 @@
     html[data-lab-embed] #right-panel,
     html[data-lab-embed] #footer,
     html[data-lab-embed] .corner-label,
+    html[data-lab-embed] #resetViewBtn,
     html[data-lab-embed] #tachometer,
     html[data-lab-embed] #debugPanel,
     html[data-lab-embed] #sci-panel-toggle,

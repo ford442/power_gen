@@ -11,12 +11,41 @@ export interface CameraState {
   startTarget: [number, number, number] | null;
   endPos: number[] | null;
   endTarget: number[] | null;
+  /** Eased progress the running transition has applied so far (0‥1). */
+  transitionEase?: number;
+  /** The user moved the camera mid-transition — see {@link takeOverCamera}. */
+  transitionUserHeld?: boolean;
 }
 
 export type ViewMode = 'seg' | 'heron' | 'kelvin' | 'solar';
 
 /** Radians of orbit per pointer pixel — mouse and finger drags share it. */
 export const ORBIT_RAD_PER_PX = 0.01;
+/** Zoom clamps (wheel, keys, pinch): nearer clips into a bench, farther leaves the lab (far plane 200). */
+export const MIN_DISTANCE = 0.5;
+export const MAX_DISTANCE = 150;
+
+/**
+ * The user takes the camera from a running transition (focus, reset, tour
+ * step): it stops placing the eye, so their input sticks, and only carries
+ * the target — eye alongside — the rest of the way, so the bench still ends
+ * up centred. Stopping dead would leave the orbit pivot between two benches.
+ */
+export function takeOverCamera(cam: CameraState): void {
+  if (cam.transitionActive) cam.transitionUserHeld = true;
+}
+
+/** Scale the eye–target distance, clamped to [MIN_DISTANCE, MAX_DISTANCE]. */
+export function dollyCamera(cam: CameraState, scale: number): void {
+  const p = cam.position;
+  const t = cam.target;
+  const d = [p[0] - t[0], p[1] - t[1], p[2] - t[2]];
+  const len = Math.hypot(d[0], d[1], d[2]);
+  if (!len || scale === 1 || !(scale > 0) || !Number.isFinite(scale)) return;
+  takeOverCamera(cam);
+  const k = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, len * scale)) / len;
+  for (let i = 0; i < 3; i++) p[i] = t[i] + d[i] * k;
+}
 
 /** Keyboard shortcuts must not fire while the user is typing or using a control. */
 function isTypingTarget(t: EventTarget | null): boolean {
@@ -58,7 +87,7 @@ export class CameraController {
   }
 
   /**
-   * Pointer + keyboard input. Mouse is handled here (left-drag orbit, wheel
+   * Pointer + keyboard input, and the "Reset view" button. Mouse is handled here (left-drag orbit, wheel
    * zoom); touch and pen go to camera-touch.ts (orbit / pan / pinch /
    * double-tap). `getFocus` lets double-tap focus a device — see that file.
    */
@@ -74,6 +103,9 @@ export class CameraController {
     // Touch drags orbit instead of scrolling the page (and cancelling the
     // pointer). The stylesheet says the same for #gpuCanvas before boot.
     canvas.style.touchAction = 'none';
+
+    document.getElementById('resetViewBtn')
+      ?.addEventListener('click', () => getFocus?.()?.resetView(), { signal });
 
     // Touch and pen: a lazy chunk, so desktop boots never fetch it (touch
     // devices prefetch it now). Events that arrive while it loads are queued
@@ -175,39 +207,29 @@ export class CameraController {
     this._interactionAbort = null;
   }
 
+  /** Turn the eye around `camera.target` at a constant distance. */
   orbit(deltaPhi: number, deltaTheta: number): void {
-    const radius = Math.sqrt(
-      this.camera.position[0] * this.camera.position[0] +
-      this.camera.position[2] * this.camera.position[2]
-    );
+    if (!deltaPhi && !deltaTheta) return;
+    const { position, target } = this.camera;
+    const x = position[0] - target[0];
+    const y = position[1] - target[1];
+    const z = position[2] - target[2];
+    const radius = Math.hypot(x, y, z);
+    if (!(radius > 1e-6)) return;
+    takeOverCamera(this.camera);
 
-    let phi = Math.atan2(this.camera.position[2], this.camera.position[0]);
-    let theta = Math.acos(Math.max(-1, Math.min(1, this.camera.position[1] / radius)));
+    const phi = Math.atan2(z, x) - deltaPhi;
+    const polar = Math.acos(Math.max(-1, Math.min(1, y / radius)));
+    const theta = Math.max(0.1, Math.min(Math.PI - 0.1, polar + deltaTheta));
 
-    phi -= deltaPhi;
-    theta = Math.max(0.1, Math.min(Math.PI - 0.1, theta + deltaTheta));
-
-    this.camera.position[0] = radius * Math.sin(theta) * Math.cos(phi);
-    this.camera.position[1] = radius * Math.cos(theta);
-    this.camera.position[2] = radius * Math.sin(theta) * Math.sin(phi);
+    position[0] = target[0] + radius * Math.sin(theta) * Math.cos(phi);
+    position[1] = target[1] + radius * Math.cos(theta);
+    position[2] = target[2] + radius * Math.sin(theta) * Math.sin(phi);
   }
 
+  /** Each unit of `delta` moves a tenth of the way to the target (negative: away). */
   zoom(delta: number): void {
-    const direction = [
-      this.camera.target[0] - this.camera.position[0],
-      this.camera.target[1] - this.camera.position[1],
-      this.camera.target[2] - this.camera.position[2]
-    ];
-
-    const length = Math.sqrt(direction[0]*direction[0] + direction[1]*direction[1] + direction[2]*direction[2]);
-    const normalized = direction.map(d => d / length);
-
-    const zoomSpeed = length * 0.1;
-    const zoomDelta = normalized.map(d => d * zoomSpeed * delta);
-
-    this.camera.position[0] += zoomDelta[0];
-    this.camera.position[1] += zoomDelta[1];
-    this.camera.position[2] += zoomDelta[2];
+    dollyCamera(this.camera, Math.max(1e-6, 1 - 0.1 * delta));
   }
 
   getViewMatrix(): number[] {

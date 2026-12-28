@@ -93,6 +93,7 @@
     "test:experiments": "node --test scripts/tests/experiments.test.mjs",
     "test:experiments:live": "node --test scripts/tests/experiments-live.test.mjs",
     "test:camera-gestures": "node --test scripts/tests/camera-gestures.test.mjs",
+    "test:camera": "node --test scripts/tests/camera-controller.test.mjs",
     "test:classroom": "node --test scripts/tests/classroom.test.mjs",
     "generate:pwa-icons": "node scripts/generate-pwa-icons.mjs",
     "test:embed": "node --test scripts/tests/embed.test.mjs",

@@ -95,6 +95,13 @@ export class MultiDeviceCamera {
     this.startCameraTransition([x, y, z], [0, 0, 0]);
   }
 
+  /** Glide back to the framing the current view opened with. */
+  resetView(): void {
+    const view = this.visualizer.currentView;
+    if (!view || view === 'overview') this.showOverview();
+    else this.focusOnDevice(view);
+  }
+
   /** Canvas width / height from layout, not the drawing buffer (which may not be sized yet). */
   private aspect(): number {
     const w = this.canvas.clientWidth || this.canvas.width;
@@ -117,6 +124,8 @@ export class MultiDeviceCamera {
     this.camera.startTarget = [...this.camera.target];
     this.camera.endPos = endPos;
     this.camera.endTarget = endTarget;
+    this.camera.transitionEase = 0;
+    this.camera.transitionUserHeld = false;
   }
 
   updateCamera(deltaTime: number): void {
@@ -128,14 +137,26 @@ export class MultiDeviceCamera {
     const t = Math.min(elapsed / this.camera.transitionDuration, 1.0);
     const easeT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
+    const step = easeT - (this.camera.transitionEase ?? 0);
+    this.camera.transitionEase = easeT;
+    if (t >= 1.0) this.camera.transitionActive = false;
+
+    if (this.camera.transitionUserHeld) {
+      // The eye is the user's: move it with the target (takeOverCamera).
+      for (let i = 0; i < 3; i++) {
+        const d = (this.camera.endTarget[i] - this.camera.startTarget[i]) * step;
+        this.camera.target[i] += d;
+        this.camera.position[i] += d;
+      }
+      return;
+    }
+
     this.camera.position[0] = this.lerp(this.camera.startPos[0], this.camera.endPos[0], easeT);
     this.camera.position[1] = this.lerp(this.camera.startPos[1], this.camera.endPos[1], easeT);
     this.camera.position[2] = this.lerp(this.camera.startPos[2], this.camera.endPos[2], easeT);
     this.camera.target[0] = this.lerp(this.camera.startTarget[0], this.camera.endTarget[0], easeT);
     this.camera.target[1] = this.lerp(this.camera.startTarget[1], this.camera.endTarget[1], easeT);
     this.camera.target[2] = this.lerp(this.camera.startTarget[2], this.camera.endTarget[2], easeT);
-
-    if (t >= 1.0) this.camera.transitionActive = false;
   }
 
   lerp(a: number, b: number, t: number): number { return a + (b - a) * t; }

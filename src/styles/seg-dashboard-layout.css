@@ -100,6 +100,23 @@
     #corner-tl { top: 8px; left: 8px; }
     #corner-tr { top: 8px; right: 8px; text-align: right; }
     #corner-bl { bottom: 8px; left: 8px; }
+    /* Under the SEG "Plan View" button, styled to match it. */
+    #resetViewBtn {
+      position: absolute;
+      top: 62px;
+      right: 8px;
+      z-index: 6;
+      padding: 6px 9px;
+      margin: 0;
+      font: 0.7rem/1 monospace;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #7fdede;
+      background: rgba(0, 8, 16, 0.78);
+      border: 1px solid rgba(0, 255, 255, 0.3);
+      border-radius: 4px;
+      cursor: pointer;
+    }
 
     /* ── Tachometer overlay ────────────────────────────────────────────── */
     #tachometer {
