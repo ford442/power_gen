@@ -1,0 +1,106 @@
+{
+  "challengeVersion": 1,
+  "id": "scooter-loop-charge",
+  "title": "Finish the loop with charge to spare",
+  "goal": "Ride the 60 s city loop averaging at least 9.5 km/h and finish with at least 59.93 % charge (you start at 60 %). The petrol range extender is not allowed.",
+  "config": {
+    "mode": "e-scooter"
+  },
+  "fixed": {
+    "e-scooter.scooterSun": 800
+  },
+  "duration": 60,
+  "record": [
+    "scooterSpeedKmh",
+    "scooterSoc"
+  ],
+  "hz": 10,
+  "controls": [
+    {
+      "id": "throttle",
+      "label": "Cruising speed",
+      "knobs": [
+        "drive"
+      ],
+      "min": 0.4,
+      "max": 1,
+      "step": 0.05,
+      "start": 0.5,
+      "display": {
+        "scale": 25,
+        "unit": "km/h",
+        "digits": 1
+      }
+    },
+    {
+      "id": "generator",
+      "label": "Extra generator",
+      "knobs": [
+        "e-scooter.scooterGenerator"
+      ],
+      "start": 0,
+      "choices": [
+        {
+          "value": 0,
+          "label": "None"
+        },
+        {
+          "value": 1,
+          "label": "Solar canopy"
+        },
+        {
+          "value": 2,
+          "label": "Stem wind turbine"
+        },
+        {
+          "value": 3,
+          "label": "Regen wheel"
+        },
+        {
+          "value": 4,
+          "label": "Hand crank"
+        }
+      ]
+    }
+  ],
+  "pass": [
+    {
+      "label": "Average speed at least 9.5 km/h",
+      "stat": {
+        "key": "scooterSpeedKmh",
+        "of": "mean",
+        "gte": 9.5
+      }
+    },
+    {
+      "label": "Charge at the finish at least 59.93 %",
+      "stat": {
+        "key": "scooterSoc",
+        "of": "last",
+        "gte": 0.5993
+      }
+    }
+  ],
+  "hints": [
+    "Air drag grows with the square of speed, so ride no faster than the goal needs.",
+    "Not every generator pays: compare what each one takes from the motor with what it gives back.",
+    "A canopy adds far more panel than the deck holds. A crank is paid for by your legs, not the battery."
+  ],
+  "predict": {
+    "prompt": "What charge will be left at the finish?",
+    "key": "scooterSoc",
+    "of": "last",
+    "scale": 100,
+    "unit": "%",
+    "digits": 3
+  },
+  "score": {
+    "label": "Charge at the finish (higher is better)",
+    "key": "scooterSoc",
+    "of": "last",
+    "better": "higher",
+    "scale": 100,
+    "unit": "%",
+    "digits": 3
+  }
+}

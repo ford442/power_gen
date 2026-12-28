@@ -112,6 +112,11 @@ export class ExperimentInterpreter {
     this.expectSteps = expects;
   }
 
+  /** What has been recorded so far (live displays read it; do not write). */
+  table(): { columns: readonly string[]; rows: readonly (readonly number[])[] } {
+    return { columns: this.columns, rows: this.rows };
+  }
+
   /** Highest recorder rate (the run's nominal sample rate). */
   get hz(): number {
     return this.recorders.reduce((m, r) => Math.max(m, 1 / r.period), 0) || DEFAULT_RECORD_HZ;

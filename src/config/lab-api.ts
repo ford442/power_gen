@@ -55,6 +55,8 @@ export interface LabApi {
   openExperiment(id?: string): Promise<void>;
   /** Add an experiment definition (e.g. from a `.lab.json`) and open it in the panel. */
   openExperimentDef(def: unknown): Promise<void>;
+  /** Open the challenge panel, optionally on one challenge (docs/CHALLENGES.md). */
+  openChallenges(id?: string): Promise<void>;
   /**
    * Circuit Lab (#256, docs/CIRCUIT.md): open the wiring view; with a value,
    * first load it — an example id (`'transformer-bridge-rc'`), a netlist
@@ -111,6 +113,7 @@ export function installLabApi(): void {
     listExperiments: () => import('../experiments/registry').then((m) => m.listReferenceExperiments()),
     openExperiment: (id) => lazyPanel().then((m) => m.openExperimentPanel(id)),
     openExperimentDef: (def) => lazyPanel().then((m) => m.openExperimentDefinition(def)),
+    openChallenges: (id) => import('../challenges/panel').then((m) => { m.openChallenges(id); }),
     openCircuit: async (value) => {
       const m = await import('../circuit/session-circuit');
       if (value !== undefined) await m.applyCircuitConfig(value);

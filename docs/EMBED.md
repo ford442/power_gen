@@ -99,6 +99,12 @@ Pushed by the lab, with no request:
 |---|---|
 | `lab:ready` | `protocol`, `schema`, `capabilities` — after install, and again after each reload |
 | `lab:telemetry` | `subscription`, `t` (**simulated seconds** on the session clock, TelemetryHub `simTimeS`), `values: { key: number }` |
+| `lab:challenge` | `challenge` (id), `completed: true`, `title`, `score?`, `guess?`, `measured?`, `protocol` — a learner solved a [challenge](./CHALLENGES.md) |
+
+`lab:challenge` goes only to an allowlisted parent origin, like `lab:ready`. A
+listener should still check `event.origin`, and take the fields as the
+student's own report (`parseChallengeReport` in `embed-protocol.ts` is the
+check the teacher console uses).
 
 **Telemetry keys.** Every `DEVICE_TELEMETRY_FIELDS` key in
 `generated/device-catalog.ts` (`heronHead`, `lorentzForceN`, `transformerVs`, …),
@@ -168,8 +174,11 @@ with its own origin as `embedOrigins`. Use it with **Hello**, **Load config**,
   shows what the teacher did in its status line. Students announce
   themselves on join and send `lab:bye` on `pagehide`. One silent for 30 s
   drops off the roster.
+- A student tab that solves a [challenge](./CHALLENGES.md) sends
+  `lab:challenge`; the roster's **Solved** column lists them. A console opened
+  afterwards gets them again on its first ping.
 - Runs from `lab:runExperiment` are collected in the console. **Download
-  runs** saves them as `seg-class-runs.json`. **Open in analysis** passes
+  runs** saves them, with the challenge reports, as `seg-class-runs.json`. **Open in analysis** passes
   them to `window.lab.importRuns`, if the analysis panel is installed.
 
 Channel messages carry `from` (the sender's random tab id) and, from the

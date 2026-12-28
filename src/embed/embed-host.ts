@@ -27,25 +27,18 @@ function addBadge(): void {
 }
 
 /**
- * `lab:ready` to the parent. Where the browser names the parent's origin
+ * A message to the parent, only ever to an allowlisted origin. Where the browser names the parent's origin
  * (`location.ancestorOrigins`, Chromium / WebKit) it goes there only if that
  * origin is allowed; elsewhere once per allowed origin, and the browser drops
  * the copies whose origin is not the parent's.
  */
-function announceReady(allowlist: EmbedAllowlist): void {
+function postToParent(allowlist: EmbedAllowlist, msg: Record<string, unknown>): void {
   if (window.parent === window) return;
-  const host = browserLabHost();
-  const msg = {
-    type: 'lab:ready',
-    protocol: EMBED_PROTOCOL_VERSION,
-    schema: LAB_CONFIG_SCHEMA_HASH,
-    capabilities: hostCapabilities(host, 'postMessage')
-  };
   const parentOrigin = location.ancestorOrigins?.[0];
   let targets = Array.from(allowlist.allowed);
   if (parentOrigin) {
     targets = allowlist.allowed.has(parentOrigin) ? [parentOrigin] : [];
-    if (!targets.length) console.debug(`[embed] parent ${parentOrigin} is not in embedOrigins — no lab:ready`);
+    if (!targets.length) console.debug(`[embed] parent ${parentOrigin} is not in embedOrigins — no ${String(msg.type)}`);
   }
   for (const origin of targets) {
     try {
@@ -54,6 +47,20 @@ function announceReady(allowlist: EmbedAllowlist): void {
       /* parent gone */
     }
   }
+}
+
+function announceReady(allowlist: EmbedAllowlist): void {
+  postToParent(allowlist, {
+    type: 'lab:ready',
+    protocol: EMBED_PROTOCOL_VERSION,
+    schema: LAB_CONFIG_SCHEMA_HASH,
+    capabilities: hostCapabilities(browserLabHost(), 'postMessage')
+  });
+}
+
+/** An unasked message to the parent (a solved challenge); nothing before install. */
+export function notifyParent(msg: Record<string, unknown>): void {
+  if (installed) postToParent(installed.allowlist, { ...msg, protocol: EMBED_PROTOCOL_VERSION });
 }
 
 export function installEmbedHost(): EmbedAllowlist {

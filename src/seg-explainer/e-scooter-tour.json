@@ -1,0 +1,86 @@
+{
+  "tourVersion": 1,
+  "id": "e-scooter-intro",
+  "title": "E-Scooter Energy Tour",
+  "description": "Guided walkthrough of a commuter scooter's energy: battery, hub motor, regenerative and friction braking, deck solar and the extra generators, with what each one costs.",
+  "steps": [
+    {
+      "id": "welcome",
+      "durationSec": 8,
+      "view": "e-scooter",
+      "cameraOffset": [0, 16, 64],
+      "cameraTargetY": 6,
+      "title": "Where does a scooter's energy go?",
+      "body": "A 48 V pack under the deck, a motor in the rear wheel, a small solar panel and a controller between them. On Auto the rider repeats a 60 second loop with a stop, a downhill and a climb. It runs in real time, so the battery moves by fractions of a percent.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "motor",
+      "durationSec": 10,
+      "view": "e-scooter",
+      "cameraOffset": [-12, 8, 30],
+      "cameraTargetY": 3,
+      "title": "Step 1 — driving the hub",
+      "body": "Throttle sends current from the pack to the hub motor. The motor's own back-EMF rises with speed and leaves less voltage to push current, so there is a top speed. Rolling resistance stays about constant while air drag grows with the square of speed.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": "back-emf"
+    },
+    {
+      "id": "regen",
+      "durationSec": 11,
+      "view": "e-scooter",
+      "cameraOffset": [-10, 6, 26],
+      "cameraTargetY": 3,
+      "title": "Step 2 — braking: recover it or waste it",
+      "body": "Brake gently and the hub works as a generator: packets turn green and run back to the battery. Brake hard, ride slowly or arrive with a full pack and the hub cannot take it all, so the friction disc turns the rest into heat. Pull the Rider slider below zero and watch the disc glow.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "solar",
+      "durationSec": 9,
+      "view": "e-scooter",
+      "cameraOffset": [0, 24, 40],
+      "cameraTargetY": 3,
+      "title": "Step 3 — the deck panel is small",
+      "body": "The deck holds under a tenth of a square metre of cells, which is about 14 W in strong sun. Riding takes a few hundred watts. Solar on a scooter is a slow top-up while parked, not a way to run it.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "extras",
+      "durationSec": 12,
+      "view": "e-scooter",
+      "cameraOffset": [14, 10, 40],
+      "cameraTargetY": 6,
+      "title": "Step 4 — every extra generator has a price",
+      "body": "A canopy adds panel area and drag. A stem turbine takes more from the motor than it gives back. A regen wheel only helps while braking. A crank is paid for by your legs, and a range extender burns petrol. Try them with the Extra generator slider and compare the battery current.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "honesty",
+      "durationSec": 9,
+      "view": "e-scooter",
+      "cameraOffset": [0, 20, 72],
+      "cameraTargetY": 6,
+      "title": "What this model is not",
+      "body": "A point-mass vehicle, a brushless motor reduced to its DC equivalent and a lumped battery. No tyre slip, no weight transfer, no switching losses that change with load, no ageing and no cold weather. It compares choices; it does not predict your range.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import type { RecordedRun } from '../analysis/run-types';
 import { addRun } from '../analysis/run-store';
 import { labConfig } from '../config/lab-config';
 import type { ExperimentWorkerRequest, ExperimentWorkerResponse } from '../workers/experiment-worker';
+import type { LiveRunOpts } from './live-runner';
 import { runExperimentSync, summarizeSweep } from './offline';
 import { loadReferenceExperiment } from './registry';
 import { validateExperiment, type ValidatedExperiment } from './validate';
@@ -27,6 +28,8 @@ export interface RunExperimentOpts {
   /** 0..1 across the whole experiment (all sweep points). */
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
+  /** Live runs only: the recording so far, after each published frame. */
+  onSample?: LiveRunOpts['onSample'];
   /** Add the runs to the analysis panel (default true). */
   store?: boolean;
 }
@@ -133,7 +136,7 @@ export async function runExperimentDetailed(idOrDef: unknown, opts: RunExperimen
   if (runner === 'live') {
     const { runLive } = await import('./live-runner');
     if (!v.sweepPoints.length) {
-      const { run, warnings } = await runLive(v, { onProgress: opts.onProgress, signal: opts.signal });
+      const { run, warnings } = await runLive(v, { onProgress: opts.onProgress, signal: opts.signal, onSample: opts.onSample });
       store([run]);
       return { run, runs: [run], warnings: [...v.warnings, ...warnings] };
     }

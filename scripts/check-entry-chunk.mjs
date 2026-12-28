@@ -47,6 +47,7 @@ const LAZY = [
   },
   { prefix: 'src/gpu-chores/fft', why: 'spectrum chore — not in the gpu-chores barrel' },
   { prefix: 'src/experiments/', why: 'experiment interpreter, runners, panel, reference files' },
+  { prefix: 'src/challenges/', why: 'challenge panel and definitions — Challenges button / ?challenge=' },
   { prefix: 'src/session/lab-snapshot.ts', why: 'plant snapshots — window.lab loads it on first use' },
   { prefix: 'src/session/plant-worker-snapshot.ts', why: 'plant snapshot worker calls' },
   { prefix: 'src/timeline/', why: 'transport bar and rewind timeline — main.ts imports them after boot (docs/TIMELINE.md)' },

@@ -12,7 +12,7 @@ import { labConfig } from '../config/lab-config';
 import { setLabStatus } from '../config/lab-status';
 import { browserLabHost } from './browser-host';
 import { createStudentEndpoint, newTabId, type StudentEndpoint } from './classroom-channel';
-import { LAB_CHANNEL_NAME, type LabReply, type LabRequest } from './embed-protocol';
+import { LAB_CHANNEL_NAME, type ChallengeReport, type LabReply, type LabRequest } from './embed-protocol';
 
 /** This tab's id on the classroom channel — shared with the teacher console. */
 export const classroomTabId = newTabId();
@@ -46,6 +46,13 @@ function startStudent(): void {
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) student?.announce();
   });
+}
+
+/** A solved challenge: to any teacher console, and to the page embedding this lab. */
+export async function reportChallenge(report: ChallengeReport): Promise<void> {
+  startStudent();
+  student?.report(report);
+  if (labConfig().embed) (await import('./embed-host')).notifyParent({ ...report });
 }
 
 export async function startClassroom(): Promise<void> {

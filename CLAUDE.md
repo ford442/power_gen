@@ -37,6 +37,7 @@ npm run dev          # http://localhost:5173/  (https: false; localhost is fine 
 | Pause / rewind | Transport bar under the view (both renderers): `Space` `.` `[` `]`, scrub back up to 300 s, **Resume from here** (docs/TIMELINE.md). Scripts: `multiVisualizer.session.clock`, `window.labTimeline` |
 | IR view | `?thermal=1` — every bench in false colour by temperature; only Peltier, pulse-coil and drop-tube have a thermal model (docs/FLUIDS.md → IR view) |
 | Home + scooter | `?homeMobility=1` — the e-scooter charges from `home-solar`'s AC bus on one shared clock; Sankey, kWh ledger, 20 km no-grid challenge (`src/mobility/`, a lazy chunk; ADR-0023) |
+| Challenges | **Challenges** button, or `?challenge=sled-current-limit` — a goal on a bench, a guess first, then run (`src/challenges/`, a lazy chunk; docs/CHALLENGES.md) |
 | Circuit Lab | `?circuit=transformer-bridge-rc` (with `&mode=transformer`); examples in `src/circuit/examples.ts`, docs/CIRCUIT.md |
 | Showroom / Lab / Twin | `?labMode=showroom\|lab\|twin` (header buttons; remembered). Explicit flags win: kiosk `?labMode=showroom&look=drama&audio=1`, class `?labMode=lab&class=1`, bench `?labMode=twin` |
 
@@ -158,6 +159,7 @@ npm run test:twin-snapshot # closed-loop twin: snapshot ω wins at the restore, 
 npm run test:timeline   # rewind = bit-identical past frames, resume reproduces the run, pause / step, experiment unaffected (docs/TIMELINE.md)
 npm run test:twin       # EKF χ²-consistent, sysid within 5 % from 30 s, one Calibrate on the ±20 % mock, profile via #lab2= (ADR-0019)
 npm run check:entry-chunk # vite build → entry closure has no uPlot / experiments / analysis panel / recorder / embed / bench drawing / KTX2 parser; WebGPU chunk has no liquid solver
+npm run test:challenges # every challenge fails at its start values and passes with a known solution (js + wasm), progress, links (docs/CHALLENGES.md)
 npm run test:embed      # embed postMessage validator, origin allowlist, hz clamp, classroom channel
 npm run test:auto-quality # 30 / 60 / 120 Hz traces, capped vs overloaded, with and without GPU time; presets, settings persistence
 npm run test:frame-clock # UI frame clock: hz throttle, unsubscribe, LabSession.publishFrame tick

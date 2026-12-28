@@ -95,6 +95,8 @@ export interface LabConfig {
   embedOrigins: readonly string[];
   teacher: boolean;
   experiment: string | null;
+  challenge: string | null;
+  challengesDone: readonly string[];
   mode: string | null;
   drive: number | null;
   field: number | null;
@@ -170,6 +172,8 @@ const ROWS: readonly LabFieldRow[] = [
   { key: 'embedOrigins', type: 'list', default: [] },
   { key: 'teacher', type: 'bool', default: false },
   { key: 'experiment', type: 'string', default: null, pattern: "^[a-z0-9][a-z0-9-]{0,63}$", share: true, live: true },
+  { key: 'challenge', type: 'string', default: null, pattern: "^[a-z0-9][a-z0-9-]{1,47}$", share: true, live: true },
+  { key: 'challengesDone', type: 'list', default: [], url: [], storage: { key: 'seg-challenges-done', codec: 'raw' }, live: true },
   { key: 'mode', type: 'string', default: null, pattern: "^[a-z0-9][a-z0-9-]{0,31}$", share: true, live: true },
   { key: 'drive', type: 'number', default: null, min: 0, max: 1, url: [], share: true, live: true },
   { key: 'field', type: 'number', default: null, min: 0, max: 1, url: [], share: true, live: true },
@@ -191,4 +195,4 @@ export const LAB_CONFIG_DEFAULTS = Object.fromEntries(
 ) as unknown as Readonly<LabConfig>;
 
 /** Hash of the field specs — versions `.lab.json` and #lab2= payloads. */
-export const LAB_CONFIG_SCHEMA_HASH = 'c3fb21e00b31';
+export const LAB_CONFIG_SCHEMA_HASH = 'b5f77b92821a';

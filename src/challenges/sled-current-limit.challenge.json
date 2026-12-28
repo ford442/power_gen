@@ -1,0 +1,86 @@
+{
+  "challengeVersion": 1,
+  "id": "sled-current-limit",
+  "title": "Fast on a current budget",
+  "goal": "Get the rail sled to 6 m/s without the supply ever delivering more than 12 A.",
+  "config": {
+    "mode": "lorentz-sled"
+  },
+  "duration": 6,
+  "record": [
+    "lorentzSledVms",
+    "lorentzCurrentA"
+  ],
+  "hz": 30,
+  "controls": [
+    {
+      "id": "supply",
+      "label": "Supply voltage",
+      "knobs": [
+        "drive"
+      ],
+      "min": 0.1,
+      "max": 1,
+      "step": 0.05,
+      "start": 0.5,
+      "display": {
+        "scale": 12,
+        "unit": "V",
+        "digits": 1
+      }
+    },
+    {
+      "id": "field",
+      "label": "Magnetic field",
+      "knobs": [
+        "lorentz-sled.lorentzField"
+      ],
+      "min": 0.1,
+      "max": 1.2,
+      "step": 0.05,
+      "start": 0.8,
+      "display": {
+        "unit": "T",
+        "digits": 2
+      }
+    }
+  ],
+  "pass": [
+    {
+      "label": "Top speed at least 6 m/s",
+      "stat": {
+        "key": "lorentzSledVms",
+        "of": "max",
+        "gte": 6
+      }
+    },
+    {
+      "label": "Current never above 12 A",
+      "stat": {
+        "key": "lorentzCurrentA",
+        "of": "max",
+        "lte": 12
+      }
+    }
+  ],
+  "hints": [
+    "The current is largest at standstill, before the moving sled builds up back-EMF: about supply voltage ÷ 0.6 Ω.",
+    "So the current limit caps the voltage. Speed has to come from the other slider.",
+    "Each amp pushes with a force of B × ℓ. A stronger field gives more push for the same current."
+  ],
+  "predict": {
+    "prompt": "What top speed will the sled reach?",
+    "key": "lorentzSledVms",
+    "of": "max",
+    "unit": "m/s",
+    "digits": 2
+  },
+  "score": {
+    "label": "Peak current (lower is better)",
+    "key": "lorentzCurrentA",
+    "of": "max",
+    "better": "lower",
+    "unit": "A",
+    "digits": 1
+  }
+}

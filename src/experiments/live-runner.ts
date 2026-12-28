@@ -33,6 +33,8 @@ import { benchConfigDefaults, type ValidatedExperiment } from './validate';
 export interface LiveRunOpts {
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
+  /** The recording so far, after each published frame (a live pass-condition display). */
+  onSample?: (table: ReturnType<ExperimentInterpreter['table']>) => void;
 }
 
 /** A live run that stopped early; `run` holds what was recorded. */
@@ -142,6 +144,7 @@ class LiveRun implements LabExperimentClock {
     if (c && !c.loaded) return void this.stop(`the circuit stopped: ${c.message}`);
     this.t = this.pendingT;
     this.interp.observe(this.t, this.host);
+    this.opts.onSample?.(this.interp.table());
     const f = Math.min(1, this.t / this.v.duration);
     if (this.opts.onProgress && f - this.lastProgress >= 0.01) {
       this.lastProgress = f;
@@ -240,6 +243,8 @@ export async function runLive(
   }
   if (session.plantFocus() !== v.focus) throw new Error(`could not switch to ${v.focus}`);
 
+  // Cancelled while the bench was being set up: the run below would never hear it.
+  if (opts.signal?.aborted) throw Object.assign(new Error('experiment cancelled'), { name: 'AbortError' });
   if (!segOperator.isRunning) segOperator.start();
   const run = await new Promise<RecordedRun>((resolve, reject) => {
     session.experimentClock = new LiveRun(session, v, segOperator.epoch, opts, resolve, reject, sweepPoint, circuitHost);

@@ -434,7 +434,8 @@ export type LabTourKey =
   | 'segTour' | 'vdgTour' | 'lorentzTour' | 'hallTour' | 'transformerTour' | 'kelvinTour'
   | 'jumpingRingTour' | 'dropTubeTour'
   | 'heronTour' | 'pulseCoilTour' | 'homopolarTour' | 'halbachTour'
-  | 'peltierTour' | 'mhdTour' | 'maglevTour' | 'solarTour';
+  | 'peltierTour' | 'mhdTour' | 'maglevTour' | 'solarTour'
+  | 'homeSolarTour' | 'scooterTour';
 
 export const LAB_TOURS: readonly LabTourDefinition[] = [
   {
@@ -580,6 +581,24 @@ export const LAB_TOURS: readonly LabTourDefinition[] = [
     buttonId: 'explainerSolarTourBtn',
     label: '▶ LED & Solar Loop Tour',
     status: 'LED and solar loop tour playing'
+  },
+  {
+    key: 'homeSolarTour',
+    startFn: 'startHomeSolarTour',
+    stepFn: 'goToHomeSolarStep',
+    mode: 'home-solar',
+    buttonId: 'explainerHomeSolarTourBtn',
+    label: '▶ Home Solar Tour',
+    status: 'Home solar tour playing'
+  },
+  {
+    key: 'scooterTour',
+    startFn: 'startScooterTour',
+    stepFn: 'goToScooterStep',
+    mode: 'e-scooter',
+    buttonId: 'explainerScooterTourBtn',
+    label: '▶ E-Scooter Tour',
+    status: 'E-scooter tour playing'
   }
 ];
 

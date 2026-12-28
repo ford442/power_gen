@@ -106,7 +106,7 @@ export function openTeacherConsole(): HTMLElement | null {
   const tbody = el('tbody');
   const thead = el('thead');
   const hr = el('tr');
-  for (const h of ['', 'Tab', 'View', 'Mode', 'Last']) hr.append(el('th', { textContent: h }, 'text-align:left;padding:2px 4px;opacity:0.7;font-weight:600;'));
+  for (const h of ['', 'Tab', 'View', 'Mode', 'Solved', 'Last']) hr.append(el('th', { textContent: h }, 'text-align:left;padding:2px 4px;opacity:0.7;font-weight:600;'));
   thead.append(hr);
   table.append(thead, tbody);
   const empty = el('p', { textContent: 'No student tabs yet — open this lab in another tab.' }, 'margin:4px 0;opacity:0.6;');
@@ -139,7 +139,8 @@ export function openTeacherConsole(): HTMLElement | null {
         target.textContent = checked.size ? `Sends go to ${who()}.` : 'Sends go to every student (tick rows to pick some).';
       });
       const last = r.last ? `${r.last.ok ? '✓' : '✗'} ${r.last.request.slice(4)}: ${r.last.detail}` : ago(r.lastSeenMs);
-      const cells = [r.id, r.status?.view ?? '?', r.status?.labMode ?? '—', last];
+      const solved = r.challenges.length ? r.challenges.map((c) => c.title).join(', ') : '—';
+      const cells = [r.id, r.status?.view ?? '?', r.status?.labMode ?? '—', solved, last];
       const tdBox = el('td', {}, 'padding:2px 4px;');
       tdBox.append(box);
       tr.append(tdBox, ...cells.map((c) => el('td', { textContent: c }, 'padding:2px 4px;border-top:1px solid #1c2a3c;')));
@@ -208,8 +209,9 @@ export function openTeacherConsole(): HTMLElement | null {
     runsLine,
     button('Download runs', () => {
       const runs = client.runs();
-      if (!runs.length) return say('No runs collected yet');
-      downloadJson('seg-class-runs.json', { disclaimer: LAB_DISCLAIMER, runs });
+      const challenges = client.challenges();
+      if (!runs.length && !challenges.length) return say('No runs collected yet');
+      downloadJson('seg-class-runs.json', { disclaimer: LAB_DISCLAIMER, runs, challenges });
     }),
     button('Open in analysis', () => {
       const runs = client.runs();

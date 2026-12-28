@@ -471,3 +471,60 @@ describe('5. BroadcastChannel routing', () => {
     assert.ok(teacher.prune(-1) === count && teacher.roster().length === 0, 'prune drops silent students');
   });
 });
+
+describe('6. challenge reports', () => {
+  const report = { type: 'lab:challenge', challenge: 'sled-current-limit', completed: true, title: 'Fast on a current budget', score: 11.84, guess: 6, measured: 7.1 };
+
+  it('a listener accepts a well-formed report and drops unknown fields', () => {
+    assert.deepEqual(m.parseChallengeReport({ ...report, from: 'x', protocol: 1, extra: '<b>' }), report);
+    assert.equal(m.parseChallengeReport({ type: 'lab:challenge', challenge: 'a1', completed: true }).title, 'a1');
+  });
+
+  for (const [why, bad] of [
+    ['another type', { ...report, type: 'lab:ping' }],
+    ['not completed', { ...report, completed: 'true' }],
+    ['a bad id', { ...report, challenge: '<img>' }],
+    ['no id', { ...report, challenge: undefined }],
+    ['a non-string title', { ...report, title: { toString: () => 'x' } }],
+    ['an overlong title', { ...report, title: 'x'.repeat(121) }],
+    ['a non-finite score', { ...report, score: Infinity }],
+    ['a text guess', { ...report, guess: '6' }],
+    ['not an object', 'lab:challenge']
+  ]) {
+    it(`refuses ${why}`, () => assert.equal(m.parseChallengeReport(bad), null));
+  }
+
+  it('is not a request: a lab hearing one stays silent', () => {
+    assert.equal(m.parseLabRequest(report), null);
+  });
+
+  it('over the channel: reaches the console, is re-sent to one opened later, and junk is ignored', async () => {
+    const channels = [];
+    const NAME = `${m.LAB_CHANNEL_NAME}-challenge-${process.pid}`;
+    const open = () => { const c = new BroadcastChannel(NAME); channels.push(c); return c; };
+    const settle = async (arrived) => {
+      for (let waited = 0; !arrived() && waited < 2000; waited += 20) await new Promise((r) => setTimeout(r, 20));
+    };
+    try {
+      const student = m.createStudentEndpoint({ channel: open(), tabId: 's-1', host: fakeHost({ status: () => ({ view: 'lorentz-sled' }) }).host });
+      const teacher = m.createTeacherClient({ channel: open(), tabId: 't-1' });
+      student.report(report);
+      await settle(() => teacher.challenges().length === 1);
+      assert.deepEqual(teacher.challenges(), [{ ...report, student: 's-1' }]);
+      assert.deepEqual(teacher.roster()[0].challenges, [report]);
+
+      const late = m.createTeacherClient({ channel: open(), tabId: 't-2' });
+      late.ping();
+      await settle(() => late.challenges().length === 1);
+      assert.equal(late.challenges()[0].challenge, report.challenge);
+
+      open().postMessage({ ...report, challenge: 'no good', from: 's-9' });
+      open().postMessage({ type: 'lab:bye', from: 's-1' });
+      await settle(() => late.roster().length === 0);
+      assert.equal(late.roster().length, 0, 'the junk report added no student');
+      assert.equal(late.challenges().length, 1, 'kept after the student leaves');
+    } finally {
+      for (const c of channels) c.close();
+    }
+  });
+});

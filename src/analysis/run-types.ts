@@ -50,6 +50,17 @@ export interface RecordedRun {
   expects?: ExpectResult[];
   /** Plot hints from the experiment (`{ x, y, fit }`). */
   plots?: RunPlotHint[];
+  /** What the learner guessed before this run (challenge mode). */
+  prediction?: RunPrediction;
+}
+
+/** A guess and what the run gave, both in the column's own (unscaled) units. */
+export interface RunPrediction {
+  key: string;
+  /** How the run is reduced to one number (`max`, `last`, `mean` …). */
+  of: string;
+  guess: number;
+  measured: number;
 }
 
 export interface RunPlotHint {

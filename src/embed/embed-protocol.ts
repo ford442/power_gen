@@ -8,6 +8,7 @@
  *   request  { type: 'lab:<verb>', requestId?, ...fields }
  *   reply    { type: 'lab:<verb>:result', requestId, ok: true, ...payload }
  *          | { type: 'lab:error', requestId, ok: false, request, error }
+ *   report   { type: 'lab:challenge', challenge, completed: true, … }  (lab → listener, unasked)
  *
  * Simulated, not metrology: telemetry values are simulation state.
  */
@@ -228,6 +229,49 @@ export function pickTelemetry(snap: TelemetrySnapshotLike, keys: readonly string
 }
 
 /**
+ * Challenge reports (docs/CHALLENGES.md)
+ * ──────────────────────────────────────
+ * Sent unasked when a challenge is solved: over the classroom channel to a
+ * teacher console, and under `?embed=1` to an allowlisted parent. Self-reported
+ * by the lab that ran it — a progress note for a class, not proof.
+ */
+export const CHALLENGE_REPORT_TYPE = 'lab:challenge';
+
+export interface ChallengeReport {
+  type: typeof CHALLENGE_REPORT_TYPE;
+  challenge: string;
+  completed: true;
+  title: string;
+  /** In the challenge's own units; absent when it keeps no score. */
+  score?: number;
+  guess?: number;
+  measured?: number;
+}
+
+const CHALLENGE_ID = /^[a-z0-9][a-z0-9-]{1,47}$/;
+const MAX_TITLE = 120;
+
+/** A listener's check of a `lab:challenge` message: a clean copy, or null. */
+export function parseChallengeReport(data: unknown): ChallengeReport | null {
+  if (!isPlainObject(data) || data.type !== CHALLENGE_REPORT_TYPE || data.completed !== true) return null;
+  if (typeof data.challenge !== 'string' || !CHALLENGE_ID.test(data.challenge)) return null;
+  if (data.title !== undefined && (typeof data.title !== 'string' || data.title.length > MAX_TITLE)) return null;
+  const report: ChallengeReport = {
+    type: CHALLENGE_REPORT_TYPE,
+    challenge: data.challenge,
+    completed: true,
+    title: typeof data.title === 'string' ? data.title : data.challenge
+  };
+  for (const k of ['score', 'guess', 'measured'] as const) {
+    const v = data[k];
+    if (v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    report[k] = v;
+  }
+  return report;
+}
+
+/**
  * Validation
  * ──────────
  * `parseLabRequest` returns `null` for anything that is not addressed to the
@@ -266,7 +310,7 @@ export function parseLabRequest(data: unknown): ParsedRequest | null {
   const type = data.type;
   // Replies, telemetry and announcements are not requests.
   if (type.endsWith(':result') || type === 'lab:error' || type === 'lab:telemetry'
-    || type === 'lab:ready' || type === 'lab:bye') return null;
+    || type === 'lab:ready' || type === 'lab:bye' || type === CHALLENGE_REPORT_TYPE) return null;
   const rid = requestIdOf(data.requestId);
   const fail = (error: string): ParsedRequest => ({ ok: false, reply: errorReply(type, rid ?? null, error) });
   if (rid === undefined) return fail('requestId must be a string (≤128 chars) or a finite number');
