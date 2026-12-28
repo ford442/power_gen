@@ -379,6 +379,12 @@ declare global {
     solarTour?: SEGTourPlayer;
     startSolarTour?: () => void;
     goToSolarStep?: (id: string) => void;
+    homeSolarTour?: SEGTourPlayer;
+    startHomeSolarTour?: () => void;
+    goToHomeSolarStep?: (id: string) => void;
+    scooterTour?: SEGTourPlayer;
+    startScooterTour?: () => void;
+    goToScooterStep?: (id: string) => void;
     dropTubeTour?: SEGTourPlayer;
     startDropTubeTour?: () => void;
     goToDropTubeStep?: (id: string) => void;

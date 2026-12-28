@@ -650,6 +650,32 @@
       "doc": "Open the experiment panel on this reference experiment (`src/experiments/*.experiment.json`) — [`EXPERIMENTS.md`](./EXPERIMENTS.md)."
     },
     {
+      "key": "challenge",
+      "type": "string",
+      "default": null,
+      "pattern": "^[a-z0-9][a-z0-9-]{1,47}$",
+      "url": ["challenge"],
+      "share": true,
+      "live": true,
+      "group": "session",
+      "docValues": "challenge id",
+      "docDefault": "none",
+      "doc": "Open the challenge panel on this challenge (`src/challenges/*.challenge.json`) — [`CHALLENGES.md`](./CHALLENGES.md)."
+    },
+    {
+      "key": "challengesDone",
+      "type": "list",
+      "default": [],
+      "url": [],
+      "storage": { "key": "seg-challenges-done", "codec": "raw" },
+      "share": false,
+      "live": true,
+      "group": "session",
+      "docValues": "`id` or `id=best`, comma-separated",
+      "docDefault": "none",
+      "doc": "Challenges this browser has solved, with the best score where one is kept — [`CHALLENGES.md`](./CHALLENGES.md)."
+    },
+    {
       "key": "mode",
       "type": "string",
       "default": null,

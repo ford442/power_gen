@@ -1,0 +1,74 @@
+{
+  "challengeVersion": 1,
+  "id": "peltier-cold-budget",
+  "title": "Cold on a power budget",
+  "goal": "Carry a 10 W heat load with the cold plate at 266 K or below, drawing no more than 30 W of electrical power.",
+  "config": {
+    "mode": "peltier"
+  },
+  "fixed": {
+    "peltier.peltierLoad": 10
+  },
+  "duration": 30,
+  "record": [
+    "peltierColdK",
+    "peltierPowerW"
+  ],
+  "hz": 10,
+  "controls": [
+    {
+      "id": "current",
+      "label": "Drive current",
+      "knobs": [
+        "drive"
+      ],
+      "min": 0.1,
+      "max": 1,
+      "step": 0.01,
+      "start": 0.5,
+      "display": {
+        "scale": 8,
+        "unit": "A",
+        "digits": 2
+      }
+    }
+  ],
+  "pass": [
+    {
+      "label": "Cold plate at 266 K or below after 30 s",
+      "stat": {
+        "key": "peltierColdK",
+        "of": "last",
+        "lte": 266
+      }
+    },
+    {
+      "label": "Electrical power never above 30 W",
+      "stat": {
+        "key": "peltierPowerW",
+        "of": "max",
+        "lte": 30
+      }
+    }
+  ],
+  "hints": [
+    "More current pumps more heat, but the module's own I²R heating grows faster.",
+    "At the starting current the plate is cold enough, and the power is far over budget.",
+    "Back the current off until the power fits, then check the plate is still cold enough."
+  ],
+  "predict": {
+    "prompt": "How cold will the plate be after 30 s?",
+    "key": "peltierColdK",
+    "of": "last",
+    "unit": "K",
+    "digits": 1
+  },
+  "score": {
+    "label": "Electrical power (lower is better)",
+    "key": "peltierPowerW",
+    "of": "max",
+    "better": "lower",
+    "unit": "W",
+    "digits": 1
+  }
+}

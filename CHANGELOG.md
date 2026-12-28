@@ -8,6 +8,9 @@ Production serves the newest stable `v*` tag (`docs/RELEASE.md`).
 First tagged release. Before this, production was `cc18a47` (`config/release.json`), which is the first rollback target.
 
 ### Features
+- **Challenges** (`?challenge=<id>`): six goals to meet on a bench, each asking for a guess before the run, with hints, a result card, shareable links and progress kept in the browser. A teacher console and an embedding page are told when one is solved (`docs/CHALLENGES.md`).
+- Guided tours for the home solar and e-scooter benches, so every bench has one.
+- A `transformer-doubler` example circuit.
 - Eighteen generator / physics benches: the core `seg`, `heron`, `kelvin`, `solar`, `peltier` and `mhd`, plus twelve Quanta benches. Fidelity varies by bench: SEG is the most detailed, and some benches are mostly illustrative (`docs/AGENTS.md`).
 - WebGPU renderer (WGSL) with PBR, the IR view (`?thermal=1`), the MLS-MPM liquid for Heron and the MHD lattice-Boltzmann slice.
 - Anti-aliased WebGPU rendering in every view: jittered TAA in focus at the `high` tier, FXAA in overview and at the lower tiers (`?taa=0`, `?fxaa=0`).

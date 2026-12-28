@@ -61,6 +61,14 @@ function ensureRegion(): HTMLElement {
   return el;
 }
 
+/** Say one line through the same polite region (a challenge's result, a hint). */
+export function announce(text: string): void {
+  const region = ensureRegion();
+  // Cleared first, so the same sentence twice is read twice.
+  region.textContent = '';
+  setTimeout(() => { region.textContent = text; }, 30);
+}
+
 /** Name the instrument group so a screen reader reads "Pulse Coil readout" not "group". */
 function labelReadout(view: string): void {
   const readout = document.getElementById('device-readout');

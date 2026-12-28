@@ -1,0 +1,57 @@
+{
+  "challengeVersion": 1,
+  "id": "drop-tube-half-metre",
+  "title": "Half a metre per second",
+  "goal": "Choose the tube's conductivity so the falling magnet settles at 0.50 m/s (±0.03 m/s).",
+  "config": {
+    "mode": "drop-tube"
+  },
+  "duration": 4,
+  "record": [
+    "dropTubeTerminalVMps",
+    "dropTubeVMps"
+  ],
+  "hz": 30,
+  "controls": [
+    {
+      "id": "sigma",
+      "label": "Tube conductivity",
+      "knobs": [
+        "drop-tube.dropTubeSigma"
+      ],
+      "min": 1,
+      "max": 60,
+      "step": 0.1,
+      "start": 59.6,
+      "display": {
+        "unit": "MS/m",
+        "digits": 1
+      }
+    }
+  ],
+  "pass": [
+    {
+      "label": "Terminal speed between 0.47 and 0.53 m/s",
+      "stat": {
+        "key": "dropTubeTerminalVMps",
+        "of": "last",
+        "between": [
+          0.47,
+          0.53
+        ]
+      }
+    }
+  ],
+  "hints": [
+    "Copper (59.6 MS/m) brakes the magnet hard: it settles far below the target.",
+    "The braking force grows with conductivity × speed, so the terminal speed goes as 1 / conductivity.",
+    "You want about three times copper's terminal speed, so about a third of its conductivity."
+  ],
+  "predict": {
+    "prompt": "What terminal speed will your tube give?",
+    "key": "dropTubeTerminalVMps",
+    "of": "last",
+    "unit": "m/s",
+    "digits": 3
+  }
+}

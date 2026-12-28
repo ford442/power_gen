@@ -1,0 +1,73 @@
+{
+  "challengeVersion": 1,
+  "id": "pulse-coil-throw",
+  "title": "Throw the armature 60 mm",
+  "goal": "Kick the armature at least 60 mm while the coil's peak current stays at or below 35 A.",
+  "config": {
+    "mode": "pulse-coil"
+  },
+  "fixed": {
+    "drive": 0.5
+  },
+  "duration": 6,
+  "record": [
+    "pulseCoilArmatureMm",
+    "pulseCoilCurrentA"
+  ],
+  "hz": 30,
+  "controls": [
+    {
+      "id": "charge",
+      "label": "Capacitor charge",
+      "knobs": [
+        "pulse-coil.pulseCoilCharge"
+      ],
+      "min": 0,
+      "max": 48,
+      "step": 1,
+      "start": 24,
+      "display": {
+        "unit": "V",
+        "digits": 0
+      }
+    }
+  ],
+  "pass": [
+    {
+      "label": "Armature travel at least 60 mm",
+      "stat": {
+        "key": "pulseCoilArmatureMm",
+        "of": "max",
+        "gte": 60
+      }
+    },
+    {
+      "label": "Peak current no more than 35 A",
+      "stat": {
+        "key": "pulseCoilCurrentA",
+        "of": "max",
+        "lte": 35
+      }
+    }
+  ],
+  "hints": [
+    "Peak current grows in step with the capacitor voltage.",
+    "The stored energy is ½CV², so the throw grows much faster than the current does.",
+    "Travel goes roughly as voltage squared. From what 24 V gives, work out what 60 mm needs."
+  ],
+  "predict": {
+    "prompt": "How far will the armature travel?",
+    "key": "pulseCoilArmatureMm",
+    "of": "max",
+    "unit": "mm",
+    "digits": 0
+  },
+  "score": {
+    "label": "Peak current (lower is better)",
+    "key": "pulseCoilCurrentA",
+    "of": "max",
+    "better": "lower",
+    "unit": "A",
+    "digits": 1
+  }
+}

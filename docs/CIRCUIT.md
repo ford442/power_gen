@@ -24,6 +24,7 @@ port's one-line `model` says what is idealised (table below).
 | `?labMode=lab&mode=transformer&circuit=transformer-bridge-rc` | The secondary → four-diode bridge → 470 µF ∥ 100 Ω. The scope shows ≈ 0.75 V p-p of 120 Hz ripple on ≈ 6.7 V, plus a diode's current pulses. |
 | `?labMode=lab&mode=homopolar&circuit=homopolar-bridge-rc` | The disc → Schottky bridge → 2.2 mF ∥ 4.7 Ω. The disc is a DC source, so there is almost no ripple: the bridge only fixes polarity. Its current brakes the disc. |
 | `?labMode=lab&mode=pulse-coil&circuit=pulse-coil-ring` | A 2.2 mF capacitor at 24 V, switched at 50 ms across the coil. It rings at ≈ 97 Hz (series RLC with the coil's own R and L), and the armature feels ⟨i²⟩. |
+| `?labMode=lab&mode=transformer&circuit=transformer-doubler` | The secondary → two-diode voltage doubler → 100 Ω. About twice the winding's peak, less two diode drops; small capacitors sag and ripple. |
 | `?circuit=rc-step` | A 5 V square wave → 1 kΩ / 1 µF low-pass (τ = 1 ms). |
 | `?circuit=rlc-ring` | Series RLC from a capacitor charged to 10 V (f ≈ 503 Hz, Q ≈ 31.6). |
 

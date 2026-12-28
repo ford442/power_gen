@@ -1393,7 +1393,7 @@ test.describe('Device explainer tours', () => {
   const ALL_TOUR_KEYS = [
     'segTour', 'vdgTour', 'lorentzTour', 'hallTour', 'transformerTour', 'kelvinTour',
     'jumpingRingTour', 'dropTubeTour', 'heronTour', 'pulseCoilTour', 'homopolarTour', 'halbachTour',
-    'peltierTour', 'mhdTour', 'maglevTour', 'solarTour'
+    'peltierTour', 'mhdTour', 'maglevTour', 'solarTour', 'homeSolarTour', 'scooterTour'
   ];
 
   for (const { mode, startFn, key, firstTitle } of [
@@ -1449,7 +1449,9 @@ test.describe('Device explainer tours', () => {
       startFn: 'startSolarTour',
       key: 'solarTour',
       firstTitle: /recharge its own battery/i
-    }
+    },
+    { mode: 'home-solar', startFn: 'startHomeSolarTour', key: 'homeSolarTour', firstTitle: /day in two minutes/i },
+    { mode: 'e-scooter', startFn: 'startScooterTour', key: 'scooterTour', firstTitle: /scooter's energy go/i }
   ]) {
     test(`${mode} tour plays via window.${startFn}() and focuses its device`, async ({ page }) => {
       const { pageErrors } = trackPageErrors(page);

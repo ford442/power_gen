@@ -8,6 +8,7 @@
  *   ?labMode=lab&mode=transformer&circuit=transformer-bridge-rc   ripple at 2f
  *   ?labMode=lab&mode=homopolar&circuit=homopolar-bridge-rc       a DC machine: no ripple
  *   ?labMode=lab&mode=pulse-coil&circuit=pulse-coil-ring          LC ring through the coil
+ *   ?labMode=lab&mode=transformer&circuit=transformer-doubler     two diodes, twice the peak
  */
 import type { CircuitDoc, CircuitElemDoc } from './netlist';
 
@@ -72,6 +73,26 @@ const EXAMPLES: Readonly<Record<string, () => CircuitDoc>> = {
     w: [['C1.0', 'S1.0'], ['S1.1', 'AM1.0'], ['AM1.1', 'P1.0'], ['P1.1', 'G1.0'], ['C1.1', 'G1.0']],
     n: { cap: 'C1.0', coil: 'P1.0' },
     scope: ['circuit.elem.AM1.i', 'circuit.node.cap.v']
+  }),
+  'transformer-doubler': (): CircuitDoc => ({
+    v: 1,
+    title: 'Transformer secondary → voltage doubler → 100 Ω load',
+    e: [
+      { id: 'P1', k: 'PORT', dev: 'transformer', port: 'sec', x: 3, y: 6, rot: 1 },
+      // The pump: C1 and D1 lift the AC so it never goes below ground, D2 keeps its peaks on C2.
+      { id: 'C1', k: 'C', x: 8, y: 4, rot: 0, p: { c: 100e-6 } },
+      { id: 'D1', k: 'D', x: 12, y: 6, rot: 3, p: { ...SCHOTTKY } },
+      { id: 'D2', k: 'D', x: 16, y: 4, rot: 0, p: { ...SCHOTTKY } },
+      { id: 'C2', k: 'C', x: 20, y: 6, rot: 1, p: { c: 100e-6 } },
+      { id: 'R1', k: 'R', x: 24, y: 6, rot: 1, p: { r: 100 } },
+      { id: 'G1', k: 'GND', x: 8, y: 11 }
+    ],
+    w: [
+      ['P1.0', 'C1.0'], ['C1.1', 'D1.1'], ['D1.1', 'D2.0'], ['D2.1', 'C2.0'], ['C2.0', 'R1.0'],
+      ['P1.1', 'D1.0'], ['D1.0', 'C2.1'], ['C2.1', 'R1.1'], ['G1.0', 'P1.1']
+    ],
+    n: { out: 'C2.0', pump: 'C1.1', acp: 'P1.0' },
+    scope: ['circuit.node.out.v', 'circuit.node.pump.v']
   }),
   'rc-step': (): CircuitDoc => ({
     v: 1,

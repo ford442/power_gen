@@ -12,6 +12,7 @@
  * tour unless the device has one of its own.
  */
 
+import { currentChallengeId } from '../challenges/current';
 import { LAB_TOURS, type LabTourKey, type SEGTourPlayer } from './seg-tour-player';
 import { applySetpoint, readSetpoint, setpointById } from '../setpoint-sliders';
 import { DEVICE_SETPOINTS, MODE_BUTTON_CHROME } from '../../generated/device-catalog';
@@ -203,6 +204,7 @@ export async function applyLabConfig(c: Partial<LabConfig>): Promise<void> {
 
   // The panel is a lazy chunk; a link must still apply if it cannot load — but say so.
   if (c.experiment) window.lab?.openExperiment?.(c.experiment).catch((err: unknown) => reportAppError('lab-url', err));
+  if (c.challenge) window.lab?.openChallenges?.(c.challenge).catch((err: unknown) => reportAppError('lab-url', err));
 }
 
 /** Legacy entry point: apply a decoded `#lab=v1` state. */
@@ -261,6 +263,8 @@ export function captureShareConfig(): Partial<LabConfig> {
     tourStep: activeTour?.playing ? activeTour.stepIndex : undefined,
     halbachLinear: halbach ? halbach.halbachLayout === 'linear' : undefined,
     experiment: boot.experiment,
+    // The challenge on screen, so a link reopens it.
+    challenge: currentChallengeId() ?? undefined,
     setpoints,
     // The wired netlist (an example id while it is unedited), else none.
     circuit: v?.session?.circuitShare?.() ?? undefined,

@@ -1,0 +1,111 @@
+{
+  "challengeVersion": 1,
+  "id": "transformer-12v",
+  "title": "Twelve volts into the load",
+  "goal": "Deliver 12 V (±0.4 V) of DC into the 100 Ω load with no more than 1 V of ripple. The winding peaks near 8 V, so it feeds a voltage doubler: two diodes and two capacitors.",
+  "config": {
+    "mode": "transformer",
+    "circuit": "transformer-doubler"
+  },
+  "duration": 1.2,
+  "dt": 0.0022727272727272726,
+  "record": [
+    "circuit.node.out.v"
+  ],
+  "recordFrom": 1,
+  "hz": 440,
+  "controls": [
+    {
+      "id": "drive",
+      "label": "Primary drive",
+      "knobs": [
+        "drive"
+      ],
+      "min": 0.5,
+      "max": 1,
+      "step": 0.01,
+      "start": 0.5,
+      "display": {
+        "scale": 100,
+        "unit": "%",
+        "digits": 0
+      }
+    },
+    {
+      "id": "capacitors",
+      "label": "Both capacitors",
+      "knobs": [
+        "circuit.elem.C1.c",
+        "circuit.elem.C2.c"
+      ],
+      "start": 0.0001,
+      "choices": [
+        {
+          "value": 0.0001,
+          "label": "100 µF"
+        },
+        {
+          "value": 0.00022,
+          "label": "220 µF"
+        },
+        {
+          "value": 0.00047,
+          "label": "470 µF"
+        },
+        {
+          "value": 0.001,
+          "label": "1000 µF"
+        },
+        {
+          "value": 0.0022,
+          "label": "2200 µF"
+        },
+        {
+          "value": 0.0047,
+          "label": "4700 µF"
+        }
+      ]
+    }
+  ],
+  "pass": [
+    {
+      "label": "Mean output between 11.6 V and 12.4 V",
+      "stat": {
+        "key": "circuit.node.out.v",
+        "of": "mean",
+        "between": [
+          11.6,
+          12.4
+        ]
+      }
+    },
+    {
+      "label": "Ripple no more than 1 V peak to peak",
+      "stat": {
+        "key": "circuit.node.out.v",
+        "of": "p2p",
+        "lte": 1
+      }
+    }
+  ],
+  "hints": [
+    "A doubler stacks the two half-cycles, so the output sits near twice the winding's peak, less two diode drops.",
+    "Small capacitors cannot feed the load between peaks: the output sags and ripples. Ripple falls as 1 / C.",
+    "Fix the ripple with the capacitors first, then trim the voltage with the drive."
+  ],
+  "predict": {
+    "prompt": "What mean voltage will reach the load?",
+    "key": "circuit.node.out.v",
+    "of": "mean",
+    "unit": "V",
+    "digits": 2
+  },
+  "score": {
+    "label": "Ripple (lower is better)",
+    "key": "circuit.node.out.v",
+    "of": "p2p",
+    "better": "lower",
+    "unit": "V",
+    "digits": 2
+  }
+}

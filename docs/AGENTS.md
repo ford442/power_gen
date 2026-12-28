@@ -425,6 +425,7 @@ in `src/`.
 | `embedOrigins` | comma-separated origins | this page's own origin only | — | — | Origins allowed to drive an `?embed=1` lab over `postMessage` (exact `scheme://host[:port]` matches; `*` is refused). The parent page's messages from anywhere else are ignored. |
 | `teacher` | `1` \| `0` | off | — | — | Open the teacher console: broadcast a config / experiment to every student tab of this lab on the same origin (`BroadcastChannel('seg-lab')`) and see a roster — [`EMBED.md`](./EMBED.md). |
 | `experiment` | experiment id | none | — | yes | Open the experiment panel on this reference experiment (`src/experiments/*.experiment.json`) — [`EXPERIMENTS.md`](./EXPERIMENTS.md). |
+| `challenge` | challenge id | none | — | yes | Open the challenge panel on this challenge (`src/challenges/*.challenge.json`) — [`CHALLENGES.md`](./CHALLENGES.md). |
 | `mode` | device id \| `overview` | overview | — | yes | Focused bench at boot (any catalog device id, or `overview`). An unknown id shows the overview and a message. |
 | `circuit` | example id \| netlist `{ v: 1, e, w, … }` | none | — | yes | Circuit Lab netlist (#256): a bench port wired to drawn R, C, L, diodes, switches and meters, solved by the C++ MNA solver (needs sim_core.wasm). `?circuit=<id>` opens an example (`src/circuit/examples.ts`); share links and `.lab.json` carry the whole netlist — [`CIRCUIT.md`](./CIRCUIT.md). |
 | `twinProfile` | `tp1;…` calibration profile | catalog nominal | — | yes | Hardware twin calibration profile (#257): the fitted rig parameters as deltas on the catalog nominal, their covariance and the fit R², from the Hardware Twin panel's **Calibrate**. The estimator uses it on any machine; a profile for another catalog rig is refused. Simulated, not metrology — [`adr/0019-calibrated-twin.md`](./adr/0019-calibrated-twin.md). |
@@ -434,6 +435,7 @@ in `src/`.
 
 | Field | Values | Default | Effect |
 |-------|--------|---------|--------|
+| `challengesDone` | `id` or `id=best`, comma-separated | none | Challenges this browser has solved, with the best score where one is kept — [`CHALLENGES.md`](./CHALLENGES.md). |
 | `drive` | `0`–`1` | unset | Operator drive (0–1). |
 | `field` | `0`–`1` | unset | SEG base field strength (0–1). |
 | `bmult` | `0.5`–`2` | unset | Explainer field multiplier B×. |
@@ -709,6 +711,7 @@ Manual / agent checks:
 | [`ANALYSIS.md`](./ANALYSIS.md) | Analysis panel: recorded runs, fits, FFT chore, exports ("Simulated — not metrology") |
 | [`adr/0017-field-volume.md`](./adr/0017-field-volume.md) | Field volume: catalog sources, kernels, consumers, probe keys, WGSL-on-CPU golden |
 | [`CIRCUIT.md`](./CIRCUIT.md) | Circuit Lab: teacher links, wiring view, elements, bench ports, energy books, `circuit.*` experiment keys, SPICE, limits ([ADR-0018](./adr/0018-circuit-lab.md)) |
+| [`CHALLENGES.md`](./CHALLENGES.md) | Challenge mode: goals on a bench, predict-then-observe, format, progress, classroom reports |
 | [`EXPERIMENTS.md`](./EXPERIMENTS.md) | Scripted experiments: format, knobs, live vs offline clock, sweeps, tour `run`, reference experiments |
 | [`FLUIDS.md`](./FLUIDS.md) | Fluid and thermal benches: what is solved vs drawn, units and scale, limits (MHD Hartmann profile so far) |
 | [`TIMELINE.md`](./TIMELINE.md) | Pause / step / slow motion, rewind up to 300 s, branch from a past moment; what is not recorded |

@@ -12,7 +12,9 @@ import {
   CHANNEL_REQUEST_TYPES,
   channelAddressedTo,
   errorReply,
+  parseChallengeReport,
   parseLabRequest,
+  type ChallengeReport,
   type LabReply,
   type LabRequest,
   type LabStatus,
@@ -48,6 +50,11 @@ export interface StudentEndpoint {
   tabId: string;
   /** Post this tab's status unasked (on join), so open consoles list it at once. */
   announce(): void;
+  /**
+   * Tell consoles a challenge was solved. Kept, and sent again to a console
+   * that pings later, so one opened after the fact still sees it.
+   */
+  report(report: ChallengeReport): void;
   /** Tell consoles this tab is leaving (pagehide). */
   bye(): void;
   dispose(): void;
@@ -63,6 +70,10 @@ export function createStudentEndpoint(opts: StudentEndpointOptions): StudentEndp
       console.warn('[classroom] reply not sent:', err);
     }
   };
+
+  /** Solved in this tab, latest per challenge, and which consoles have them. */
+  const solved = new Map<string, ChallengeReport>();
+  const told = new Set<string>();
 
   const onMessage = (ev: MessageEvent): void => {
     const data: unknown = ev.data;
@@ -82,6 +93,10 @@ export function createStudentEndpoint(opts: StudentEndpointOptions): StudentEndp
     void handleLabRequest(req, host, 'channel').then((reply) => {
       send({ ...reply, to: [teacher] });
       opts.onHandled?.(req, reply);
+      if (req.type === 'lab:ping' && !told.has(teacher)) {
+        told.add(teacher);
+        for (const r of solved.values()) send({ ...r, to: [teacher] });
+      }
     });
   };
 
@@ -89,6 +104,10 @@ export function createStudentEndpoint(opts: StudentEndpointOptions): StudentEndp
   return {
     tabId,
     announce: () => send({ type: 'lab:ping:result', requestId: null, ok: true, status: host.status() }),
+    report(report) {
+      solved.set(report.challenge, report);
+      send({ ...report });
+    },
     bye: () => send({ type: 'lab:bye' }),
     dispose: () => channel.removeEventListener('message', onMessage)
   };
@@ -102,6 +121,12 @@ export interface RosterEntry {
   lastSeenMs: number;
   /** Last reply (other than a ping) from this student. */
   last: { request: string; ok: boolean; detail: string } | null;
+  /** Challenges this student reported solved, latest per challenge. */
+  challenges: ChallengeReport[];
+}
+
+export interface CollectedChallenge extends ChallengeReport {
+  student: string;
 }
 
 export interface CollectedRun {
@@ -121,6 +146,8 @@ export interface TeacherClient {
   tabId: string;
   roster(): RosterEntry[];
   runs(): CollectedRun[];
+  /** Every report received, kept after a student leaves. */
+  challenges(): CollectedChallenge[];
   /** Broadcast a request (`to` = only these student ids). Returns its requestId. */
   send(type: string, fields?: Record<string, unknown>, to?: string[]): string;
   ping(): string;
@@ -149,13 +176,14 @@ export function createTeacherClient(opts: TeacherClientOptions): TeacherClient {
   const now = opts.now ?? (() => Date.now());
   const roster = new Map<string, RosterEntry>();
   const runs: CollectedRun[] = [];
+  const solved = new Map<string, CollectedChallenge>();
   let seq = 0;
 
   const changed = (): void => opts.onChange?.();
   const entry = (id: string): RosterEntry => {
     let e = roster.get(id);
     if (!e) {
-      e = { id, status: null, lastSeenMs: now(), last: null };
+      e = { id, status: null, lastSeenMs: now(), last: null, challenges: [] };
       roster.set(id, e);
     }
     e.lastSeenMs = now();
@@ -169,6 +197,15 @@ export function createTeacherClient(opts: TeacherClientOptions): TeacherClient {
     if (typeof msg.type !== 'string') return;
     if (msg.type === 'lab:bye') {
       if (roster.delete(msg.from)) changed();
+      return;
+    }
+    if (msg.type === 'lab:challenge') {
+      const report = parseChallengeReport(msg);
+      if (!report) return;
+      const e = entry(msg.from);
+      e.challenges = [...e.challenges.filter((c) => c.challenge !== report.challenge), report];
+      solved.set(`${msg.from} ${report.challenge}`, { ...report, student: msg.from });
+      changed();
       return;
     }
     if (msg.type === 'lab:ping:result') {
@@ -200,6 +237,7 @@ export function createTeacherClient(opts: TeacherClientOptions): TeacherClient {
     tabId,
     roster: () => Array.from(roster.values()).sort((a, b) => a.id.localeCompare(b.id)),
     runs: () => runs.slice(),
+    challenges: () => Array.from(solved.values()),
     send,
     ping: () => send('lab:ping'),
     prune(maxAgeMs) {

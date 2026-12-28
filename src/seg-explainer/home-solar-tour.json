@@ -1,0 +1,86 @@
+{
+  "tourVersion": 1,
+  "id": "home-solar-intro",
+  "title": "Home Solar and Battery Tour",
+  "description": "Guided walkthrough of a rooftop array, a hybrid inverter, an LFP battery, the house and the grid over one compressed day: where each watt goes, and what the energy-balance model leaves out.",
+  "steps": [
+    {
+      "id": "welcome",
+      "durationSec": 8,
+      "view": "home-solar",
+      "cameraOffset": [0, 18, 44],
+      "cameraTargetY": 1.5,
+      "title": "A whole day in two minutes",
+      "body": "A 6 kW array, a hybrid inverter, a 13.5 kWh battery, a house and the grid. A simulated day passes in two minutes, so the sun rises, peaks and sets while you watch. The pipes show which way energy is moving right now.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "sun",
+      "durationSec": 10,
+      "view": "home-solar",
+      "cameraOffset": [-12, 10, 20],
+      "cameraTargetY": 3,
+      "title": "Step 1 — the sun and the panels",
+      "body": "PV power follows the sun's height, the angle it strikes the tilted panels, and the sky. The drive slider sets sky clarity, from overcast to clear. Hot cells give a little less: the model warms them with the light and takes 0.4% off per degree.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "house",
+      "durationSec": 10,
+      "view": "home-solar",
+      "cameraOffset": [0, 10, 14],
+      "cameraTargetY": 1.5,
+      "title": "Step 2 — the house takes what it needs first",
+      "body": "Demand has a base load with morning and evening peaks. The evening peak arrives as the sun is leaving. The House load slider pins the demand at one value; Auto hands it back to the daily profile.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "battery",
+      "durationSec": 11,
+      "view": "home-solar",
+      "cameraOffset": [9, 7, 18],
+      "cameraTargetY": 1,
+      "title": "Step 3 — the battery shifts noon into the evening",
+      "body": "A surplus charges the pack and a shortfall drains it, up to 5 kW, between 10% and 100% state of charge. Charging and discharging each lose a little, so less comes out than went in. The pack voltage stays nearly flat across the middle, which is why voltage is a poor fuel gauge for this chemistry.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": "soc"
+    },
+    {
+      "id": "grid",
+      "durationSec": 10,
+      "view": "home-solar",
+      "cameraOffset": [10, 9, 8],
+      "cameraTargetY": 1.5,
+      "title": "Step 4 — the grid takes the rest",
+      "body": "Whatever the panels and battery cannot settle goes to or comes from the grid. The cap on the pole is green while exporting and red while importing. At every step PV plus grid equals load plus battery: nothing is created or lost on the bus.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    },
+    {
+      "id": "honesty",
+      "durationSec": 10,
+      "view": "home-solar",
+      "cameraOffset": [0, 22, 48],
+      "cameraTargetY": 1.5,
+      "title": "What this model is not",
+      "body": "A clear-sky sun, one flat inverter efficiency and a lumped battery. No clouds passing, no shading, no season, no inverter clipping, no pack temperature and no ageing. It teaches where a day's energy goes; do not size a real system from it.",
+      "highlights": [],
+      "showDiagram": false,
+      "showAnnotations": false,
+      "glossaryTerm": null
+    }
+  ]
+}

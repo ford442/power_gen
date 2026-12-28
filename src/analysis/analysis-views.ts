@@ -215,6 +215,25 @@ function timeModel(main: RecordedRun, ref: RecordedRun | null, sel: ViewSelectio
     strip.yLabel = metas.length === 1 ? unitLabel(metas[0]) : `${metas.map((m) => m.label).join(', ')}${unit ? ` [${unit}]` : ''}`;
   }
 
+  const notes: string[] = keys.length ? [] : ['Pick at least one column.'];
+  const pred = main.prediction;
+  if (pred && keys.includes(pred.key)) {
+    const meta = columnMeta(pred.key);
+    const strip = strips.get(meta.unit)!;
+    const lines: PlotSeries[] = [];
+    for (const [name, v, dashed] of [['Your guess', pred.guess, true], [`Measured ${pred.of}`, pred.measured, false]] as const) {
+      if (!Number.isFinite(v)) continue;
+      lines.push({
+        label: `${name} · ${meta.label}`, short: name, values: al.x.map(() => v * meta.scale),
+        colorSlot: -1, dashed, points: false, meta
+      });
+    }
+    // First, so they are drawn under the trace: a settled run sits on its own line.
+    strip.series.unshift(...lines);
+    const show = (v: number) => (Number.isFinite(v) ? `${fmtNum(v * meta.scale)}${meta.unit ? ` ${meta.unit}` : ''}` : 'not measured');
+    notes.push(`${meta.label}: you guessed ${show(pred.guess)}, the run's ${pred.of} was ${show(pred.measured)}.`);
+  }
+
   const xMeta = columnMeta('t');
   let fit: Fit | null = null;
   let fitText: string | null = null;
@@ -228,8 +247,7 @@ function timeModel(main: RecordedRun, ref: RecordedRun | null, sel: ViewSelectio
   }
   return {
     view: 'time', title: main.title, xLabel: unitLabel(xMeta), xMeta, x: al.x,
-    strips: [...strips.values()], fit, fitText,
-    notes: keys.length ? [] : ['Pick at least one column.'], spectra: []
+    strips: [...strips.values()], fit, fitText, notes, spectra: []
   };
 }
 
@@ -320,7 +338,8 @@ export function defaultSelection(run: RecordedRun): ViewSelection {
   const hint = run.plots?.find((p) => run.columns.includes(p.x) && run.columns.includes(p.y));
   return {
     view: hint ? (hint.x === 't' ? 'time' : 'xy') : 'time',
-    timeKeys: hint && hint.x === 't' ? [hint.y] : data.slice(0, 1),
+    timeKeys: run.prediction && run.columns.includes(run.prediction.key) ? [run.prediction.key]
+      : hint && hint.x === 't' ? [hint.y] : data.slice(0, 1),
     colorSlots: {},
     xKey: hint?.x ?? 't',
     yKey: hint?.y ?? first,

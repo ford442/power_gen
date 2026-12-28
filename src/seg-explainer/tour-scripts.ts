@@ -1,6 +1,6 @@
 /**
  * Every guided-tour script, keyed like `LAB_TOURS`. A lazy chunk: a player
- * fetches it on its first start, so ~70 kB of tour text stays out of the
+ * fetches it on its first start, so ~80 kB of tour text stays out of the
  * entry bundle (#224: new features must not grow it).
  */
 import tourScript from './seg-tour.json';
@@ -19,6 +19,8 @@ import peltierTourScript from './peltier-tour.json';
 import mhdTourScript from './mhd-tour.json';
 import maglevTourScript from './maglev-tour.json';
 import solarTourScript from './solar-tour.json';
+import homeSolarTourScript from './home-solar-tour.json';
+import scooterTourScript from './e-scooter-tour.json';
 import type { LabTourKey, TourScript } from './seg-tour-player';
 
 export const TOUR_SCRIPTS: Record<LabTourKey, TourScript> = {
@@ -37,5 +39,7 @@ export const TOUR_SCRIPTS: Record<LabTourKey, TourScript> = {
   peltierTour: peltierTourScript,
   mhdTour: mhdTourScript,
   maglevTour: maglevTourScript,
-  solarTour: solarTourScript
+  solarTour: solarTourScript,
+  homeSolarTour: homeSolarTourScript,
+  scooterTour: scooterTourScript
 };

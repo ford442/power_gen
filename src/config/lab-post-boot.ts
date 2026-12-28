@@ -4,6 +4,7 @@
  *
  *   - the Experiments button (#224 §3, docs/EXPERIMENTS.md);
  *   - the Circuit button (#256, docs/CIRCUIT.md);
+ *   - the Challenges button (docs/CHALLENGES.md);
  *   - the classroom: student listener on `BroadcastChannel('seg-lab')`, the
  *     `?embed=1` postMessage endpoint and the `?teacher=1` console
  *     (src/embed/, docs/EMBED.md).
@@ -47,6 +48,24 @@ function installCircuitButton(): void {
   row.append(btn);
 }
 
+/** "Challenges" beside Experiments: a goal to meet on a bench (docs/CHALLENGES.md). */
+function installChallengesButton(): void {
+  if (document.getElementById('challengesOpenBtn')) return;
+  const row = document.getElementById('telemetryBenchExportBtn')?.parentElement;
+  if (!row) return;
+  const btn = Object.assign(document.createElement('button'), {
+    type: 'button',
+    id: 'challengesOpenBtn',
+    className: 'ctrl-btn',
+    textContent: 'Challenges',
+    title: 'Set a bench to meet a goal, predicting the result first (simulated, not metrology)',
+    onclick: () => { void withLoadingNotice('the challenges', async () => window.lab?.openChallenges()); }
+  });
+  btn.style.fontSize = '0.7rem';
+  btn.setAttribute('aria-haspopup', 'dialog');
+  row.append(btn);
+}
+
 let started = false;
 
 export async function startLabPostBoot(): Promise<void> {
@@ -54,5 +73,6 @@ export async function startLabPostBoot(): Promise<void> {
   started = true;
   installExperimentsButton();
   installCircuitButton();
+  installChallengesButton();
   await startClassroom();
 }
