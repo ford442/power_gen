@@ -18,12 +18,13 @@
  * camera. Both are checked by `npm run test:camera-gestures`.
  */
 import { createGestureTracker, type GestureIntent, type PointerSample } from './camera-gestures';
-import { ORBIT_RAD_PER_PX, type CameraController, type CameraState } from './camera-controller';
+import {
+  ORBIT_RAD_PER_PX, dollyCamera, takeOverCamera, type CameraController, type CameraState
+} from './camera-controller';
 import { getMergedDeviceConfig } from './devices/device-registry';
 
-/** Pinch clamps: nearer clips into a bench, farther leaves the lab (far plane 200). */
-export const MIN_DISTANCE = 0.5;
-export const MAX_DISTANCE = 150;
+export { MAX_DISTANCE, MIN_DISTANCE, dollyCamera } from './camera-controller';
+
 /** Double-tap pick radius: this fraction of the canvas's short side, at least 40 px. */
 const PICK_RADIUS_FRACTION = 0.12;
 const PICK_RADIUS_MIN_PX = 40;
@@ -36,6 +37,8 @@ export interface FocusPicker {
   canvas: HTMLCanvasElement;
   visualizer: { currentView: string; devicesEnabled?: Record<string, boolean> };
   getViewProjMatrix(): Float32Array;
+  /** Re-frame the current view — the "Reset view" button. */
+  resetView(): void;
 }
 
 export interface TouchInput {
@@ -55,6 +58,7 @@ export function panCamera(cam: CameraState, dx: number, dy: number, viewportPx: 
   // right = forward × worldUp; degenerate when looking straight down.
   const rLen = Math.hypot(f[0], f[2]);
   if (!dist || !rLen || !(viewportPx > 0)) return;
+  takeOverCamera(cam);
   const right = [-f[2] / rLen, 0, f[0] / rLen];
   const fn = [f[0] / dist, f[1] / dist, f[2] / dist];
   const up = [
@@ -68,17 +72,6 @@ export function panCamera(cam: CameraState, dx: number, dy: number, viewportPx: 
     p[i] += d;
     t[i] += d;
   }
-}
-
-/** Scale the eye–target distance (pinch), clamped to [MIN_DISTANCE, MAX_DISTANCE]. */
-export function dollyCamera(cam: CameraState, scale: number): void {
-  const p = cam.position;
-  const t = cam.target;
-  const d = [p[0] - t[0], p[1] - t[1], p[2] - t[2]];
-  const len = Math.hypot(d[0], d[1], d[2]);
-  if (!len || !(scale > 0) || !Number.isFinite(scale)) return;
-  const k = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, len * scale)) / len;
-  for (let i = 0; i < 3; i++) p[i] = t[i] + d[i] * k;
 }
 
 /**

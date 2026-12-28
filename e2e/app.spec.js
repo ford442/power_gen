@@ -2967,3 +2967,45 @@ test.describe('IR view (?thermal=1)', () => {
     expect(await page.evaluate(() => !!(/** @type {any} */ (window.multiVisualizer).thermalView))).toBe(false);
   });
 });
+
+test.describe('camera', () => {
+  test('dragging the focused SEG keeps the camera distance; Reset view re-frames it', async ({ page }) => {
+    const { pageErrors } = trackPageErrors(page);
+    await gotoWebGL2(page);
+    const read = () => page.evaluate(() => {
+      const c = window.multiVisualizer.camera.camera;
+      return {
+        busy: c.transitionActive,
+        position: [...c.position],
+        target: [...c.target],
+        distance: Math.hypot(...c.position.map((v, i) => v - c.target[i]))
+      };
+    });
+    const settled = () => waitForEval(page,
+      () => window.multiVisualizer.camera.camera.transitionActive === false, { timeout: 60_000 });
+
+    await page.evaluate(() => window.setMode('seg'));
+    await settled();
+    const framed = await read();
+    expect(framed.target[2]).toBeCloseTo(-8, 6);
+
+    const box = await page.locator('#gpuCanvas').boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 20; i++) await page.mouse.move(x + i * 6, y + i * 2);
+    await page.mouse.up();
+
+    const dragged = await read();
+    expect(Math.abs(dragged.position[0] - framed.position[0])).toBeGreaterThan(1);
+    expect(dragged.distance).toBeCloseTo(framed.distance, 6);
+    expect(dragged.target).toEqual(framed.target);
+
+    await page.locator('#resetViewBtn').click();
+    await settled();
+    const reset = await read();
+    reset.position.forEach((v, i) => expect(v).toBeCloseTo(framed.position[i], 6));
+    expect(pageErrors, `uncaught errors: ${pageErrors.join('; ')}`).toEqual([]);
+  });
+});

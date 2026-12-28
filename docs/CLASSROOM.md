@@ -115,7 +115,7 @@ or browser-zooms under a finger; every pointer is captured on `pointerdown`
 
 | Gesture | Camera |
 |---------|--------|
-| One-finger drag | Orbit — the same `orbit()` call and 0.01 rad/px as a mouse drag (see the known issue below) |
+| One-finger drag | Orbit — the same `orbit()` call and 0.01 rad/px as a mouse drag |
 | Two-finger drag | Pan: eye and target slide together; the scene follows the fingers (one px ≈ one px of world at the target) |
 | Pinch | Dolly: eye–target distance × the finger-span ratio, clamped to 0.5–150 units |
 | Double-tap, overview | Focus the device whose origin is nearest the tap (within 12 % of the canvas's short side, min 40 px); empty space re-frames the overview |
@@ -130,14 +130,13 @@ overview for the nearest centre to be the bench under the finger. Taps are
 ≤ 300 ms and ≤ 10 px; the second must follow within 350 ms and 32 px. A third
 finger is ignored; lifting one of two fingers hands back to orbit without a jump.
 
-**Known issue — pre-existing, mouse too.** `CameraController.orbit()` pivots about
-the world origin rather than `camera.target`, and uses the eye's *horizontal*
-radius as the sphere radius, so every drag step pulls the eye toward the origin
-(from the overview pose, about six steps put it inside the bench). Touch calls
-the same function so a finger and a mouse stay identical; double-tap empty space
-(or a view key) re-frames. The fix — orbit about `camera.target` with the full
-3-D eye–target radius — is one function, left out here because it changes mouse
-behaviour.
+**Mouse, keys and fingers share one camera.** `orbit()` pivots about
+`camera.target` at a constant eye–target distance, and wheel, `+` / `−` and
+pinch all stop at 0.5–150 units. Input during a focus transition (tour steps
+included) takes the eye: the transition only carries the target, and the eye
+with it, the rest of the way, so the bench still ends up centred. **⌖ Reset
+view** re-frames the current bench or the overview (hidden in `?embed=1`).
+`npm run test:camera` checks all of it.
 
 The touch code is a lazy chunk: desktop mouse boots never fetch it; devices with
 `navigator.maxTouchPoints > 0` prefetch it at boot, and any touch that arrives
@@ -188,6 +187,7 @@ WebCodecs / muxers are out of scope.
 | Command | Covers |
 |---------|--------|
 | `npm run test:classroom` | Precache list + plugin (core / optional tiers), the generated worker in a sandbox (atomic core install, optional best-effort, fill-on-miss, cache modes, activate / skip-waiting), icons + manifest, recorder helpers, lazy-chunk structure |
+| `npm run test:camera` | Orbit about the target, theta and zoom limits, input during a focus transition, reset view |
 | `npm run test:camera-gestures` | Gesture tracker, pan / dolly, double-tap pick, touch router, mouse path unchanged |
 | `npm run test:e2e` (`e2e/classroom.spec.js`) | Touch double-tap focus ↔ overview, orbit, pinch, pan; `recordBench(2)`; Record control at 390 px + download; with `?audio=1` started by a gesture, the 10 s preset saves a file whose container declares an audio track (`A_OPUS` / `A_VORBIS`) and the control says "with audio" |
 | `npm run test:e2e:offline` (`e2e/*.preview.js`, `playwright.preview.config.js`) | Against `vite preview` of a fresh build: precache = list, installability, offline reload boots WebGL2; a redeploy waits behind the toast until Reload; and the failure cases of `e2e/edge-cases.preview.js` (a failed optional asset does not fail the install, an open tab survives a redeploy — [`PERFORMANCE.md`](./PERFORMANCE.md#edge-cases)). CI: `validate.yml` e2e job |
