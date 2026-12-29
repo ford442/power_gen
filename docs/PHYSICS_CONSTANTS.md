@@ -105,6 +105,29 @@ native side emits a case with no JS plant wired up, and when a native key
 is not in the catalog's `telemetryKeys` — so a 15th plant cannot land
 without a golden.
 
+### SEG drive law
+
+The SEG rotor is one normalised speed `w` (`segOmega`; 1 = 3000 rpm at the
+inner ring), stepped by the same law in `src/physics/seg-roller-plant.ts` and
+`cpp/src/plant/seg_rotor.cpp`:
+
+```
+dw/dt = (drive · field − drag(w)) / (heft · timeScaleS)
+drag(w) = eddyK · w / (1 + w / eddySpeedArm) + viscK · w
+field   = fieldBase + fieldSpan · excitation
+```
+
+The numbers are `segDrive` in `physics/constants.json`. They are assumed and
+tuned so that full drive at full field settles at `w = 1`; `heft` is derived
+from `segLayers`. The drag factor is taken at the old speed and applied to the
+new one, so at drive 0 a step can only lose speed.
+
+`segOperator.physics` is the only SEG state. With `?wasmPhysics=1` and the SEG
+in focus (or the overview), `segWasm.stepSeg` writes it into the C++ `SegState`,
+steps, and reads it back; the JS law does not run as well. Any other focus steps
+the SEG in JS. `scripts/tests/seg-plant.test.mjs` compares both and checks that
+nothing gains speed without drive.
+
 ### Adding a plant
 
 1. Put its numbers in a `physics/constants.json` block and emit them from

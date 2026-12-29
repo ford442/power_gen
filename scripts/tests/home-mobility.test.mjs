@@ -336,7 +336,7 @@ describe('off is off', () => {
   });
 
   it('keeps the C++ plant-state layout: the link has no C++ fields', () => {
-    assert.equal(X.PLANT_STATE_LAYOUT_HASH, 0x1f64c602);
+    assert.equal(X.PLANT_STATE_LAYOUT_HASH, 0x78ea5167);
     for (const id of ['home-solar', 'e-scooter']) assert.equal(X.DEVICE_STATE_LAYOUT[id].wasmMode ?? null, null);
   });
 });

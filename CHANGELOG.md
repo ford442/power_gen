@@ -26,6 +26,7 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 - The SEG tour ends on "What this model is not", like the other bench tours.
 
 ### Fixes
+- With `?wasmPhysics=1` the SEG spins up and coasts down exactly as it does without it. The C++ plant sped its rollers up on its own, without drive, and only a fifth of the TypeScript plant's speed reached the picture. Both now step one shared law.
 - The SEG shows its three concentric stator rings with 10, 25 and 35 upright rollers around them, in both renderers. WebGPU shrank every part of the bench to a roller's size, and WebGL2 drew rings and rollers at fixed sizes of its own. Shaft, plates, frame, cage and CAD housing are at full size too, the top plate is an open rim, and the camera looks down on the rings.
 - The SEG glossary, tour and labels no longer call the stators copper windings, or neodymium metal NdFeB. The SEG's spin-up inertia uses the same layer table as the picture, so it spins up about 5 % faster.
 - Metal parts on WebGPU are no longer nearly black, and the CAD props of every bench are drawn right side out.

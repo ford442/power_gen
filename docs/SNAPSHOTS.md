@@ -40,7 +40,7 @@ Pure helpers (`src/session/plant-snapshot.ts`, Node-testable):
 {
   "format": "seg-plant-snapshot",
   "version": 1,
-  "plantStateVersion": 2,           // PLANT_STATE_VERSION of the writer; absent in old files = 1
+  "plantStateVersion": 3,           // PLANT_STATE_VERSION of the writer; absent in old files = 1
   "layoutHash": 562042932,          // PLANT_STATE_LAYOUT_HASH (0x21801834) of the writer
   "catalogHash": "81caf605beca",    // sha256(physics/devices.json)[:12], informational
   "backend": "js",                  // js | wasm | wasm-worker — who stepped the focus plant
@@ -96,6 +96,7 @@ a warning; nothing is migrated backwards.
 |---------|--------|-----------------------------------|
 | 1 | Original (#224) | — |
 | 2 | `peltier` became a current-driven cooler with a resolved leg (ADR-0021) | The two plate temperatures are kept. The cold block takes the cold plate's temperature, the sink the hot plate's, the 24 leg cells the straight line between them. The generator-era voltage / current / power / COP are zeroed; the next step recomputes them. A saved C++ vector for that bench is dropped and the migrated keys are cross-loaded instead. |
+| 3 | The C++ `seg` plant became the TypeScript plant's single rotor; its 66 separate rollers are gone (#306) | The speed, corona and field are kept. The pickup load starts at 100 Ω until the operator's own setting reaches the plant. A saved C++ vector for the SEG is dropped and the keys are cross-loaded instead. |
 
 ## Where the layout comes from
 

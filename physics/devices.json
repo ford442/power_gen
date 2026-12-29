@@ -1,7 +1,7 @@
 {
   "$comment": "Device identity catalog — shaderMode (WGSL/uniforms) and wasmMode (C++ SimMode) are independent namespaces. Do not assume they are equal. Never reuse a retired shaderMode. Edit this file and run npm run codegen:catalog.",
-  "plantStateVersion": 2,
-  "plantStateVersionNotes": "Bump by hand when a saved plant state changes meaning (the layout hash already covers shape), and add a migration to src/session/plant-snapshot-migrate.ts. 1: original (#224). 2: peltier became a current-driven cooler with a resolved leg - snapshots from 1 carry only its two plate temperatures.",
+  "plantStateVersion": 3,
+  "plantStateVersionNotes": "Bump by hand when a saved plant state changes meaning (the layout hash already covers shape), and add a migration to src/session/plant-snapshot-migrate.ts. 1: original (#224). 2: peltier became a current-driven cooler with a resolved leg - snapshots from 1 carry only its two plate temperatures. 3: the C++ seg plant became the TypeScript one's single rotor - its 66 separate rollers are gone.",
   "reservedWasmModes": [],
   "reservedShaderModes": [11],
   "devices": [
@@ -13,7 +13,7 @@
       "shaderMode": 0,
       "wasmMode": 0,
       "telemetryKeys": ["rpm", "omega", "corona", "voltage", "current", "power", "fieldSim", "energyDensity"],
-      "fidelity": "WASM RK4 (full plant)",
+      "fidelity": "One rotor drive / drag law, TS = C++",
       "fieldSources": {
         "unitM": 0.5,
         "bounds": [[-3.8, -1.6, -3.8], [3.8, 1.6, 3.8]],
@@ -24,17 +24,17 @@
         ]
       },
       "state": {
-        "plant": null,
+        "plant": "_seg",
         "fields": [
-          { "key": "segOmega", "cpp": null },
-          { "key": "corona", "cpp": null },
-          { "key": "energyLevel", "cpp": null },
-          { "key": "magneticFieldStrength", "cpp": null },
-          { "cpp": "@_rollers[].omega", "count": 66 },
-          { "cpp": "@_rollers[].angle", "count": 66 },
+          { "key": "segOmega", "cpp": "omega" },
+          { "key": "corona", "cpp": "corona" },
+          { "key": "energyLevel", "cpp": "energyLevel" },
+          { "key": "magneticFieldStrength", "cpp": "excitation" },
+          { "key": "segLoadOhm", "cpp": "loadOhm" },
+          { "cpp": "phase" },
           { "cpp": "@_ringLoadTorques[]", "count": 3 }
         ],
-        "$linkComment": "segPhase: the roller phase every SEG view draws from (src/seg-kinematics.ts), integrated by LabSession from segOmega on the sim clock. TS-only, so it lives here and stays out of the C++ layout hash.",
+        "$linkComment": "segPhase: the roller phase every SEG view draws from (src/seg-kinematics.ts), integrated by LabSession from segOmega on the sim clock. The C++ plant keeps a phase of its own for a headless run; the session overwrites it before every step and never reads it back, so the two are separate rows.",
         "linkFields": [
           { "key": "segPhase" }
         ]

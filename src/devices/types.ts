@@ -586,6 +586,9 @@ export interface DevicePlugin {
   /** Skip JS plant when WASM owns physics this frame. */
   wasmSkipsJsPhysics?: boolean;
 
+  /** Write this frame's plant state instead of stepping a JS plant (SEG: the operator owns it). */
+  mirrorPlant?: (state: DevicePhysicsState) => void;
+
   /** Sync instance fields after stepDevicePhysics (battery gauge, mesh hot-update, …). */
   syncAfterPhysics?: (instance: DeviceInstanceLike, ctx: DeviceUpdateContext) => void;
 

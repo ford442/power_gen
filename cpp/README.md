@@ -131,7 +131,7 @@ over exactly that schedule and diffs all 120 keys (every shared-integrator plant
 for the ε and what a failure means. The native run is authoritative for
 drive / frames / dt, so a case is added here, not in the Node script.
 
-Plant modes (SimMode enum): `0=SEG` RK4 rollers, `1=Heron` Bernoulli /
+Plant modes (SimMode enum): `0=SEG` rotor drive / drag law, `1=Heron` Bernoulli /
 Swamee–Jain, `2=Kelvin` capacitive + spark, `3=Solar` battery SOC,
 `4=Peltier` thermoelectric cooler with a resolved 1-D leg (24 cells + 4 end nodes, ros23; Thomson term optional, off by default),
 `5=MHD` Hartmann-style channel flow with Lorentz braking and induced load
@@ -511,7 +511,8 @@ cpp/
       thomson_plant.h/.cpp  ← ThomsonState + ThomsonPlant (jumping ring, dopri5)
       fdtd_tmz.h/.cpp       ← FdtdTmzGrid: 2D TM_z FDTD CPU kernel (SoA, SIMD)
       energy_network.h/.cpp ← lab energy bus structs (ADR-0004 Phase B)
-      seg_plant.cpp         ← magnetic-field utilities + SEG roller RK4
+      seg_plant.cpp         ← magnetic-field utilities, SEG roller export
+      seg_rotor.cpp         ← SEG rotor drive / drag law
       chores_reduce.cpp     ← GPU-chores CPU reduce fallback
       particles.cpp         ← mode-aware particle seed/step + accessors
       plant_state.cpp       ← compiles generated/plant-state-impl.h (plantSave / plantLoad)
@@ -604,7 +605,7 @@ Recent non-breaking expansions (SEGSimulator API and all prior bindings preserve
   unregistered `std::vector<SimParticle>` and could never be called; it was removed
   in 1.5.0 (`SEGSim.getParticles()` in TS loops `getParticle`).
 - **Multi-mode plants**: `setMode(0..11)` / `getMode()` (see `wasmMode` in
-  `physics/devices.json`). 0 = SEG (full RK4 roller path), 1 = Heron (Bernoulli /
+  `physics/devices.json`). 0 = SEG (rotor drive / drag law, `plant/seg_rotor.h`), 1 = Heron (Bernoulli /
   Swamee–Jain), 2 = Kelvin (capacitive + spark), 3 = Solar (battery SOC),
   4 = Peltier (cooler, resolved 1-D leg), 5 = MHD (Hartmann channel),
   6 = Magnetic Levitation (Quanta gap ODE), 7 = Homopolar Generator (Faraday
@@ -616,7 +617,13 @@ Recent non-breaking expansions (SEGSimulator API and all prior bindings preserve
   the Halbach field visualizer stay JS-only (`wasmMode: null`) — no C++ plant.
 - **Per-ring load torque**: `setRingLoadTorque(ring, t)`, `setRingLoadTorques(t0, t1, t2)`,
   and `stepWithPerRingTorques(dt)`. The original `step(dt, loadTorque)` continues
-  to broadcast its value to all rings (identical prior behaviour).
+  to broadcast its value to all rings. A load is a share of the full drive
+  torque and only brakes: the rings share one speed, which feels their mean.
+  The app passes 0.
+- **SEG state**: `getSegStatePtr()` / `getSegStateFloatCount()` are a view of
+  `SegState`; `SEGSim.stepSeg` writes the app's SEG state there, steps, and
+  reads it back. `setSegExcitation` / `setSegLoadOhm` set the two knobs of a
+  headless run.
 
 Thin JS wrappers live in `src/wasm/seg-physics-bridge.ts` and `src/wasm/sim.ts`
 so the debug panel and future consumers can call the new functionality directly.

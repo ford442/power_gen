@@ -169,7 +169,7 @@ export interface SimCoreExports {
   seg_getTime(self: number): number;
   seg_sampleBField(self: number, worldPos_x: number, worldPos_y: number, worldPos_z: number): number;
   seg_rollerWorldPos(self: number, i: number): number;
-  seg_estimatePower(self: number, loadTorque: number): number;
+  seg_estimatePower(self: number): number;
   seg_magneticEnergyDensity(self: number): number;
   seg_getParticle(self: number, i: number): number;
   seg_setRingLoadTorque(self: number, ring: number, torque: number): void;
@@ -272,6 +272,10 @@ export interface SimCoreExports {
   seg_getNetworkDevicePower(self: number, mode: number): number;
   seg_getParticleBufferPtr(self: number): number;
   seg_getParticleFloatCount(self: number): number;
+  seg_setSegExcitation(self: number, excitation: number): void;
+  seg_setSegLoadOhm(self: number, ohm: number): void;
+  seg_getSegStatePtr(self: number): number;
+  seg_getSegStateFloatCount(self: number): number;
   seg_getRollerStatePtr(self: number): number;
   seg_getRollerStateFloatCount(self: number): number;
   seg_packRollerState(self: number): void;
@@ -418,6 +422,8 @@ export const SIM_CORE_ABI_EXPORTS: readonly string[] = [
   'seg_getRollerStateFloatCount',
   'seg_getRollerStatePtr',
   'seg_getScratchPtr',
+  'seg_getSegStateFloatCount',
+  'seg_getSegStatePtr',
   'seg_getSolarBattery',
   'seg_getTime',
   'seg_getTransformerFluxN',
@@ -457,6 +463,8 @@ export const SIM_CORE_ABI_EXPORTS: readonly string[] = [
   'seg_setPeltierPolarity',
   'seg_setRingLoadTorque',
   'seg_setRingLoadTorques',
+  'seg_setSegExcitation',
+  'seg_setSegLoadOhm',
   'seg_setTransformerLeakage',
   'seg_step',
   'seg_stepParticles',
@@ -666,7 +674,7 @@ export interface SEGSimulatorInstance {
   getTime(): number;
   sampleBField(worldPos: Vec3): Vec3;
   rollerWorldPos(i: number): Vec3;
-  estimatePower(loadTorque: number): number;
+  estimatePower(): number;
   magneticEnergyDensity(): number;
   getParticle(i: number): SimParticle;
   setRingLoadTorque(ring: number, torque: number): void;
@@ -769,6 +777,10 @@ export interface SEGSimulatorInstance {
   getNetworkDevicePower(mode: number): EnergyNetworkDevicePower;
   getParticleBufferPtr(): number;
   getParticleFloatCount(): number;
+  setSegExcitation(excitation: number): void;
+  setSegLoadOhm(ohm: number): void;
+  getSegStatePtr(): number;
+  getSegStateFloatCount(): number;
   getRollerStatePtr(): number;
   getRollerStateFloatCount(): number;
   packRollerState(): void;
@@ -1210,8 +1222,8 @@ export function bindSimCore(ex: SimCoreExports): SimCoreModule {
     rollerWorldPos(i: number): Vec3 {
       return readVec3(ex.seg_rollerWorldPos(this.ptr, i));
     }
-    estimatePower(loadTorque: number): number {
-      return ex.seg_estimatePower(this.ptr, loadTorque);
+    estimatePower(): number {
+      return ex.seg_estimatePower(this.ptr);
     }
     magneticEnergyDensity(): number {
       return ex.seg_magneticEnergyDensity(this.ptr);
@@ -1520,6 +1532,18 @@ export function bindSimCore(ex: SimCoreExports): SimCoreModule {
     }
     getParticleFloatCount(): number {
       return ex.seg_getParticleFloatCount(this.ptr);
+    }
+    setSegExcitation(excitation: number): void {
+      ex.seg_setSegExcitation(this.ptr, excitation);
+    }
+    setSegLoadOhm(ohm: number): void {
+      ex.seg_setSegLoadOhm(this.ptr, ohm);
+    }
+    getSegStatePtr(): number {
+      return ex.seg_getSegStatePtr(this.ptr) >>> 0;
+    }
+    getSegStateFloatCount(): number {
+      return ex.seg_getSegStateFloatCount(this.ptr);
     }
     getRollerStatePtr(): number {
       return ex.seg_getRollerStatePtr(this.ptr) >>> 0;

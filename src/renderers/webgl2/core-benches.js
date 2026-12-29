@@ -44,10 +44,7 @@ export const CORE_BENCHES = {
   seg: {
     // The operator owns SEG's plant; the bench mirrors it.
     stepPlant(_viz, device) {
-      device.physics.segOmega = segOperator.physics.segOmega;
-      device.physics.corona = segOperator.physics.corona;
-      device.physics.magneticFieldStrength = segOperator.magneticFieldStrength;
-      device.physics.energyLevel = segOperator.physics.segOmega;
+      segOperator.mirrorTo(device.physics);
       return true;
     },
     drawAtAnyLod: true,

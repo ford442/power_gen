@@ -11,6 +11,7 @@ import {
   getHeronLayout,
   HERON_LAYOUT_PRESETS
 } from '../../heron-layout';
+import { stepSegPlant } from '../../physics/seg-roller-plant';
 import type { HomeMobilityPhysicsExtension } from './home-mobility-state';
 
 /** Heron layout fields used by the hydraulic step. */
@@ -80,10 +81,11 @@ export interface BaseDevicePhysicsState {
   /** The share the plant was charged with on its last step: `kelvinCollectionEff`, or 1 while not measured. */
   kelvinLandedShare: number;
   batteryCharge: number;
-  rollerHeft: number;
   solarN2: number;
   energyLevel: number;
   magneticFieldStrength: number;
+  /** SEG pickup load resistor, ohm (the operator's load slider). */
+  segLoadOhm: number;
 }
 
 /** Quanta maglev plugin extension fields. */
@@ -468,11 +470,6 @@ export function createDevicePhysicsState(
   deviceId: string,
   opts: CreateDevicePhysicsOpts = {}
 ): DevicePhysicsState {
-  const roller = ValidatedConstants.computeRollerInertia();
-  const rhoCu = 8960;
-  const R = ValidatedConstants.SEG_CONFIG.rollerRadius;
-  const h = ValidatedConstants.SEG_CONFIG.rollerHeight;
-  const inertiaSolidCu = 0.5 * Math.PI * rhoCu * h * R * R * R * R;
   const gap = 0.02;
 
   const heronLayout = deviceId === 'heron'
@@ -501,10 +498,10 @@ export function createDevicePhysicsState(
     kelvinVoltageN: 0,
     kelvinLandedShare: 1,
     batteryCharge: deviceId === 'solar' ? 0.5 : 0.5,
-    rollerHeft: roller.inertia / inertiaSolidCu,
     solarN2: ValidatedConstants.SILICON_REFRACTIVE_INDEX,
     energyLevel: 0,
-    magneticFieldStrength: 0.5
+    magneticFieldStrength: 0.5,
+    segLoadOhm: 100
   };
   return extendPhysicsState(deviceId, base) as DevicePhysicsState;
 }
@@ -576,19 +573,8 @@ export function stepDevicePhysics(
   if (state._circuitOwned) return;
   if (stepPluginPhysics(state, dt, drive, opts)) return;
 
-  const field = 0.4 + 0.6 * state.magneticFieldStrength;
-
   if (state.deviceId === 'seg') {
-    const tauDrive = drive * field;
-    const w = state.segOmega;
-    const wArm = 2.5;
-    const eddyK = 1.33;
-    const visc = 0.05;
-    const tScale = 2.5;
-    const tauEddy = eddyK * w / (1 + w / wArm) + visc * w;
-    state.segOmega = Math.max(0, w + (tauDrive - tauEddy) / (state.rollerHeft * tScale) * dt);
-    state.corona = Math.max(0, Math.min(1, (state.segOmega - 0.6) / 0.4)) * field;
-    state.energyLevel = state.segOmega;
+    stepSegPlant(state, dt, drive);
   } else if (state.deviceId === 'heron') {
     const layout = opts.heronLayout || getHeronLayout(state.heronLayoutId);
     state.heronHeadMax = layout.headMaxM;

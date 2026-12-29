@@ -4,6 +4,7 @@
 
 import { loadSimCore, getSimCore } from './index';
 import type { SEGSimulatorInstance, SimCoreModule, Vec3, SimParticle } from './types';
+import { SEG_STATE_FLOATS, readSegState, stepSegPlant, writeSegState, type SegPlantState } from '../physics/seg-roller-plant';
 import { WASM_MODE_BY_ID, WASM_DEVICE_IDS } from '../../generated/device-catalog';
 
 export interface SEGNetworkSummary {
@@ -113,7 +114,7 @@ export class SEGSim {
       return {
         omega: this._sim.getOmega(),
         rpm: this._sim.getRPM(),
-        powerW: this._sim.estimatePower(loadTorque),
+        powerW: this._sim.estimatePower(),
         energyDensityJm3: this._sim.magneticEnergyDensity(),
         simTimeS: this._simTimeS,
         energyLevel: this._sim.getEnergyLevel?.() ?? 0,
@@ -122,6 +123,42 @@ export class SEGSim {
     }
     this._simTimeS += dt;
     return { omega: 0, rpm: 0, powerW: 0, energyDensityJm3: 0, simTimeS: this._simTimeS };
+  }
+
+  /** Pickup and drive inputs of the SEG plant for a headless run (the app sends them with {@link stepSeg}). */
+  setSegInputs(excitation: number, loadOhm: number): void {
+    this._sim?.setSegExcitation?.(excitation);
+    this._sim?.setSegLoadOhm?.(loadOhm);
+  }
+
+  /** `SegState` in the WASM heap, or null on a binary without it. */
+  private segStateView(): Float32Array | null {
+    const ptr = Number(this._sim?.getSegStatePtr?.() ?? 0) >> 2;
+    this._refreshHeap();
+    // Another float count is another build's plant: do not write into it.
+    if (!ptr || !this._heapF32 || this._sim!.getSegStateFloatCount() !== SEG_STATE_FLOATS) return null;
+    return this._heapF32.subarray(ptr, ptr + SEG_STATE_FLOATS);
+  }
+
+  /** Step the C++ SEG plant from `physics` and write the result back; false when it cannot. */
+  stepSeg(physics: SegPlantState, dt: number, drive: number): boolean {
+    const before = this.segStateView();
+    if (!before || !this._sim) return false;
+    writeSegState(physics, before);
+    this._sim.setDrive(drive);
+    this._sim.step(dt, 0);
+    this._simTimeS += dt;
+    readSegState(physics, this.segStateView()!);
+    return true;
+  }
+
+  /** Mean roller orbit rate, rad/s. */
+  meanRollerOmega(): number {
+    const rollers = this.getRollerStateFloatView();
+    const n = rollers ? rollers.length / 4 : 0;
+    let s = 0;
+    for (let i = 0; i < n; i++) s += rollers![i * 4 + 1];
+    return n ? s / n : 0;
   }
 
   seedParticles(count: number): void {
@@ -137,7 +174,7 @@ export class SEGSim {
     return this._sim.sampleBField({ x, y, z });
   }
 
-  async benchmark(steps = 1000, loadTorque = 0.01): Promise<SEGBenchmarkResult> {
+  async benchmark(steps = 1000, loadTorque = 0): Promise<SEGBenchmarkResult> {
     const dt = 1 / 60;
     const t0 = performance.now();
     let finalOmega = 0;
@@ -162,17 +199,11 @@ export class SEGSim {
    */
   async benchmarkJsVsWasm(steps = 2000): Promise<JsVsWasmBenchmark> {
     const dt = 1 / 60;
-    // JS micro-benchmark mirroring device-physics SEG step
-    let w = 0;
+    const js: SegPlantState = {
+      segOmega: 0, segPhase: 0, corona: 0, energyLevel: 0, magneticFieldStrength: 0.5, segLoadOhm: 100
+    };
     const tJs0 = performance.now();
-    for (let i = 0; i < steps; i++) {
-      const drive = 0.5;
-      const field = 0.7;
-      const tauDrive = drive * field;
-      const wArm = 2.5, eddyK = 1.33, visc = 0.05, tScale = 2.5, heft = 1.0;
-      const tauEddy = eddyK * w / (1 + w / wArm) + visc * w;
-      w = Math.max(0, w + (tauDrive - tauEddy) / (heft * tScale) * dt);
-    }
+    for (let i = 0; i < steps; i++) stepSegPlant(js, dt, 0.5);
     const jsMs = performance.now() - tJs0;
     const jsStepsPerSecond = steps / (jsMs / 1000);
 
@@ -181,7 +212,7 @@ export class SEGSim {
       this.setMode(0);
       const tW0 = performance.now();
       for (let i = 0; i < steps; i++) {
-        this.step(dt, 0.01);
+        this.step(dt, 0);
       }
       const wasmMs = performance.now() - tW0;
       wasmStepsPerSecond = steps / (wasmMs / 1000);
@@ -217,7 +248,7 @@ export class SEGSim {
       return {
         omega: this._sim.getOmega(),
         rpm: this._sim.getRPM(),
-        powerW: this._sim.estimatePower(0),
+        powerW: this._sim.estimatePower(),
         energyDensityJm3: this._sim.magneticEnergyDensity(),
         simTimeS: this._simTimeS,
         energyLevel: this._sim.getEnergyLevel?.() ?? 0,

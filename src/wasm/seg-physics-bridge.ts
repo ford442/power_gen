@@ -17,6 +17,7 @@ import {
 import type { SEGSimulatorInstance } from './types';
 import { wasmModeForDevice } from '../../generated/device-catalog';
 import { labConfig, persistLabConfig } from '../config/lab-config';
+import type { SegPlantState } from '../physics/seg-roller-plant';
 
 let _instance: SEGSim | null = null;
 let _enabled = false;
@@ -59,6 +60,8 @@ export interface SegWasmBridge {
   getVersion(): Promise<string>;
 
   step(dt: number, loadTorque?: number, drive?: number): SegWasmStepResult | SEGStepResult;
+  /** Step `physics` with the C++ SEG plant, in place; false when it is off or has no such entry. */
+  stepSeg(physics: SegPlantState, dt: number, drive: number): boolean;
   getRollerState(loadTorque?: number): Promise<SegWasmStepResult | SEGStepResult>;
   runBenchmark(steps?: number, loadTorque?: number): Promise<SEGBenchmarkResult>;
   runJsVsWasmBenchmark(steps?: number): Promise<JsVsWasmBenchmark>;
@@ -157,29 +160,27 @@ export const segWasm: SegWasmBridge = {
    * Step plant for current mode. Uses setDrive + step.
    * Updates zero-copy roller metric when in SEG mode.
    */
-  step(dt: number, loadTorque = 0.01, drive = 0.5) {
+  step(dt: number, loadTorque = 0, drive = 0.5) {
     if (!this.enabled || !_instance) {
       return idleStep();
     }
     _instance.setDrive?.(drive);
     const res = _instance.step(dt, loadTorque);
-    const rollers = _instance.getRollerStateFloatView?.();
-    if (rollers && rollers.length >= 4) {
-      let s = 0;
-      const n = rollers.length / 4;
-      for (let i = 0; i < n; i++) s += Math.abs(rollers[i * 4 + 1]);
-      _lastRollerMeanOmega = s / n;
-    } else {
-      _lastRollerMeanOmega = Math.abs(res.omega || 0);
-    }
+    _lastRollerMeanOmega = _instance.meanRollerOmega();
     return { ...res, wasm: true, meanOmega: _lastRollerMeanOmega };
   },
 
-  async getRollerState(loadTorque = 0.01) {
+  stepSeg(physics: SegPlantState, dt: number, drive: number) {
+    if (!this.enabled || !_instance?.stepSeg(physics, dt, drive)) return false;
+    _lastRollerMeanOmega = _instance.meanRollerOmega();
+    return true;
+  },
+
+  async getRollerState(loadTorque = 0) {
     return this.step(1 / 60, loadTorque, 0.5);
   },
 
-  async runBenchmark(steps = 2000, loadTorque = 0.01) {
+  async runBenchmark(steps = 2000, loadTorque = 0) {
     if (!this.enabled || !_instance) {
       return {
         stepsPerSecond: 0,

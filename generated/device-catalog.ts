@@ -56,7 +56,7 @@ export const DEVICE_CATALOG = [
       "fieldSim": { label: "B_sim", unit: "T", digits: 3 },
       "energyDensity": { label: "u_E", unit: "J/m³", digits: 1 },
     } as Record<string, TelemetryFieldMeta>,
-    fidelity: "WASM RK4 (full plant)",
+    fidelity: "One rotor drive / drag law, TS = C++",
   },
   {
     id: 'heron',

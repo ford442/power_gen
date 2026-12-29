@@ -462,6 +462,8 @@ export function parsePlantSnapshot(input: unknown): { snapshot: PlantSnapshot | 
     // The C++ vector of an older meaning cannot be loaded even if its layout
     // happened to match: the migrated keys are cross-loaded instead.
     const migrated = migratePlantState(devices, stateVersion, warnings);
+    // The operator carries the SEG plant a second time.
+    if (operator) migratePlantState({ seg: operator.physics }, stateVersion);
     if (wasm && migrated.includes(deviceIdForWasmMode(wasm.mode) ?? '')) wasm = undefined;
   }
   const snapshot: PlantSnapshot = {

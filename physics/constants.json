@@ -346,6 +346,22 @@
       "legacy": { "rollerCounts": [8, 12, 16], "worldScale": 1.0 }
     }
   },
+  "segDrive": {
+    "comment": "The SEG drive / drag law both plants step (src/physics/seg-roller-plant.ts, cpp/src/plant/seg_rotor.h; ADR-0002). Speed w is normalised: 1 = omegaRefRpm at the inner ring. dw/dt = (drive*field - drag(w)) / (heft*timeScaleS), field = fieldBase + fieldSpan*excitation, drag(w) = eddyK*w/(1 + w/eddySpeedArm) + viscK*w. ASSUMED: every number here is tuned so full drive at full field settles at w = 1; none is measured on a machine. heft (the layered roller's inertia over a solid copper one's) is derived from segLayers by the codegen. substepS is the longest step either plant takes. phaseRate: drawn roller phase, rad/s at w = 1 (src/seg-kinematics.ts). gaugeSpeedMax / gaugeVoltsPerSpeed: the operator gauges read min(gaugeSpeedMax, 100 w) and V = that x excitation x gaugeVoltsPerSpeed. coronaStart / coronaSpan: where the drawn glow begins and saturates.",
+    "omegaRefRpm": 3000,
+    "fieldBase": 0.4,
+    "fieldSpan": 0.6,
+    "eddyK": 1.33,
+    "eddySpeedArm": 2.5,
+    "viscK": 0.05,
+    "timeScaleS": 2.5,
+    "substepS": 0.002,
+    "phaseRate": 0.5,
+    "gaugeSpeedMax": 120,
+    "gaugeVoltsPerSpeed": 2.5,
+    "coronaStart": 0.6,
+    "coronaSpan": 0.4
+  },
   "wasmSegDefaults": {
     "comment": "Default ring topology for WASM SEGSimulator only — not the visual layout presets.",
     "ringCounts": [12, 22, 32],

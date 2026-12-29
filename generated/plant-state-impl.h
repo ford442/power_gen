@@ -9,8 +9,6 @@ int SEGSimulator::plantStateSize(int mode) const {
 }
 
 int SEGSimulator::plantSave(int mode) {
-    static_assert(sizeof(_rollers) / sizeof(_rollers[0]) == 66,
-                  "physics/devices.json seg state: @_rollers[].omega count must match the array length");
     static_assert(sizeof(_ringLoadTorques) / sizeof(_ringLoadTorques[0]) == 3,
                   "physics/devices.json seg state: @_ringLoadTorques[] count must match the array length");
     static_assert(sizeof(_peltier.nodesK) / sizeof(_peltier.nodesK[0]) == 28,
@@ -22,9 +20,13 @@ int SEGSimulator::plantSave(int mode) {
     s[1] = _drive;
     switch (mode) {
         case SIM_MODE_SEG:
-            for (int i = 0; i < 66; ++i) s[2 + i] = _rollers[i].omega;
-            for (int i = 0; i < 66; ++i) s[68 + i] = _rollers[i].angle;
-            for (int i = 0; i < 3; ++i) s[134 + i] = _ringLoadTorques[i];
+            s[2] = _seg.omega;
+            s[3] = _seg.corona;
+            s[4] = _seg.energyLevel;
+            s[5] = _seg.excitation;
+            s[6] = _seg.loadOhm;
+            s[7] = _seg.phase;
+            for (int i = 0; i < 3; ++i) s[8 + i] = _ringLoadTorques[i];
             break;
         case SIM_MODE_HERON:
             s[2] = _heron.head;
@@ -161,9 +163,13 @@ bool SEGSimulator::plantLoad(int mode, int count, uint32_t layoutHash) {
     _drive = s[1];
     switch (mode) {
         case SIM_MODE_SEG:
-            for (int i = 0; i < 66; ++i) _rollers[i].omega = s[2 + i];
-            for (int i = 0; i < 66; ++i) _rollers[i].angle = s[68 + i];
-            for (int i = 0; i < 3; ++i) _ringLoadTorques[i] = s[134 + i];
+            _seg.omega = s[2];
+            _seg.corona = s[3];
+            _seg.energyLevel = s[4];
+            _seg.excitation = s[5];
+            _seg.loadOhm = s[6];
+            _seg.phase = s[7];
+            for (int i = 0; i < 3; ++i) _ringLoadTorques[i] = s[8 + i];
             break;
         case SIM_MODE_HERON:
             _heron.head = s[2];

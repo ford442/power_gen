@@ -20,6 +20,7 @@ import {
   getDeviceDraw,
   getPluginComputeSpeed,
   pluginWasmSkipsJsPhysics,
+  runMirrorPlant,
   runSyncAfterPhysics,
   runUpdateDynamics,
   runComputeRawEnergy,
@@ -86,7 +87,9 @@ export const DeviceUpdateMixin = {
         && this.physicsState._wasmPlantActive
         && pluginWasmSkipsJsPhysics(this);
       const replayOwnsPlant = telemetryHub.isReplayMode();
-      if (!wasmOwnsPlant && !replayOwnsPlant) {
+      if (runMirrorPlant(this)) {
+        // Stepped by the session already (SEG).
+      } else if (!wasmOwnsPlant && !replayOwnsPlant) {
         // The session's substeps and operator drive (as WebGL2, the C++ plant
         // and the experiment bench use), so a JS plant follows pause, `[` `]`
         // and a live experiment's cut batch. The frame-time step is only the

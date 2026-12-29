@@ -66,6 +66,14 @@ function wgslF32(n) {
   return String(n);
 }
 
+/** `segDrive` plus the roller heft: the layered roller's inertia over a solid copper one's of the same size. */
+function segDriveValues(data) {
+  const { comment: _comment, ...drive } = data.segDrive;
+  const copper = data.segLayers.layers.find((l) => l.id === 'copper').densityKgM3;
+  const heft = data.segLayers.layers.reduce((sum, l) => sum + l.densityKgM3 * (l.rOuter ** 4 - l.rInner ** 4), 0) / copper;
+  return { ...drive, heft: Number(heft.toPrecision(12)) };
+}
+
 function emitH(data) {
   const p = data.physical;
   const m = data.segMagnet;
@@ -117,6 +125,12 @@ struct WasmSegDefaults {
   static constexpr float RING_RADII[3] = { ${w.ringRadiiScene.map(f32).join(', ')} };
   static constexpr int MAX_ROLLERS   = ${w.maxRollers};
   static constexpr int MAX_PARTICLES = ${w.maxParticles};
+};
+
+/// The SEG drive / drag law (doubles: the plant computes in double, stores float).
+struct SegDriveConstants {
+${Object.entries(segDriveValues(data)).map(([k, v]) =>
+    `  static constexpr double ${k.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase()} = ${Number.isInteger(v) ? `${v}.0` : v};`).join('\n')}
 };
 
 struct KelvinConstants {
@@ -471,6 +485,11 @@ export const WASM_SEG_DEFAULTS = {
   ringRadiiScene: [${w.ringRadiiScene.join(', ')}] as const,
   maxRollers: ${w.maxRollers},
   maxParticles: ${w.maxParticles},
+} as const;
+
+/** The SEG drive / drag law of both plants (src/physics/seg-roller-plant.ts). Assumed numbers; \`heft\` is derived. */
+export const SEG_DRIVE = {
+${Object.entries(segDriveValues(data)).map(([k, v]) => `  ${k}: ${v},`).join('\n')}
 } as const;
 
 /** Simulated nameplate watts — order-of-magnitude lab bus estimates, not metrology. */

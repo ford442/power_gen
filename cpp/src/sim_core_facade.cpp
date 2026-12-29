@@ -49,7 +49,7 @@ void SEGSimulator::setDrive(float drive) {
 void SEGSimulator::stepWithPerRingTorques(float dt) {
     switch (_mode) {
         case SIM_MODE_SEG:
-            _stepSegRollers(dt);
+            _stepSeg(dt);
             break;
         case SIM_MODE_HERON:
             _stepHeron(dt);
@@ -110,7 +110,7 @@ void SEGSimulator::setMode(int mode) {
 
 int SEGSimulator::getMode() const { return _mode; }
 
-float SEGSimulator::estimatePower(float loadTorque) const {
+float SEGSimulator::estimatePower() const {
     if (_mode == SIM_MODE_HERON) {
         // Hydraulic power proxy ρ g Q H
         float Q = _heron.flowLmin / 60000.f;
@@ -151,8 +151,8 @@ float SEGSimulator::estimatePower(float loadTorque) const {
         return _thomson.ringCurrentA * _thomson.ringCurrentA * _thomson.rRingOhm
                + std::abs(_thomson.forceN * _thomson.velocityMps);
     }
-    if (_numRollers == 0) return 0.f;
-    return loadTorque * _rollers[0].omega * static_cast<float>(_numRollers) / 3.f;
+    const float volts = seg_gauge_volts(_seg);
+    return _seg.loadOhm > 0.f ? volts * volts / _seg.loadOhm : 0.f;
 }
 
 float SEGSimulator::getEnergyLevel() const {
@@ -191,7 +191,7 @@ float SEGSimulator::getEnergyLevel() const {
             return clampf(_thomson.heightM
                           / std::max(_thomson.heightRefM, 0.001f), 0.f, 1.f);
         default:
-            return clampf(_rollers[0].omega / 50.f, 0.f, 1.f);
+            return clampf(_seg.omega, 0.f, 1.f);
     }
 }
 

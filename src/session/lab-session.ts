@@ -48,6 +48,8 @@ import {
   type SessionDeviceMap
 } from './apply-wasm-plant';
 import { PlantWorkerHost, type PlantStats } from './plant-worker-host';
+import { SEG_DRIVE } from '../../generated/physics-constants';
+import { segCorona } from '../physics/seg-roller-plant';
 import { advanceSegPhase } from '../seg-kinematics';
 import { coerceLabField, labConfig, persistLabConfig, setLabUrlParam } from '../config/lab-config';
 
@@ -408,8 +410,8 @@ export class LabSession {
    * the step (the in-loop JS plant and the plant worker integrate from it)
    * and again after it (the display shows the rig). After a snapshot restore
    * the snapshot's ω holds until a sensor sample newer than the restore
-   * arrives (see holdClosedLoopForSnapshot). The C++ in-loop SEG plant keeps
-   * its own roller state; the after-step write is what it shows.
+   * arrives (see holdClosedLoopForSnapshot). The C++ SEG plant steps from the
+   * same `segOperator.physics`, so it follows the rig too.
    */
   private applyClosedLoop(): void {
     const hw = this.hardwareBridge;
@@ -419,9 +421,9 @@ export class LabSession {
     if (!held) this.closedLoopHeldAt = null;
     if (hw.twinMode !== TWIN_MODES.CLOSED || hw.isSensorStale || held) return;
     const rpm = this.twin.closedLoopRpm() ?? HardwareBridge.sanitizeRpm(hw.actualRpm);
-    const wNorm = Math.min(1, Math.abs(rpm) / 3000);
+    const wNorm = Math.min(1, Math.abs(rpm) / SEG_DRIVE.omegaRefRpm);
     this.segOmega = wNorm;
-    this.corona = Math.max(0, Math.min(1, (wNorm - 0.6) / 0.4));
+    this.corona = segCorona(wNorm);
     segOperator.physics.segOmega = wNorm;
     segOperator.physics.corona = this.corona;
   }

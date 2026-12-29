@@ -24,9 +24,10 @@
 // ============================================================================
 
 import type { SegLayout, SegLayoutRing } from './devices/types';
+import { SEG_DRIVE } from '../generated/physics-constants';
 
 /** Phase rate, rad/s, at segOmega = 1. A ring orbits at this × ring.speed. */
-export const SEG_PHASE_RATE = 0.5;
+export const SEG_PHASE_RATE = SEG_DRIVE.phaseRate;
 
 /** Angular offset between successive rings' first rollers, rad. */
 export const SEG_RING_STAGGER = 0.22;

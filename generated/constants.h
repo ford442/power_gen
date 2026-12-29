@@ -34,6 +34,24 @@ struct WasmSegDefaults {
   static constexpr int MAX_PARTICLES = 50000;
 };
 
+/// The SEG drive / drag law (doubles: the plant computes in double, stores float).
+struct SegDriveConstants {
+  static constexpr double OMEGA_REF_RPM = 3000.0;
+  static constexpr double FIELD_BASE = 0.4;
+  static constexpr double FIELD_SPAN = 0.6;
+  static constexpr double EDDY_K = 1.33;
+  static constexpr double EDDY_SPEED_ARM = 2.5;
+  static constexpr double VISC_K = 0.05;
+  static constexpr double TIME_SCALE_S = 2.5;
+  static constexpr double SUBSTEP_S = 0.002;
+  static constexpr double PHASE_RATE = 0.5;
+  static constexpr double GAUGE_SPEED_MAX = 120.0;
+  static constexpr double GAUGE_VOLTS_PER_SPEED = 2.5;
+  static constexpr double CORONA_START = 0.6;
+  static constexpr double CORONA_SPAN = 0.4;
+  static constexpr double HEFT = 0.907073088482;
+};
+
 struct KelvinConstants {
   static constexpr float E_BREAKDOWN_VM = 3000000.0f;
   /// Metres per scene unit on the Kelvin bench. Drop gravity is SI divided by

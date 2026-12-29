@@ -22,7 +22,7 @@ void SEGSimulator::seedParticles(int count) {
             int ring = i % 3;
             float R = RING_RADII[ring];
             float a = rnd(idx, 1.f) * PhysicsConstants::TAU;
-            float vT = _rollers[0].omega * R * 1.2f;
+            float vT = _seg.omega * R * 1.2f;
             p.x = std::cos(a) * R; p.y = (rnd(idx, 2.f) - 0.5f) * 1.6f; p.z = std::sin(a) * R;
             p.vx = -std::sin(a) * vT; p.vy = 0.f; p.vz = std::cos(a) * vT; p.aux = 0.f;
         } else if (_mode == SIM_MODE_HERON) {
@@ -58,13 +58,9 @@ void SEGSimulator::seedParticles(int count) {
 }
 
 void SEGSimulator::stepParticles(float dt) {
-    float omega  = (_numRollers > 0) ? _rollers[0].omega : 0.f;
-    float corona = clampf((omega - 0.6f * 50.f) / (0.4f * 50.f), 0.f, 1.f); // rough if omega in rad/s
-    // Prefer corona from normalized plant when available
-    if (_mode == SIM_MODE_SEG) {
-        float wN = clampf(omega / 50.f, 0.f, 1.f);
-        corona = clampf((wN - 0.6f) / 0.4f, 0.f, 1.f);
-    }
+    // Normalised speed, as src/renderers/shared/particle-physics.ts uses it.
+    const float omega = _seg.omega;
+    const float corona = _seg.corona;
     for (int i = 0; i < _numParticles; ++i) {
         SimParticle& p = _particles[i];
         switch (_mode) {

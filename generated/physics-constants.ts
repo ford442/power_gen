@@ -96,6 +96,24 @@ export const WASM_SEG_DEFAULTS = {
   maxParticles: 50000,
 } as const;
 
+/** The SEG drive / drag law of both plants (src/physics/seg-roller-plant.ts). Assumed numbers; `heft` is derived. */
+export const SEG_DRIVE = {
+  omegaRefRpm: 3000,
+  fieldBase: 0.4,
+  fieldSpan: 0.6,
+  eddyK: 1.33,
+  eddySpeedArm: 2.5,
+  viscK: 0.05,
+  timeScaleS: 2.5,
+  substepS: 0.002,
+  phaseRate: 0.5,
+  gaugeSpeedMax: 120,
+  gaugeVoltsPerSpeed: 2.5,
+  coronaStart: 0.6,
+  coronaSpan: 0.4,
+  heft: 0.907073088482,
+} as const;
+
 /** Simulated nameplate watts — order-of-magnitude lab bus estimates, not metrology. */
 export const VDG = {
   sphereRadiusM: 0.14,

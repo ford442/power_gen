@@ -63,9 +63,27 @@ function peltierResolvedLeg(devices: DeviceValues, warnings: string[]): string[]
   return ['peltier'];
 }
 
+/**
+ * 2 → 3: the C++ SEG plant stopped being 66 independent rollers on a law of
+ * their own and became the TypeScript plant's one rotor (#306). The keyed
+ * values always were that rotor's, so they carry over; the old C++ vector
+ * describes another machine and is dropped by the caller.
+ *
+ * Made up: the pickup load, which the plant did not hold before (the
+ * operator's own setting replaces it on the next step).
+ */
+function segOneRotor(devices: DeviceValues, warnings: string[]): string[] {
+  const s = devices.seg;
+  if (!s || 'segLoadOhm' in s) return [];
+  s.segLoadOhm = 100;
+  warnings.push('seg: snapshot predates the shared rotor plant (plant state version 2) — speed kept, C++ roller state dropped');
+  return ['seg'];
+}
+
 /** `MIGRATIONS[v - 1]` takes values written at version `v` to `v + 1`. */
 const MIGRATIONS: readonly ((devices: DeviceValues, warnings: string[]) => string[])[] = [
-  peltierResolvedLeg
+  peltierResolvedLeg,
+  segOneRotor
 ];
 
 /**
