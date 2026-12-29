@@ -326,13 +326,17 @@ export class MultiDeviceVisualizer implements VisualizerLike {
 
   refreshSEGLayout(qualityScale = 1.0): SegLayout {
     this.segLayout = computeSEGLayout(this.segLayoutPreset, qualityScale) as SegLayout;
-    if (this.segLayoutUniformBuffer && this.device) {
-      writeQueueBuffer(this.device, 
-        this.segLayoutUniformBuffer,
-        packSEGLayoutUniforms(this.segLayout, (this._segLayoutUniformData ??= new Float32Array(SEG_LAYOUT_UNIFORM_FLOATS)))
-      );
-    }
+    this.uploadSegLayoutUniforms(this._segPolarityDrawn ?? 1, true);
     return this.segLayout!;
+  }
+
+  /** The layout and its ring poles, for the shaders. Per frame it writes only when the poles turned over. */
+  uploadSegLayoutUniforms(polarity: number, force = false): void {
+    if (!this.segLayout || !this.segLayoutUniformBuffer || !this.device) return;
+    if (!force && polarity === this._segPolarityDrawn) return;
+    this._segPolarityDrawn = polarity;
+    const data = (this._segLayoutUniformData ??= new Float32Array(SEG_LAYOUT_UNIFORM_FLOATS));
+    writeQueueBuffer(this.device, this.segLayoutUniformBuffer, packSEGLayoutUniforms(this.segLayout, data, polarity));
   }
 
   /**

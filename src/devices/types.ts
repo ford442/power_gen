@@ -244,6 +244,8 @@ export interface VisualizerLike {
   segSlipPhase?: readonly number[];
   corona?: number;
   segLayout?: SegLayout | null;
+  /** Rewrite the layout uniforms when the ring poles turned over (+1 alternating, −1 the same way up). */
+  uploadSegLayoutUniforms?(polarity: number): void;
   prototypePreset?: string;
   rollerInstanceCullEnabled?: boolean;
   enhancedRollerBuffer?: MeshBuffers | null;

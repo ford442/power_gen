@@ -1,7 +1,7 @@
 import { linkProgram, getUniformLocations } from './shader-utils.js';
 import { MESH_VERT, MESH_FRAG, ROLLER_VERT, ROLLER_FRAG } from './shaders.js';
 import { generateCylinder, generateDisc, generateTorus, uploadMesh, uploadMeshWithUV } from '../shared/primitive-geometry';
-import { buildDetailedRollerMesh, poleTintColor, isNorthPole } from '../../seg-roller-model';
+import { buildDetailedRollerMesh, poleTintColor } from '../../seg-roller-model';
 import { buildStatorRingsMesh } from '../../seg-stator-model';
 import {
   buildControlBoxMesh, buildLabBenchMesh, buildSafetyCageMesh, buildSegBaseMesh, buildStructuralFrameMesh,
@@ -233,13 +233,13 @@ export class MeshRenderer {
 
     let flat = 0;
     for (const ring of rings) {
+      const pole = poleTintColor(ring.index, opts.segPolarity ?? 1, opts.prototypePreset || 'showroom');
       for (let i = 0; i < ring.count && flat < count; i++) {
-        const pole = poleTintColor(ring.index, i, opts.prototypePreset || 'showroom');
         this._packInstance(
           instanceData, flat,
           [rollerInstances[flat * 12], 0, rollerInstances[flat * 12 + 2]],
           pole,
-          glow * (isNorthPole(ring.index, i) ? 0.6 : 0.35),
+          glow * 0.48,
           [rollerInstances[flat * 12 + 4], rollerInstances[flat * 12 + 5], rollerInstances[flat * 12 + 6], rollerInstances[flat * 12 + 7]]
         );
         flat++;
@@ -283,7 +283,7 @@ export class MeshRenderer {
     const { stators } = this._segAssembly(opts.layout, opts.frameLevel);
     const gl = this.gl;
     gl.useProgram(this.program);
-    gl.uniform1f(this.locs.u_layered, 1);
+    gl.uniform1f(this.locs.u_layered, opts.segPolarity ?? 1);
     this._drawPlaced(stators, viewProj, devicePos, [0.80, 0.82, 0.86], { metallic: 0.88, roughness: 0.3, emissive: 0.05 }, opts);
     gl.uniform1f(this.locs.u_layered, 0);
   }

@@ -150,17 +150,19 @@ describe('3. one phase for every view', () => {
       for (const phase of [0, 1.234, 77.7]) {
         const plan = m.computeRollerPositionsXZ(phase, layout);
         const mesh = m.buildAllRollerInstances(phase, layout);
-        const dipoles = [];
-        m.FIELD_BUILDERS.segRollers(
+        const magnets = [];
+        m.FIELD_BUILDERS.segMagnets(
           { deviceId: 'seg', state: {}, time: 999, unitM: 1 / layout.worldScale, segLayout: layout, segPhase: phase, segOmega: 0.3 },
-          {}, 1, { dipole: (p) => dipoles.push(p) }, { push: () => {} }
+          {}, 1, { cylinder: (p) => magnets.push(p) }, { push: () => {} }
         );
-        assert.equal(dipoles.length, layout.totalRollers);
+        // An annulus is two cylinders on one centre; the ring magnets sit on the axis.
+        const centres = magnets.filter((p, i) => Math.hypot(p[0], p[2]) > 0 && p.join() !== magnets[i - 1]?.join());
+        assert.equal(centres.length, layout.totalRollers);
         for (let i = 0; i < layout.totalRollers; i++) {
           assert.equal(Math.fround(plan[i * 2]), mesh[i * 12], `roller ${i}: x`);
           assert.equal(Math.fround(plan[i * 2 + 1]), mesh[i * 12 + 2], `roller ${i}: z`);
-          assert.ok(Math.abs(dipoles[i][0] * layout.worldScale - plan[i * 2]) < 1e-5, `roller ${i}: field source x`);
-          assert.ok(Math.abs(dipoles[i][2] * layout.worldScale - plan[i * 2 + 1]) < 1e-5, `roller ${i}: field source z`);
+          assert.ok(Math.abs(centres[i][0] * layout.worldScale - plan[i * 2]) < 1e-5, `roller ${i}: field source x`);
+          assert.ok(Math.abs(centres[i][2] * layout.worldScale - plan[i * 2 + 1]) < 1e-5, `roller ${i}: field source z`);
         }
       }
     });

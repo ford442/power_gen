@@ -1,7 +1,6 @@
 import {
   poleTintColor,
-  computeRollerRotation,
-  isNorthPole
+  computeRollerRotation
 } from '../seg-roller-model';
 import { ringOrbitAngle, rollerBaseAngle } from '../seg-kinematics';
 
@@ -9,7 +8,7 @@ import { ringOrbitAngle, rollerBaseAngle } from '../seg-kinematics';
 // 7. ENHANCED ROLLER INSTANCE DATA (for use in update loop)
 // ----------------------------------------------------------------------------
 // Generates per-roller instance data with material variation for the
-// pole banding effect. Each roller gets alternating magnetic pole colors.
+// pole banding effect: each roller has the colour of its upper pole.
 //
 // Call this inside your update() loop to populate the instance buffer
 // with banded roller data instead of uniform copper.
@@ -19,7 +18,7 @@ import { ringOrbitAngle, rollerBaseAngle } from '../seg-kinematics';
 // ----------------------------------------------------------------------------
 // `phase` is the session's SEG phase (seg-kinematics.ts), never a clock.
 export function generateBandedRollerInstances(phase, rings, options = {}) {
-  const { prototypePreset = 'showroom' } = options;
+  const { prototypePreset = 'showroom', polarity = 1 } = options;
 
   const totalRollers = rings.reduce((sum, r) => sum + r.count, 0);
   const instanceData = new Float32Array(totalRollers * 12);
@@ -41,11 +40,11 @@ export function generateBandedRollerInstances(phase, rings, options = {}) {
       instanceData[idx + 6] = rot[2];
       instanceData[idx + 7] = rot[3];
 
-      const color = poleTintColor(ring.index, i, prototypePreset);
+      const color = poleTintColor(ring.index, polarity, prototypePreset);
       instanceData[idx + 8] = color[0];
       instanceData[idx + 9] = color[1];
       instanceData[idx + 10] = color[2];
-      instanceData[idx + 11] = isNorthPole(ring.index, i) ? 0.08 : 0.0;
+      instanceData[idx + 11] = 0.04;
 
       rollerOffset++;
     }

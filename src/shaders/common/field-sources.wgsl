@@ -6,7 +6,8 @@
 //   dipole    p0 = pos | kind, p1 = moment (A·m²) | core radius (m)
 //   segment   p0 = start | kind, p1 = end | current (A), p2.x = wire radius (m)
 //   box       p0 = centre | kind, p1 = half-size, p2 = quat (local → world), p3 = M (A/m, local)
-//   cylinder  p0 = centre | kind, p1 = axis | radius, p2.x = half-length, p2.y = K (A/m)
+//   cylinder  p0 = centre | kind, p1 = axis | radius, p2.x = half-length, p2.y = K (A/m),
+//             p2.z = squared distance (m²) beyond which the multipole series is used (0 = never)
 #include "generated/field-sources.wgsl"
 
 struct FieldSource {
@@ -161,6 +162,21 @@ fn fieldCel(kcIn: f32, p: f32, c: f32, s: f32) -> f32 {
   return FIELD_HALF_PI * (ss + cc * em) / (em * (em + pp));
 }
 
+// Terms l = 1, 3, 5 of the axial multipole series (cylinderFar in field-eval.ts).
+fn fieldCylinderFar(d: vec3f, ax: vec3f, a: f32, b: f32, K: f32, z: f32, r2: f32) -> vec3f {
+  let c2 = z * z / r2;
+  let a2 = a * a / r2;
+  let b2 = b * b / r2;
+  let q3 = b2 - 0.75 * a2;
+  let q5 = b2 * b2 - 2.5 * a2 * b2 + 0.625 * a2 * a2;
+  let d3 = 7.5 * c2 - 1.5;
+  let d5 = (39.375 * c2 - 26.25) * c2 + 1.875;
+  let radial = 3.0 + q3 * (4.0 * (2.5 * c2 - 1.5) + d3) + q5 * (6.0 * ((7.875 * c2 - 8.75) * c2 + 1.875) + d5);
+  let axial = 1.0 + q3 * d3 + q5 * d5;
+  let k = FIELD_MU0 * K * a * a * b / (2.0 * r2 * sqrt(r2));
+  return (k * radial * z / r2) * d - (k * axial) * ax;
+}
+
 fn fieldCylinder(p: vec3f, s: FieldSource) -> vec3f {
   let d = p - s.p0.xyz;
   let ax = s.p1.xyz;
@@ -168,6 +184,13 @@ fn fieldCylinder(p: vec3f, s: FieldSource) -> vec3f {
   let b = s.p2.x;
   let K = s.p2.y;
   let z = dot(d, ax);
+  let far2 = s.p2.z;
+  if (far2 > 0.0) {
+    let r2 = dot(d, d);
+    if (r2 > far2) {
+      return fieldCylinderFar(d, ax, a, b, K, z, r2);
+    }
+  }
   let rv = d - z * ax;
   let rho = length(rv);
   let B0 = FIELD_MU0 * K / FIELD_PI;

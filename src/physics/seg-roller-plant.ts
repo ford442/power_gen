@@ -75,6 +75,9 @@ export const segLayoutIndex = (preset: string): number => Math.max(0, SEG_FORCE_
 /** `segPolarity` of the lab setting: +1 alternating ring poles, −1 all the same way up. */
 export const segPolaritySign = (setting: unknown): number => (setting === 'same' ? -1 : 1);
 
+/** Which way up a ring's own magnet is, +1 = north; its rollers are the other way up. */
+export const segRingPole = (ring: number, polarity: number): number => (polarity < 0 || ring % 2 === 0 ? 1 : -1);
+
 export const segForceLayout = (index: number): SegForceLayout => SEG_FORCE_LAYOUTS[index] ?? SEG_FORCE_LAYOUTS[0];
 
 /** Speed along the orbit at segOmega = 1, m/s. */

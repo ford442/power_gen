@@ -78,13 +78,15 @@ function constructionNote(layout: SegLayout): string {
     : `1 T magnet in 0.8 mm copper foil, no layers ${badge('spec')} which faces the foil covers ${badge('assumed')}`;
 }
 
+const POLES = `Red is a north pole, blue a south pole: every magnet is assumed to be magnetised vertically, each roller opposite to its ring (or all alike, if you switch the polarity) ${badge('assumed')}. No source gives a pattern to reproduce.`;
+
 /** The hover card's content for a hit. Exported for the tests. */
 export function ringCardHtml(layout: SegLayout, hit: Pick<RingHit, 'ringIndex' | 'part' | 'layer'>): string {
   const ring = layout.rings[hit.ringIndex];
   return `<strong>${ringName(layout, hit.ringIndex)} — ${PART[hit.part]}</strong>
     ${facts(layout, ring)}${layerTable(layout, ring, hit.part, hit.layer)}
     <p>${constructionNote(layout)}</p>
-    <p>${FOOTNOTE} The N/S tint is illustrative.</p>`;
+    <p>${FOOTNOTE} ${POLES}</p>`;
 }
 
 /** The full list under the layout buttons. Exported for the tests. */
@@ -102,7 +104,7 @@ export function ringListHtml(layout: SegLayout): string {
     <details><summary>Material data and sources</summary><ul>${properties}</ul>
       <p>Layer order: ${SEG_LAYER_ORDER_SOURCE}. Another source disagrees: ${SEG_LAYER_ORDER_ALTERNATIVE}. One-ring build: ${ROSCHIN_RING_SOURCE}.</p></details>
     ${layout.preset === 'roschin' ? `<p>The paper puts ${ROSCHIN_RING.statorMagnetMassKg} kg of magnet in the stator ${badge('spec')} but gives no cross-section, so the ring derived here does not weigh the same.</p>` : ''}
-    <p>${FOOTNOTE} The N/S tint is illustrative: no source gives a pattern to reproduce. Field lines come from the rollers only; the stator magnets are not in the field model.</p>
+    <p>${FOOTNOTE} ${POLES} Field lines come from the magnet layers of the rings and the rollers.</p>
     <p>Self-running, output above input, cooling and weight loss ${badge('claim')}: reported, never independently verified, and not simulated.</p>`;
 }
 

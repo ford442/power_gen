@@ -18,9 +18,9 @@
         "unitM": 0.5,
         "bounds": [[-3.8, -1.6, -3.8], [3.8, 1.6, 3.8]],
         "probe": [1.55, 0.5, 0.0],
-        "model": "From the rollers only, not the stator rings' magnet layer. Rollers as uniformly magnetised spheres (dipole outside, uniform inside), tangential moment M·V of the drawn roller, alternating poles; vacuum, no stator iron; the coil rings sit outside the volume",
+        "model": "The magnet layer of every stator ring and roller, as annuli magnetised uniformly along the vertical axis (N52 Br; 1 T for Roschin-Godin), each roller opposite to its own ring and the rings by the polarity setting; vacuum, no iron, no demagnetisation; the coil rings sit outside the volume",
         "groups": [
-          {"builder": "segRollers", "params": {"magnetizationAPerM": 1121660.0, "seedsPerRoller": 2}, "label": "rollers"}
+          {"builder": "segMagnets", "params": {"seedsPerRoller": 2, "seedsPerRing": 12}, "label": "ring and roller magnets"}
         ]
       },
       "state": {

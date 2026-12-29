@@ -36,6 +36,7 @@ before(async () => {
       export { FIELD_BUILDER_NAMES } from './src/physics/field-builders.ts';
       export { dipoleFieldT } from './src/physics/magnetic-field.ts';
       export { computeSEGLayout } from './src/seg-layout.ts';
+      export { segRingMagnets } from './src/physics/seg-magnetics.ts';
     `,
     sourcefile: 'field-volume-entry.ts'
   });
@@ -190,6 +191,26 @@ describe('1. kernels vs independent physics', () => {
     }
   });
 
+  it('cylinder far series: within 0.5 % of the exact field from 3 radii out, and off when farM is 0', () => {
+    // The roller's shape, a rod and a disc; the bounding radius is the scale.
+    for (const [a, b, tol] of [[0.03, 0.03, 1e-3], [0.01, 0.05, 5e-3], [0.05, 0.01, 5e-3]]) {
+      const R = Math.hypot(a, b);
+      const exact = new m.FieldSourceList().cylinder([0, 0, 0], [0, 1, 0], a, b, 1e6);
+      const far = new m.FieldSourceList().cylinder([0, 0, 0], [0, 1, 0], a, b, 1e6, 3 * R);
+      for (const r of [3.01, 4, 8]) {
+        for (let k = 0; k <= 12; k++) {
+          const t = (k / 12) * Math.PI;
+          const p = [r * R * Math.sin(t) * 0.6, r * R * Math.cos(t), r * R * Math.sin(t) * 0.8];
+          const e = relErr(evalOne(far, p), evalOne(exact, p));
+          assert.ok(e < tol, `a ${a}, b ${b}, ${r} R, angle ${k}/12: ${e}`);
+        }
+      }
+      // Inside the switch radius both are the closed form.
+      const near = [1.5 * R, 0.4 * R, 0];
+      assert.deepEqual(evalOne(far, near), evalOne(exact, near));
+    }
+  });
+
   it('cel(1, 1, 1, 1) = π/2 and cel(kc, 1, 1, 1) = K(k)', () => {
     assert.ok(Math.abs(m.cel(1, 1, 1, 1) - Math.PI / 2) < 1e-9);
     // K(k = 0.6) = 1.750753802…, kc = 0.8
@@ -271,6 +292,36 @@ describe('3. catalog benches', () => {
       assert.ok(B.every(Number.isFinite) && Math.hypot(...B) > 1e-7, `probe |B| = ${Math.hypot(...B)}`);
     });
   }
+  it('seg: the sources are the magnet layers, and the polarity turns ring 1 over', () => {
+    const layouts = ['searl', 'roschin', 'legacy'].map((p) => m.computeSEGLayout(p));
+    for (const layout of layouts) {
+      const unitM = 1 / layout.worldScale;
+      const moments = (segPolarity) => {
+        const bench = new m.BenchField('seg');
+        bench.rebuild({ state: { segPolarity }, time: 0, segLayout: layout, segPhase: 0.7, unitM });
+        const per = layout.rings.map(() => ({ stator: 0, roller: 0 }));
+        for (let i = 0; i < bench.sources.count; i++) {
+          const s = bench.sources.data.subarray(i * 16, i * 16 + 16);
+          const moment = s[9] * Math.PI * s[7] ** 2 * 2 * s[8] * s[5]; // K·πa²·2b along +y
+          const r = Math.hypot(s[0], s[2]);
+          const ring = r > 0 ? layout.rings.findIndex((x) => Math.abs(x.orbitRadiusM - r) < 1e-4)
+            : layout.rings.findIndex((x) => s[7] <= x.statorOuterM + 1e-6);
+          per[ring][r > 0 ? 'roller' : 'stator'] += moment;
+        }
+        return per;
+      };
+      const magnets = m.segRingMagnets(layout);
+      const want = (b) => b.remanenceT / MU0 * Math.PI * (b.outerM ** 2 - b.innerM ** 2) * b.heightM;
+      for (const polarity of [1, -1]) {
+        moments(polarity).forEach((got, i) => {
+          const pole = polarity > 0 && i % 2 ? -1 : 1;
+          const { stator, roller } = magnets[i];
+          assert.ok(Math.abs(got.stator / (pole * want(stator)) - 1) < 1e-4, `${layout.preset} ring ${i} stator ${got.stator}`);
+          assert.ok(Math.abs(got.roller / (-pole * layout.rings[i].count * want(roller)) - 1) < 1e-4, `${layout.preset} ring ${i} rollers`);
+        });
+      }
+    }
+  });
   it('pole pairs reproduce the plant B at the centre', () => {
     for (const [id, key] of [['hall', 'hallFieldT'], ['homopolar', 'homopolarFieldT'], ['lorentz-sled', 'lorentzFieldT']]) {
       const bench = new m.BenchField(id);

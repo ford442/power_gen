@@ -127,6 +127,8 @@ export interface VisualizerHostFields {
   /** Reused SkyParams upload (written every frame). */
   _skyUniformData?: Float32Array<ArrayBuffer>;
   _segLayoutUniformData?: Float32Array<ArrayBuffer>;
+  /** Ring polarity the layout uniforms were last written with. */
+  _segPolarityDrawn?: number;
   /** Reused per-frame upload staging (render-loop.ts) — no allocation per frame. */
   _globalUniformData?: Float32Array<ArrayBuffer>;
   _lightingUniformData?: Float32Array<ArrayBuffer>;

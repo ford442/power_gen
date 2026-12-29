@@ -23,7 +23,8 @@
  *   cylinder    p1 = axis (unit), radius a (m); p2 = half-length b (m), axial
  *               magnetisation or sheet current density K (A/m). Exact
  *               (Derby & Olbert 2010) — a magnet, or an ideal solenoid with
- *               K = N·I / length.
+ *               K = N·I / length. p2.z = squared distance (m²) beyond which its
+ *               multipole series is summed instead; 0 = never.
  *
  * The kind ids are catalog constants (physics/devices.json → codegen:catalog
  * emits generated/field-sources.ts and src/shaders/generated/field-sources.wgsl).
@@ -81,6 +82,8 @@ export interface CylinderSourceSpec {
   halfLengthM: number;
   /** Axial magnetisation (A/m) or solenoid sheet current N·I/length (A/m). */
   sheetAPerM: number;
+  /** Beyond this distance (m) use the multipole series; default never. */
+  farM?: number;
 }
 
 export type FieldSourceSpec = DipoleSourceSpec | SegmentSourceSpec | BoxSourceSpec | CylinderSourceSpec;
@@ -167,7 +170,7 @@ export class FieldSourceList {
     return this;
   }
 
-  cylinder(center: V3, axis: V3, radiusM: number, halfLengthM: number, sheetAPerM: number): this {
+  cylinder(center: V3, axis: V3, radiusM: number, halfLengthM: number, sheetAPerM: number, farM = 0): this {
     const o = this.slot();
     if (o < 0) return this;
     const d = this.data;
@@ -175,6 +178,7 @@ export class FieldSourceList {
     d[o] = center[0]; d[o + 1] = center[1]; d[o + 2] = center[2]; d[o + 3] = FIELD_KIND_CYLINDER;
     d[o + 4] = axis[0] / al; d[o + 5] = axis[1] / al; d[o + 6] = axis[2] / al; d[o + 7] = Math.max(1e-6, radiusM);
     d[o + 8] = Math.max(1e-6, halfLengthM); d[o + 9] = Number.isFinite(sheetAPerM) ? sheetAPerM : 0;
+    d[o + 10] = farM * farM;
     return this;
   }
 
@@ -183,7 +187,7 @@ export class FieldSourceList {
       case 'dipole': return this.dipole(spec.at, spec.moment, spec.coreM);
       case 'segment': return this.segment(spec.from, spec.to, spec.currentA, spec.wireM);
       case 'box': return this.box(spec.center, spec.halfSize, spec.magnetization, spec.rotation);
-      case 'cylinder': return this.cylinder(spec.center, spec.axis, spec.radiusM, spec.halfLengthM, spec.sheetAPerM);
+      case 'cylinder': return this.cylinder(spec.center, spec.axis, spec.radiusM, spec.halfLengthM, spec.sheetAPerM, spec.farM);
     }
   }
 }

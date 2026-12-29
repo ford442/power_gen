@@ -20,7 +20,7 @@ benches, and none could be tested against physics.
    unit), `bounds` (device-local AABB), a default `probe` point, a one-line
    `model`, an optional uniform `efield`, and `groups` of primitive sources —
    `dipole`, `segment` / `polyline`, `box`, `cylinder` — or a named builder
-   (`segRollers`, `halbachRing`, `toroidCore`, …) for layouts that follow the
+   (`segMagnets`, `halbachRing`, `toroidCore`, …) for layouts that follow the
    plant. Each group may scale by a `drive` (a telemetry key or state field).
    Nine benches: seg, maglev, pulse-coil, homopolar, halbach-viz, transformer,
    hall, lorentz-sled, jumping-ring. Codegen validates and emits TS + WGSL.

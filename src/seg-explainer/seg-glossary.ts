@@ -58,8 +58,8 @@ export const SEG_GLOSSARY: Record<string, GlossaryEntry> = {
   },
   flux: {
     title: 'RK4 flux lines',
-    body: 'Magnetic field lines traced around the roller rings (WebGPU path). They come from the rollers only: the magnet layer of the stator rings is not in the field model.',
-    source: 'passes/flux-line-tracer.wgsl'
+    body: 'Magnetic field lines traced around the rings and rollers (WebGPU path). In focus they come from the magnet layers of both, magnetised vertically; the overview and the low quality tiers draw a quick version from the rollers alone.',
+    source: 'physics/field-builders.ts (segMagnets); passes/flux-line-tracer.wgsl'
   },
   ionization: {
     title: 'Ionization / corona torus',

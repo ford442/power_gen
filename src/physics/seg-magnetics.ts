@@ -65,12 +65,17 @@ export function segRingMagnets(layout: SegLayout): SegRingMagnets[] {
   });
 }
 
-/** An annular magnet as field sources: the outer cylinder minus the bore. `pole` +1 = north up. */
-export function pushMagnetBody(out: FieldSourceList, body: MagnetBody, x: number, y: number, z: number, pole: number, scale = 1): void {
+/**
+ * An annular magnet as field sources: the outer cylinder minus the bore.
+ * `pole` +1 = north up. `farM`: see `FieldSourceList.cylinder`; the force needs none.
+ */
+export function pushMagnetBody(
+  out: FieldSourceList, body: MagnetBody, x: number, y: number, z: number, pole: number, scale = 1, farM = 0
+): void {
   const sheet = pole * body.remanenceT / FIELD_MU0;
   const half = body.heightM * scale / 2;
-  out.cylinder([x, y, z], [0, 1, 0], body.outerM * scale, half, sheet);
-  if (body.innerM > 0) out.cylinder([x, y, z], [0, 1, 0], body.innerM * scale, half, -sheet);
+  out.cylinder([x, y, z], [0, 1, 0], body.outerM * scale, half, sheet, farM);
+  if (body.innerM > 0) out.cylinder([x, y, z], [0, 1, 0], body.innerM * scale, half, -sheet, farM);
 }
 
 /** B (T) at a point in metres, ring axis at the origin, y up. */

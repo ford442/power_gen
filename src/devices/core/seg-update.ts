@@ -44,14 +44,14 @@ export const segGetComputeSpeed: NonNullable<DevicePlugin['getComputeSpeed']> = 
   return baseSpeed * (0.15 + 0.85 * (instance.visualizer.segOmega ?? 0));
 };
 
-export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (instance, ctx) => {
+export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (instance) => {
   if (!instance.rollerInstances) return;
 
   const time = instance.visualizer.time;
   const speedMult = instance.speedMult || 1.0;
-  const { deltaTime } = ctx;
 
   const layout = segLayoutOf(instance);
+  instance.visualizer.uploadSegLayoutUniforms?.(instance.physicsState?.segPolarity ?? 1);
   // One phase for the mesh, the plan view, the field sources and the pickup.
   const phase = displaySegPhase(instance.visualizer);
 
@@ -82,7 +82,7 @@ export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (i
     const follow = 1.0 + Math.min(0.35, instance.energyLevel * 0.25 + segOmega * 0.15);
     instance.device.queue.writeBuffer(
       instance.fluxTracerUniformBuffer, 0,
-      fill(scratch.tracer, time, deltaTime, 0.016, lineOpacity, 0.055, follow, 0.0, 0.0)
+      fill(scratch.tracer, time, phase, 0.016, lineOpacity, 0.055, follow, 0.0, 0.0)
     );
   }
 

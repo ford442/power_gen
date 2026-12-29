@@ -10,6 +10,7 @@
 import { REF_ROLLER_RADIUS, REF_ROLLER_HEIGHT } from './seg-layout';
 import type { SegLayout } from './devices/types';
 import { SEG_LAYERS } from '../generated/seg-layers';
+import { segRingPole } from './physics/seg-roller-plant';
 import { ringOrbitAngle, rollerBaseAngle, rollerSpinAngle, spinQuaternion } from './seg-kinematics';
 
 export interface RollerBuildOptions {
@@ -347,20 +348,14 @@ export function createDetailedRollerBuffers(device: GPUDevice, options: Partial<
 }
 
 /**
- * Whether this roller carries north-leading magnetic polarity (alternates around ring).
- * Matches Lorentz moment sign used in flux-line shaders.
+ * Pole tint for instance copperColor channel (fragment shader reads this): the
+ * colour of the end that is up. Every roller of a ring is the same way up,
+ * opposite to the ring it runs on (`segRingPole`, `polarity` from the plant).
  */
-export function isNorthPole(ringIndex: number, localIndex: number): boolean {
-  return ((localIndex + ringIndex) & 1) === 0;
-}
-
-/**
- * Pole tint for instance copperColor channel (fragment shader reads this).
- */
-export function poleTintColor(ringIndex: number, localIndex: number, prototypePreset = 'showroom'): number[] {
+export function poleTintColor(ringIndex: number, polarity: number, prototypePreset = 'showroom'): number[] {
   const north = prototypePreset === 'lab' ? POLE_COLORS.northLab : POLE_COLORS.north;
   const south = prototypePreset === 'lab' ? POLE_COLORS.southLab : POLE_COLORS.south;
-  return isNorthPole(ringIndex, localIndex) ? north : south;
+  return segRingPole(ringIndex, polarity) < 0 ? north : south;
 }
 
 export interface RollerInstanceParams {
@@ -402,6 +397,8 @@ export interface BuildAllRollerInstancesOptions {
   prototypePreset?: string;
   /** Per ring, how far the spin has run from no-slip, rad (seg-kinematics.ts `displaySegSlip`). */
   slip?: readonly number[];
+  /** Ring poles: +1 alternating (default), −1 all the same way up. */
+  polarity?: number;
 }
 
 /**
@@ -409,7 +406,7 @@ export interface BuildAllRollerInstancesOptions {
  * (WebGL2 draw / tests; the WebGPU twin is seg-roller-compute.wgsl).
  */
 export function buildAllRollerInstances(phase: number, layout: SegLayout, options: BuildAllRollerInstancesOptions = {}): Float32Array {
-  const { prototypePreset = 'showroom', slip } = options;
+  const { prototypePreset = 'showroom', slip, polarity = 1 } = options;
 
   const out = new Float32Array(layout.totalRollers * 12);
   let flat = 0;
@@ -417,11 +414,10 @@ export function buildAllRollerInstances(phase: number, layout: SegLayout, option
   for (const ring of layout.rings) {
     const orbitR = ring.orbitRadiusM * layout.worldScale;
     const orbit = ringOrbitAngle(ring, phase);
+    const poleColor = poleTintColor(ring.index, polarity, prototypePreset);
 
     for (let i = 0; i < ring.count; i++) {
       const angle = rollerBaseAngle(ring, i) + orbit;
-      const poleColor = poleTintColor(ring.index, i, prototypePreset);
-      const emissive = isNorthPole(ring.index, i) ? 0.08 : 0.0;
 
       out.set(
         packRollerInstance({
@@ -429,7 +425,7 @@ export function buildAllRollerInstances(phase: number, layout: SegLayout, option
           ringIndex: ring.index,
           rotation: spinQuaternion(rollerSpinAngle(ring, angle) + (slip?.[ring.index] ?? 0)),
           poleColor,
-          emissive
+          emissive: 0.04
         }),
         flat * 12
       );
@@ -445,7 +441,6 @@ export default {
   POLE_COLORS,
   buildDetailedRollerMesh,
   createDetailedRollerBuffers,
-  isNorthPole,
   poleTintColor,
   packRollerInstance,
   computeRollerRotation,

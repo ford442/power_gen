@@ -17,9 +17,11 @@ import { FIELD_MU0, evaluateFieldT } from './field-eval';
 import { FieldSourceList, quatRotateInv, yawQuat, type V3 } from './field-sources';
 import type { SegLayout } from '../devices/types';
 import { ringOrbitAngle, rollerBaseAngle } from '../seg-kinematics';
+import { pushMagnetBody, segRingMagnets } from './seg-magnetics';
+import { segRingPole } from './seg-roller-plant';
 
 export const FIELD_BUILDER_NAMES = [
-  'segRollers',
+  'segMagnets',
   'halbachArray',
   'halbachRing',
   'polePair',
@@ -84,36 +86,44 @@ const stateNum = (ctx: FieldBuildContext, key: string, d: number) => num(ctx.sta
 const DEFAULT_BR_T = 1.48;
 
 /**
- * SEG rollers: one magnetised sphere per roller, exactly where
- * seg-roller-compute.wgsl puts the mesh (the session's SEG phase,
- * seg-kinematics.ts), moment tangential, |m| = M·V of the drawn roller
- * (SEG_MAGNET M ≈ 1.12 MA/m). Core radius = roller radius.
+ * The SEG's magnets: the magnet layer of each stator ring and of every roller
+ * (generated/seg-layers.ts through seg-magnetics.ts), annuli magnetised along
+ * the vertical axis. Rollers stand where the meshes do (seg-kinematics.ts) and
+ * oppose their own ring; the rings follow the plant's polarity. The hold force
+ * is computed from the same bodies.
  */
-const segRollers: FieldBuilder = (ctx, params, strength, out, seeds) => {
+const segMagnets: FieldBuilder = (ctx, params, strength, out, seeds) => {
   const layout = ctx.segLayout;
   if (!layout) return;
   const ws = layout.worldScale;
   const phase = num(ctx.segPhase, 0);
-  const M = num(params.magnetizationAPerM, 1.12166e6) * strength;
+  const polarity = stateNum(ctx, 'segPolarity', 1);
   const seedsPerRoller = Math.max(1, Math.round(num(params.seedsPerRoller, 2)));
-  const u = ctx.unitM;
-  layout.rings.forEach((ring, ringIdx) => {
+  const seedsPerRing = Math.round(num(params.seedsPerRing, 12));
+  // Everything through unitM, so a preset whose worldScale ≠ 1/unitM stays self-consistent.
+  const scale = ws * ctx.unitM;
+  segRingMagnets(layout).forEach(({ stator, roller }, i) => {
+    const ring = layout.rings[i];
+    const pole = segRingPole(i, polarity) * strength;
+    const mid = (stator.innerM + stator.outerM) / 2 * ws;
+    pushMagnetBody(out, stator, 0, 0, 0, pole, scale);
+    for (let s = 0; s < seedsPerRing; s++) {
+      const a = (s + 0.5) / seedsPerRing * 2 * Math.PI;
+      seeds.push(Math.cos(a) * mid, stator.heightM * ws * 0.53, Math.sin(a) * mid);
+    }
     const R = ring.orbitRadiusM * ws;
-    const rollerR = ring.rollerRadiusM * ws;
-    // Everything through unitM, so a preset whose worldScale ≠ 1/unitM stays self-consistent.
-    const vol = Math.PI * (rollerR * u) ** 2 * (ring.rollerHeightM * ws * u);
     const orbit = ringOrbitAngle(ring, phase);
-    for (let i = 0; i < ring.count; i++) {
-      const a = rollerBaseAngle(ring, i) + orbit;
+    const farM = 3 * Math.hypot(roller.outerM, roller.heightM / 2) * scale;
+    const wall = (roller.innerM + roller.outerM) / 2 * ws;
+    for (let k = 0; k < ring.count; k++) {
+      const a = rollerBaseAngle(ring, k) + orbit;
       const x = Math.cos(a) * R, z = Math.sin(a) * R;
-      // Alternate poles round the ring, like the mesh's N/S tint.
-      const pole = ((i + ringIdx) & 1) === 0 ? 1 : -1;
-      const m = M * vol * pole;
-      out.dipole([x * u, 0, z * u], [-Math.sin(a) * m, 0, Math.cos(a) * m], rollerR * u);
+      pushMagnetBody(out, roller, x * ctx.unitM, 0, z * ctx.unitM, -pole, scale, farM);
       for (let s = 0; s < seedsPerRoller; s++) {
+        // Top face toward the ring, bottom face away from it, and so on.
         const side = s % 2 === 0 ? 1 : -1;
-        const lift = (Math.floor(s / 2) - 0.5 * (seedsPerRoller > 2 ? 1 : 0)) * rollerR * 0.4;
-        seeds.push(x - Math.sin(a) * rollerR * 1.05 * side, lift, z + Math.cos(a) * rollerR * 1.05 * side);
+        const r = 1 - side * wall / R;
+        seeds.push(x * r, side * roller.heightM * ws * 0.53, z * r);
       }
     }
   });
@@ -305,7 +315,7 @@ const lorentzCircuit: FieldBuilder = (ctx, params, strength, out, seeds) => {
 };
 
 export const FIELD_BUILDERS: Readonly<Record<FieldBuilderName, FieldBuilder>> = {
-  segRollers,
+  segMagnets,
   halbachArray,
   halbachRing,
   polePair,
