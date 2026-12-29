@@ -23,7 +23,7 @@ const m = await bundleTs({
   contents: `
     import './src/devices/register-plugins';
     export * from './src/devices/device-registry';
-    export { deviceDraw, loadDeviceDraw, PAD_LAYOUT } from './src/devices/device-draw';
+    export { deviceDraw, holdDeviceDrawsExcept, loadDeviceDraw, releaseDeviceDraws, PAD_LAYOUT } from './src/devices/device-draw';
     export { DeviceComputeManager } from './src/device-compute';
     export { DeviceUniformManager } from './src/device-uniforms';
     export { DeviceGeometry } from './src/device-geometry';
@@ -166,6 +166,22 @@ describe('a JS-only bench is its plugin', () => {
       console.error = error;
     }
     assert.equal(errors.length, 1);
+  });
+
+  it('while a link to one bench is applied, only that bench fetches its drawing', () => {
+    const fetched = [];
+    const bench = (id) => ({ id, loadDraw: async () => { fetched.push(id); return {}; } });
+    const [linked, other] = [bench('linked-bench'), bench('other-bench')];
+    m.holdDeviceDrawsExcept('linked-bench');
+    try {
+      m.deviceDraw(other);
+      m.deviceDraw(linked);
+      assert.deepEqual(fetched, ['linked-bench']);
+    } finally {
+      m.releaseDeviceDraws();
+    }
+    m.deviceDraw(other);
+    assert.deepEqual(fetched, ['linked-bench', 'other-bench'], 'released: the next draw fetches');
   });
 });
 

@@ -4,14 +4,14 @@
     "local": {
       "transfer": {
         "webgl2": {
-          "cold": 352,
-          "warm": 6.2,
-          "warm-sw": 9.9
+          "cold": 399,
+          "warm": 9.8,
+          "warm-sw": 15.4
         },
         "webgpu": {
-          "cold": 466.8,
-          "warm": 6.2,
-          "warm-sw": 9.9
+          "cold": 527.3,
+          "warm": 9.8,
+          "warm-sw": 15.4
         }
       },
       "ttff": {

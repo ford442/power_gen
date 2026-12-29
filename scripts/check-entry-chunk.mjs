@@ -64,7 +64,7 @@ const LAZY = [
     allow: ['src/debug-panel-entry.ts'],
     why: 'performance panel — built on first Ctrl+Shift+D / window.openDebugPanel() (#281)'
   },
-  { prefix: 'src/fdtd-heatmap-overlay.ts', why: 'CPU wave heatmap — WebGL2 only, main.ts imports it there' },
+  { prefix: 'src/fdtd-heatmap-overlay.ts', why: 'CPU wave heatmap — WebGL2 only, main.ts imports it on first pulse-coil focus' },
   { prefix: 'src/seg-hold-panel.ts', why: 'Magnetic hold panel and force arrows — part of the seg-ring-panel chunk' },
   { prefix: 'src/seg-force-arrows.ts', why: 'Magnetic hold panel and force arrows — part of the seg-ring-panel chunk' },
   { prefix: 'src/seg-ring-panel.ts', why: 'SEG ring details (hover card, layer list) — bench-window-api.ts imports it on first SEG focus' },

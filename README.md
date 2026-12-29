@@ -34,6 +34,7 @@ Default boot **requires WebGPU**. GPU-less / agent path (explicit opt-in): [open
 See the [Device Gallery](docs/DEVICE_GALLERY.md) for all 18 benches, with screenshots and literature links.
 
 ## Future Plans
+Open work is tracked in the [issue list](https://github.com/ford442/power_gen/issues). Longer-term:
 - Artist CAD in place of the generated placeholder GLBs ([GLTF_ASSETS.md](docs/GLTF_ASSETS.md))
 - Hardware bridge hooks for Quanta product twins, once specs are available
 - More classroom apparatus, one scoped fidelity pass at a time ([how to add a bench](docs/AGENTS.md#add-a-bench))
