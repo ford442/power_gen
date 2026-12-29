@@ -8,6 +8,7 @@
  * `set` / `ramp` / `sweep` must name knobs. The result is a normalised copy:
  * canonical knob ids, numeric knob values, steps in time order.
  */
+import { AC_HUB, AC_MEMBERS } from '../../generated/ac-ports';
 import { CIRCUIT_PORT_DEVICES } from '../../generated/circuit-ports';
 import { resolveCircuitConfig } from '../circuit/examples';
 import { isCircuitKey, isCircuitKnob } from '../circuit/keys';
@@ -98,8 +99,8 @@ export function benchConfigDefaults(v: { devices: readonly string[] }): Record<s
   return {
     fieldCoupling: LAB_CONFIG_DEFAULTS.fieldCoupling,
     chargeCoupling: LAB_CONFIG_DEFAULTS.chargeCoupling,
-    // Linked, both benches run on another clock than the offline bench (ADR-0023).
-    ...(v.devices.some((d) => d === 'home-solar' || d === 'e-scooter') ? { homeMobility: LAB_CONFIG_DEFAULTS.homeMobility } : {}),
+    // Linked, the benches of the home AC bus run on another clock than the offline bench (ADR-0023).
+    ...([AC_HUB, ...AC_MEMBERS].some((p) => v.devices.includes(p.device)) ? { homeMobility: LAB_CONFIG_DEFAULTS.homeMobility } : {}),
     ...(v.devices.includes('halbach-viz') ? { halbachLinear: LAB_CONFIG_DEFAULTS.halbachLinear } : {}),
     // The SEG plant turns the rollers of the layout on screen (ADR-0024).
     ...(v.devices.includes('seg') ? { layout: SEG_LAYOUT_PRESETS.searl, segPolarity: LAB_CONFIG_DEFAULTS.segPolarity } : {}),
@@ -156,7 +157,7 @@ export function validateExperiment(raw: unknown): ValidatedExperiment {
     config[k] = c;
   }
   // The offline bench steps one focus plant on lab time; the linked pair needs two on its own clock.
-  if (config.homeMobility === true) err('config.homeMobility: a run cannot link the home and scooter benches (ADR-0023)');
+  if (config.homeMobility === true) err('config.homeMobility: a run cannot link the benches of the home AC bus (ADR-0023)');
   // A wired circuit (#256): compile it now, so a bad netlist or a key that
   // names no node / element fails here rather than mid-run.
   let circuit: CompiledCircuit | null = null;

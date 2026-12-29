@@ -82,12 +82,12 @@ export interface LabCircuitStepper extends CircuitAccess {
   reset?(): void;
 }
 
-/** What the session needs of the home ↔ scooter bus (src/mobility/network.ts, a lazy chunk). */
+/** What the session needs of the home AC bus (src/mobility/network.ts, a lazy chunk). */
 export interface LabMobilityStepper {
   readonly couplingEnabled: boolean;
   /** Whether the bus steps this bench now (its state then survives a focus change). */
   owns(deviceId: string): boolean;
-  /** Couple and step both benches over the batch. */
+  /** Couple and step every linked bench over the batch. */
   step(batch: PlantBatch): void;
   setCouplingEnabled(enabled: boolean): void;
   /** The running day as a LabConfig `homeMobilityState`, or null while off. */

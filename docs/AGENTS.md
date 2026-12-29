@@ -624,6 +624,7 @@ npm run wasm:native:san  # sim_core_test under ASan + UBSan (skips if no sanitiz
 npm run test:plant-worker # LabSession ⇄ plant worker contract (Node worker_threads)
 npm run test:coupling     # field / charge / energy-graph buses (ADR-0011, ADR-0013)
 npm run test:home-mobility # home ↔ scooter transfer: a full day conserves energy, rewind / snapshot / link / CSV (ADR-0023)
+npm run test:energy-bus # the home AC bus with N members: acPort validation, balance, one clock, join / leave (ADR-0023)
 npm run wasm:build    # scripts/build-wasm.sh
 ```
 
@@ -804,6 +805,7 @@ it look good, can the visitor interact with it, and is the physics still honest.
 - **New operator slider for a bench:** a `setpoints[]` row on its catalog entry (no `index.html` edit); make the plant read the `stateKey` (null/NaN = unset), add the field to `renderers/shared/device-physics.ts`, and cover it in `scripts/tests/lab-mode.test.mjs`.
 - **New shader pass:** `.wgsl` in `passes/` + layout name in `pipeline-layout/` + BINDINGS row + `check:wgsl` (+ `check:post` if CPU struct).
 - **New plant mode in WASM:** next `reservedWasmModes` slot in the catalog, then `cpp/src/sim_core.*`. Bridge `setMode` takes a device **id**, not `shaderMode`.
+- **A bench on the home AC bus:** an `acPort` on its catalog row and a `BusMember` in `src/mobility/` — only for a plant that closes its own energy balance ([ADR-0023 → Add a member](./adr/0023-home-mobility-transfer.md#add-a-member)).
 - **Energy coupling:** pipes are visual today; physical network intent is ADR-0004.
 
 ## Code style (short)

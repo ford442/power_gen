@@ -128,10 +128,11 @@ slots are a separate `shaderMode` namespace — see docs/MODE_MATRIX.md.
 - **Heron's plant** is Bernoulli + Darcy–Weisbach, the same in TS and C++ (`test:golden`); the C++
   plant needs the layout preset sent to it (`setHeronLayout`). 0.64 m per scene unit, SI gravity.
 - Overview can enable all; particles/meshes scale with quality and view LOD.
-- **Home ↔ scooter** (`src/mobility/`, ADR-0023) is the only bus that moves energy between plants. While linked,
-  `LabSession` steps the pair (`_busOwned`) with one clock scale; its state is plant state under `state.linkFields`
-  (TS-only, outside the C++ layout hash). Never feed it from `energyPipes` or a nameplate, and add no other pair
-  whose plants do not each close their own energy balance.
+- **Home ↔ scooter** (`src/mobility/`, ADR-0023) is the only bus that moves energy between plants: a hub
+  (`home-solar`) and N members, each a signed `acPort` on its catalog row plus a `BusMember` (`energy-bus.ts` knows
+  no bench by name). While linked, `LabSession` steps the bus (`_busOwned`) with one clock scale; its state is plant
+  state under `state.linkFields` (TS-only, outside the C++ layout hash). Never feed it from `energyPipes` or a
+  nameplate, and add no member whose plant does not close its own energy balance.
 - **Circuit Lab** (`src/circuit/`, ADR-0018): `pulse-coil`, `homopolar`,
   `transformer` have catalog `ports`. A wired bench is stepped by its port
   driver with the C++ MNA solver (`cpp/src/circuit/`, no TS mirror; it runs
@@ -193,6 +194,7 @@ npm run test:lab-mode # labMode preset precedence + catalog setpoints + focus an
 npm run test:home-solar # home PV + LFP battery: sun, NOCT, OCV, PV + grid = load + battery, day vs forecast
 npm run test:e-scooter # e-scooter: hub motor / regen limits, regen vs friction heat, full-pack BMS, Auto ride, each extra generator's cost, WGSL packet points
 npm run test:home-mobility # home ↔ scooter transfer: a full day conserves energy (full / empty batteries), charger, one clock, rewind / snapshot / #lab2= / CSV, challenge (ADR-0023)
+npm run test:energy-bus # the home AC bus with N members: acPort validation, books with a made-up source and load, one clock, join / leave (ADR-0023)
 npm run test:drop-tube # drop-tube k / end taper / loops vs quadrature, transit vs RK4
 npm run test:hartmann # MHD duct: analytic Hartmann profile (TS vs C++), timeline parcels, Ha range (docs/FLUIDS.md)
 npm run test:ir-view  # IR view: the ramp's three copies, lumped bodies from the catalog, which bench has a model, every mesh shader's switch

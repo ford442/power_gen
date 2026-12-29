@@ -25,14 +25,17 @@
  * Not modelled: shading, soiling, string mismatch, inverter clipping curves,
  * battery ageing, temperature of the pack, real weather, latitude / season.
  *
- * Linked to the e-scooter (ADR-0023, src/mobility/) the charger's draw is part
- * of the load, the clock scale is shared, and each source → sink flow is booked.
+ * It is the hub of the home AC bus (ADR-0023, src/mobility/). Linked, every
+ * other source on the bus adds to the PV and every other load to the house's,
+ * the clock scale is shared, and each source → sink flow is booked. Which
+ * benches those are is the catalog's `acPort` blocks (../ac-ports.ts).
  *
  * JS-only by design (`wasmMode: null`): an algebraic balance per step.
  * Shader indices: physics/devices.json (codegen) — do not hardcode.
  */
 
 import { LED_SOLAR_CORE } from '../../../generated/physics-constants';
+import { AC_HUB, AC_MEMBERS, field, ledgerKey, portW, setField } from '../ac-ports';
 import type { DevicePlugin } from '../types';
 import type { DevicePhysicsState } from '../../renderers/shared/device-physics';
 import { homeLinkState } from '../../renderers/shared/home-mobility-state';
@@ -147,6 +150,8 @@ export function forecastDailyYieldKwh(clarity: number): number {
 export interface HomeSolarFlows {
   poaWm2: number;
   pvW: number;
+  /** PV and every other source on the bus, W. */
+  supplyW: number;
   loadW: number;
   /** + charging, − discharging (at the DC bus, W). */
   batteryW: number;
@@ -157,11 +162,13 @@ export interface HomeSolarFlows {
 /**
  * One balance. Over a step of `stepS` simulated seconds the battery takes or
  * gives no more than it has room for (0 = the instantaneous balance).
+ * `otherSourcesW` is what the bus's other sources deliver.
  */
-export function balanceFlows(hour: number, clarity: number, soc: number, loadW: number, stepS = 0): HomeSolarFlows {
+export function balanceFlows(hour: number, clarity: number, soc: number, loadW: number, stepS = 0, otherSourcesW = 0): HomeSolarFlows {
   const poaWm2 = planeOfArrayIrradiance(hour, clarity);
   const pvW = arrayDcPowerW(poaWm2) * HOME_SOLAR.inverterEfficiency;
-  const net = pvW - loadW;
+  const supplyW = pvW + otherSourcesW;
+  const net = supplyW - loadW;
   const perSoc = stepS > 0 ? HOME_SOLAR.batteryCapacityWh * 3600 / stepS : Infinity;
   let batteryW = 0;
   if (net > 0 && soc < HOME_SOLAR.socMax - 1e-6) {
@@ -169,43 +176,58 @@ export function balanceFlows(hour: number, clarity: number, soc: number, loadW: 
   } else if (net < 0 && soc > HOME_SOLAR.socMin + 1e-6) {
     batteryW = -Math.min(-net, HOME_SOLAR.batteryMaxW, (soc - HOME_SOLAR.socMin) * perSoc * BATTERY_ETA);
   }
-  const gridW = loadW + batteryW - pvW;
-  return { poaWm2, pvW, loadW, batteryW, gridW };
+  const gridW = loadW + batteryW - supplyW;
+  return { poaWm2, pvW, supplyW, loadW, batteryW, gridW };
 }
 
-/** A finite clock scale means the bench is linked to the scooter; its value, else null. */
+/** A finite clock scale means the bench is linked to the home AC bus; its value, else null. */
 export function linkedClockScale(scale: number | null | undefined): number | null {
   return typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : null;
 }
 
 /**
- * Book one step's flows. PV serves the loads first, then the battery, then the
- * grid; in a deficit the battery and then the grid make up the rest. House and
- * scooter share one bus, so each is supplied by the same mix.
+ * Book one step's flows. The sources serve the loads first, then the battery,
+ * then the grid; in a deficit the battery and then the grid make up the rest.
+ * Everything shares one bus, so every load is supplied by the same mix, and
+ * every sink takes from the sources in proportion to what each delivers. PV and
+ * the house are what the other ports leave, so the split adds up exactly.
  */
-function bookFlows(state: DevicePhysicsState, f: HomeSolarFlows, scooterW: number, simDt: number): void {
+function bookFlows(state: DevicePhysicsState, f: HomeSolarFlows, simDt: number): void {
   const kwh = simDt / 3.6e6;
-  const share = f.loadW > 0 ? scooterW / f.loadW : 0;
-  const pvLoad = Math.min(f.pvW, f.loadW);
-  const batteryLoad = Math.max(0, -f.batteryW);
-  const gridLoad = Math.max(0, f.gridW);
-  const add = (key: HomeLedgerKey, w: number): void => { state[key] = (state[key] ?? 0) + w * kwh; };
-  add('homeLedgerPvHouseKwh', pvLoad * (1 - share));
-  add('homeLedgerPvScooterKwh', pvLoad * share);
-  add('homeLedgerPvBatteryKwh', Math.max(0, f.batteryW));
-  add('homeLedgerPvGridKwh', Math.max(0, -f.gridW));
-  add('homeLedgerBatteryHouseKwh', batteryLoad * (1 - share));
-  add('homeLedgerBatteryScooterKwh', batteryLoad * share);
-  add('homeLedgerGridHouseKwh', gridLoad * (1 - share));
-  add('homeLedgerGridScooterKwh', gridLoad * share);
+  const direct = Math.min(f.supplyW, f.loadW);
+  const charge = Math.max(0, f.batteryW);
+  const exported = Math.max(0, -f.gridW);
+  const add = (source: string, sink: string, w: number): void => {
+    const key = ledgerKey(source, sink);
+    setField(state, key, field(state, key) + w * kwh);
+  };
+  const toLoads = (source: string, w: number): void => {
+    let house = 1;
+    for (const port of AC_MEMBERS) {
+      if (port.role !== 'load') continue;
+      const share = f.loadW > 0 ? portW(state, port) / f.loadW : 0;
+      add(source, port.ledger, w * share);
+      house -= share;
+    }
+    add(source, 'House', w * Math.max(0, house));
+  };
+  const generation = (source: string, share: number): void => {
+    toLoads(source, direct * share);
+    add(source, 'Battery', charge * share);
+    add(source, 'Grid', exported * share);
+  };
+  // Clamped: rounding must not book −1e-20 when one port is all there is.
+  let pv = 1;
+  for (const port of AC_MEMBERS) {
+    if (port.role !== 'source') continue;
+    const share = f.supplyW > 0 ? portW(state, port) / f.supplyW : 0;
+    generation(port.ledger, share);
+    pv -= share;
+  }
+  generation(AC_HUB.ledger, Math.max(0, pv));
+  toLoads('Battery', Math.max(0, -f.batteryW));
+  toLoads('Grid', Math.max(0, f.gridW));
 }
-
-/** The eight source → sink totals. */
-export const HOME_LEDGER_KEYS = [
-  'homeLedgerPvHouseKwh', 'homeLedgerPvBatteryKwh', 'homeLedgerPvGridKwh', 'homeLedgerPvScooterKwh',
-  'homeLedgerBatteryHouseKwh', 'homeLedgerBatteryScooterKwh', 'homeLedgerGridHouseKwh', 'homeLedgerGridScooterKwh'
-] as const;
-export type HomeLedgerKey = (typeof HOME_LEDGER_KEYS)[number];
 
 const DT_CLAMP_S = 0.1;
 
@@ -224,11 +246,17 @@ export const stepHomeSolarPhysics: NonNullable<DevicePlugin['stepPhysics']> = (s
   const clarity = typeof sky === 'number' && Number.isFinite(sky) ? clamp01(sky) : clarityFromDrive(Number.isFinite(drive) ? drive : 1);
   const pinned = state.homeSolarLoadSetpointW;
   const houseW = typeof pinned === 'number' && Number.isFinite(pinned) ? Math.max(0, pinned) : householdLoadW(hour);
-  const scooterW = linked !== null ? Math.max(0, state.homeSolarScooterW ?? 0) : 0;
-  const loadW = houseW + scooterW;
+  let loadW = houseW;
+  let otherSourcesW = 0;
+  if (linked !== null) {
+    for (const port of AC_MEMBERS) {
+      if (port.role === 'load') loadW += portW(state, port);
+      else otherSourcesW += portW(state, port);
+    }
+  }
   let soc = state.homeSolarSoc ?? 0.5;
 
-  const f = balanceFlows(hour, clarity, soc, loadW, simDt);
+  const f = balanceFlows(hour, clarity, soc, loadW, simDt, otherSourcesW);
   const ocv = batteryOcvV(soc);
   // Pack current from P = V·I with V = OCV + I·R (charging positive).
   const R = HOME_SOLAR.batteryResistanceOhm;
@@ -253,7 +281,7 @@ export const stepHomeSolarPhysics: NonNullable<DevicePlugin['stepPhysics']> = (s
   state.homeSolarBatteryA = I;
   state.homeSolarEfficiency = f.poaWm2 > 1 ? f.pvW / (f.poaWm2 * ARRAY_AREA_M2) : 0;
   state.homeSolarYieldKwh = (state.homeSolarYieldKwh ?? 0) + f.pvW * simDt / 3.6e6;
-  if (linked !== null) bookFlows(state, f, scooterW, simDt);
+  if (linked !== null) bookFlows(state, f, simDt);
   state.energyLevel = clamp01(f.pvW / HOME_SOLAR.arrayStcW * 0.7 + soc * 0.3);
 };
 

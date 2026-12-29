@@ -126,7 +126,7 @@ block (unique keys / paths, keys that exist on `DevicePhysicsState`, shapes)
 and emits the files in the table below.
 
 **`linkFields`** beside `fields` holds the same rows for state that only a
-TypeScript session bus uses (the home ↔ scooter link, ADR-0023). They are saved,
+TypeScript session bus uses (the home AC bus, ADR-0023). They are saved,
 rewound and restored like `fields`, but are left out of the layout hash, so adding
 one does not make the shipped WASM refuse snapshots. A row with a `cpp` path is an
 error there. Restoring a snapshot also switches that link to match how it was saved.

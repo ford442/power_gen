@@ -1123,6 +1123,7 @@
       "wasmMode": null,
       "telemetryKeys": ["homeSolarPvW", "homeSolarSoc", "homeSolarBatteryV", "homeSolarBatteryA", "homeSolarLoadW", "homeSolarGridW", "homeSolarEfficiency", "homeSolarYieldKwh", "homeSolarForecastKwh", "homeSolarScooterW", "homeSolarDay", "homeSolarHour", "homeLedgerPvHouseKwh", "homeLedgerPvBatteryKwh", "homeLedgerPvGridKwh", "homeLedgerPvScooterKwh", "homeLedgerBatteryHouseKwh", "homeLedgerBatteryScooterKwh", "homeLedgerGridHouseKwh", "homeLedgerGridScooterKwh"],
       "fidelity": "JS-only energy balance: clear-sky sun × clarity, NOCT panel temperature, flat inverter η, lumped LFP pack (OCV(SoC) + R); a compressed 2-minute day",
+      "acPort": { "role": "hub", "clockKey": "homeSolarClockScale", "ledger": "Pv", "label": "Solar" },
       "state": {
         "plant": null,
         "fields": [
@@ -1261,6 +1262,7 @@
         "scooterRegenEff"
       , "scooterChargerW", "scooterTripMode", "scooterRouteM", "scooterLedgerChargerKwh", "scooterLedgerDeckKwh", "scooterLedgerGeneratorKwh", "scooterLedgerRegenKwh", "scooterLedgerRoadKwh", "scooterLedgerHeatKwh", "scooterLedgerKm", "scooterChallenge"],
       "fidelity": "JS-only, real time: point-mass vehicle, BLDC hub as a DC equivalent with limited regen and a friction brake, lumped NMC pack and temperatures, deck solar + one extra generator",
+      "acPort": { "role": "load", "clockKey": "scooterClockScale", "hubKey": "homeSolarScooterW", "ledger": "Scooter", "label": "Scooter", "box": "Scooter charger" },
       "state": {
         "plant": null,
         "fields": [

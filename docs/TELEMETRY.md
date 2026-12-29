@@ -293,13 +293,14 @@ telemetryHub.getSnapshot().chargeNetwork
 // }
 ```
 
-## Home and scooter link (energy, one pair)
+## Home and scooter link (energy, the home AC bus)
 
 The fourth bus, on its own switch: `?homeMobility=1` (or `localStorage
 seg-home-mobility`, or **Home and scooter** in the operator panel).
 `MobilityNetwork` (`src/mobility/network.ts`, a lazy chunk) is the only one that
 **transfers** energy: the scooter's charger is part of the home bench's load, and
 the same energy, less 10 % charger loss, reaches the scooter's pack — ADR-0023.
+The bus takes any bench with an `acPort` in the catalog; today that is the scooter.
 
 | Mode | Behavior |
 |------|----------|

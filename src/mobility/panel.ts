@@ -228,9 +228,8 @@ export class MobilityPanel {
 
     setText(this.when, `Day ${(pair.home.homeSolarDay ?? 0) + 1}, ${clockText(pair.home.homeSolarHour ?? 0)}`);
     const get = (id: string): number => totals.get(id) ?? 0;
-    const wall = get('pvScooter') + get('batteryScooter') + get('gridScooter');
     const own = get('deck') + get('regen');
-    setText(this.summary, `${books.km.toFixed(1)} km so far. The house supplied ${formatKwh(wall)} to the scooter, ${formatKwh(get('gridScooter'))} of it from the grid. `
+    setText(this.summary, `${books.km.toFixed(1)} km so far. The house supplied ${formatKwh(books.chargerWallKwh)} to the scooter, ${formatKwh(get('gridScooter'))} of it from the grid. `
       + `Deck solar and regen gave the scooter ${formatKwh(own)} that the house did not have to.`);
 
     const challenge = challengeText(pair);

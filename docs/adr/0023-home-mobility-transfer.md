@@ -1,6 +1,6 @@
 # ADR-0023: Home ↔ scooter energy transfer (one pair, one clock)
 
-- **Status:** Accepted
+- **Status:** Accepted, amended 2026-12 ([a bus of N members](#amendment-a-bus-of-n-members-2026-12))
 - **Date:** 2026-12
 
 ## Context
@@ -157,7 +157,7 @@ solar canopy wins.
   docs/DEVICE_GALLERY.md still hold.
 - Not a precedent for the rest of the lab. The other benches' watts are nameplate
   estimates; joining them this way would launder an illustration into a balance.
-  Another pair needs two plants that each close their own books first.
+  Another member needs a plant that closes its own books first (see the amendment).
 - No vehicle-to-home. The transfer is one way.
 - Not available to experiment files. `homeMobility: true` in an experiment is an
   error, because the offline bench steps one focus plant on its own clock.
@@ -173,3 +173,70 @@ solar canopy wins.
   through `LabSession`. No WGSL or C++ logic changed.
 
 Tests: `npm run test:home-mobility`.
+
+## Amendment: a bus of N members (2026-12)
+
+### Why
+
+The link was written for exactly two plants: `pair.home`, `pair.scooter`, a clock
+key and a charger field each spelled out. A third plant (a wind turbine is next)
+would have doubled those special cases, in the plant, the bus, the ledger and the
+Sankey.
+
+### What changed
+
+The house's AC bus has one **hub** and any number of **members**. The hub is
+`home-solar`: its battery and grid connection balance whatever the members do.
+
+| Part | Where |
+|------|-------|
+| Who may join, and which way the power goes | `acPort` on the catalog row (`scripts/lib/catalog-ac-ports.mjs` → `generated/ac-ports.ts`, table in docs/MODE_MATRIX.md) |
+| The balance and the source → sink split | the hub's plant, over every port (`devices/quanta/home-solar.ts`) |
+| Linking, the clock, stepping | `EnergyBus` (`src/mobility/energy-bus.ts`), which knows no bench by name |
+| What a bench does there | its `BusMember` (`src/mobility/scooter-member.ts`) |
+
+1. **A signed port.** A member states its AC power for a batch, + into the bus and
+   − out of it. The hub keeps the size; the port's `role` (`source` or `load`) is the
+   sign, so a source cannot draw and a load cannot feed. The other way round is a
+   second port, not a negative number; vehicle-to-home is still out.
+2. **One clock.** Every member says the fastest scale it can follow now, and the
+   slowest one sets the bus. With the house and the scooter that is the 720 × and
+   120 × above.
+3. **Shares.** Every load is supplied by the same mix, and every sink draws on the
+   sources in proportion to what each delivers. It is the same convention as before,
+   now on both sides. PV and the house are what the ports leave over, so the split
+   adds up.
+4. **Joining and leaving.** A bench that is switched off is handed back alone and
+   the rest carry on. One that joins starts its own link state and restarts
+   everyone's ledger; the day, the charge levels and the other members' trips stay.
+   The bus is linked while the hub and at least one member are on.
+5. **State.** Unchanged: on the plants, under `state.linkFields`. No key was added or
+   renamed, the C++ layout hash is the same, and old snapshots, `hm1;…` links and
+   CSV columns read as before. The positions in `hm1` are written out in `share.ts`,
+   apart from the ledger's order, so a new ledger row cannot shift them.
+
+For the pair nothing moved: the plant state is bit-identical, frame by frame, to
+the two-plant code. One edge differs. If only the scooter's plant was reset while
+linked, the day used to restart with it; now only the books do.
+
+### The rule still holds
+
+**A member must close its own energy balance.** It must give or take exactly the
+power its port states, for the whole batch, out of a store or a loss its own ledger
+shows. A bench whose watts are a nameplate estimate may not have an `acPort`.
+
+### Add a member
+
+1. `acPort` on the catalog row, its `clockKey` in the bench's `state.linkFields`, and
+   on `home-solar` its `hubKey` and one `homeLedger<Source><Sink>Kwh` for each pair.
+   `codegen:catalog` lists the ones that are missing.
+2. The same keys in `renderers/shared/home-mobility-state.ts`, with their isolated values.
+3. A `BusMember`, listed in `MEMBERS` (`src/mobility/network.ts`).
+4. For a source, its colour in `GENERATION_SOURCE` (`src/mobility/ledger.ts`).
+5. For share links, a part of its own after the two in `share.ts`.
+6. A full-day test of the member's own balance.
+
+The Sankey, the ledger table and the house's residual follow from the catalog.
+
+Tests: `npm run test:energy-bus` (two made-up members, a source and a load, beside
+the real pair).

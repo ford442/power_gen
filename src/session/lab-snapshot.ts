@@ -14,6 +14,7 @@
  * batch in flight from before the restore is dropped rather than applied over
  * it. Simulated, not metrology: a snapshot resumes this model's state.
  */
+import { AC_HUB } from '../../generated/ac-ports';
 import { segOperator, OPERATOR_STATUS } from '../seg-operator-state';
 import { telemetryHub } from '../telemetry-hub';
 import { getSimulationSeed, setSimulationSeed } from '../telemetry/deterministic-rng';
@@ -183,11 +184,12 @@ export async function restoreLabSnapshot(input: unknown): Promise<boolean> {
     else session.setMode(view);
   }
 
-  // The home ↔ scooter link is plant state (ADR-0023), so its bus follows the
-  // snapshot. Switched first: linking and unlinking both write to the plants.
-  if (snap.devices['home-solar']) {
+  // The home AC bus is plant state (ADR-0023), so it follows the snapshot.
+  // Switched first: linking and unlinking both write to the plants.
+  const hub = snap.devices[AC_HUB.device];
+  if (hub) {
     // A nullable key is saved as −1 for null.
-    const linked = Number(snap.devices['home-solar'].homeSolarClockScale ?? -1) > 0;
+    const linked = Number(hub[AC_HUB.clockKey] ?? -1) > 0;
     await window.setHomeMobility?.(linked, { remember: false });
   }
 

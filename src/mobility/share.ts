@@ -6,12 +6,16 @@
  *
  *   hm1;<home-solar values, comma-separated>;<e-scooter values>
  *
+ * The lists are the wire format: links already shared are read by position, so
+ * they are written out here rather than taken from the bus's ledger, and a row is
+ * never inserted. A bench that joins the bus later adds a part of its own.
+ *
  * Untrusted input: every value is parsed as a number and clamped to its range;
  * an empty one is null (nullable keys) or left as it is.
  */
 import type { DevicePhysicsState } from '../renderers/shared/device-physics';
 import { COMMUTE } from '../devices/quanta/commute-route';
-import { HOME_LEDGER_KEYS, HOME_SOLAR } from '../devices/quanta/home-solar';
+import { HOME_SOLAR } from '../devices/quanta/home-solar';
 import { SCOOTER_LEDGER_KEYS } from '../devices/quanta/e-scooter-plant';
 
 const VERSION = 'hm1';
@@ -36,7 +40,14 @@ const HOME_SLOTS: readonly Slot[] = [
   { key: 'homeSolarYieldKwh', digits: 4, min: 0, max: 1000 },
   { key: 'homeSolarSkySetpoint', digits: 3, min: 0, max: 1, type: 'nullable' },
   kwh('homeLedgerStartKwh'),
-  ...HOME_LEDGER_KEYS.map(kwh)
+  kwh('homeLedgerPvHouseKwh'),
+  kwh('homeLedgerPvBatteryKwh'),
+  kwh('homeLedgerPvGridKwh'),
+  kwh('homeLedgerPvScooterKwh'),
+  kwh('homeLedgerBatteryHouseKwh'),
+  kwh('homeLedgerBatteryScooterKwh'),
+  kwh('homeLedgerGridHouseKwh'),
+  kwh('homeLedgerGridScooterKwh')
 ];
 
 const SCOOTER_SLOTS: readonly Slot[] = [
