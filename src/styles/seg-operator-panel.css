@@ -155,6 +155,17 @@
   border-color: rgba(61, 255, 160, 0.35);
 }
 
+/* Our choice, no source gives it / asserted in the literature, never verified. */
+.seg-src-badge.assumed {
+  color: #8ab4ff;
+  border-color: rgba(138, 180, 255, 0.4);
+}
+
+.seg-src-badge.claim {
+  color: #ff8f7a;
+  border-color: rgba(255, 143, 122, 0.45);
+}
+
 .seg-led-value {
   font-family: var(--op-mono);
   font-size: 0.95rem;

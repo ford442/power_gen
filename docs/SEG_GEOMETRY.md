@@ -3,8 +3,9 @@
 What the SEG bench draws, where each number comes from, and which parts are
 modelling choices. Code: `src/seg-layout.ts` (rings and rollers),
 `src/seg-kinematics.ts` (motion), `src/seg-coil-layout.ts` (coil ring and
-pickup). Tests: `scripts/tests/seg-motion.test.mjs`,
-`seg-phase-session.test.mjs`, `seg-rings.test.mjs`, and
+pickup), `src/seg-stator-model.ts` and `src/seg-ring-materials.ts` (layers and
+masses). Tests: `scripts/tests/seg-motion.test.mjs`,
+`seg-phase-session.test.mjs`, `seg-rings.test.mjs`, `seg-ring-layers.test.mjs`, and
 `gpu/golden-rollers.test.mjs` for the WGSL pass.
 
 ## Rings and rollers
@@ -37,6 +38,58 @@ Derived sizes (full quality; scene units = metres × `worldScale`):
 | | outer | 16 | 5500.0 mm | 1048.0 mm | 7336.0 mm | 5.25 | 4253.8 – 4402.0 mm |
 
 Lower quality tiers draw fewer rollers on the same orbits at the same size.
+
+These sizes follow from the roller counts, the gap and an assumed outer orbit.
+They are not measurements of a prototype. For `roschin`, the paper gives about
+1 m for the stator, a 1 mm gap and the condition D/d ≥ 12; the twelve rollers
+and the stator's cross-section are ours.
+
+## Layers and materials
+
+`segLayers` in `physics/constants.json` is the one layer table: name, radial
+fraction, density, μ_r, conductivity, remanence for the magnet, end-cap colour,
+and a source for each value. Codegen emits `generated/seg-layers.ts`,
+`generated/seg-layer-sources.ts` and `src/shaders/generated/seg-layers.wgsl`, and
+refuses a table with a gap, a missing source, or a magnet that disagrees with
+`segMagnet`. Rollers, stator rings, the spin-up inertia and the masses all read it.
+
+| Layer (inside → outside) | Fraction (assumed) | Taken as | ρ, kg/m³ | μ_r | σ, S/m | B_r |
+|---|---|---|---|---|---|---|
+| Neodymium | 0 – 0.30 | the metal | 7007 | 1.0034 | 1.56e6 | — |
+| Dielectric | 0.30 – 0.52 | nylon 66 (assumed) | 1140 | 1 | 1e-13 | — |
+| Magnet | 0.52 – 0.74 | sintered NdFeB N52 (assumed) | 7600 | 1.05 | 6.7e5 | 1.48 T |
+| Copper | 0.74 – 1 | copper | 8960 | 0.99999 | 5.96e7 | — |
+
+What each part rests on:
+
+- **Documented:** the order (US 9,871,431 B2, claim 12). Roschin and Godin give
+  another order for Searl's design (neodymium, nylon, iron, titanium outermost),
+  so the sources disagree on the outer layer. The patent's is used because the
+  rollers already had it.
+- **Assumed:** every fraction (no source gives a thickness), and which dielectric
+  and which magnet. The fraction is of the roller's radius, or of the ring's
+  radial width from its inner edge.
+- **Neodymium metal is not NdFeB.** The metal is paramagnetic at room temperature;
+  only the alloy of the third layer is a permanent magnet.
+- **1.48 T is the data sheet's maximum** for N52 (nominal 1.45), kept because the
+  field model already used it.
+- **N/S tint:** one pole pair per roller around the magnet layer. Illustrative: the
+  sources describe magnetised rings but give no pattern to reproduce.
+- **Field lines come from the rollers only.** The stator's magnet layer is not in
+  the field model, and the field panel says so.
+
+`roschin` has no layers (`SegLayout.laminated` is false): one 1 T magnet body and
+0.8 mm of copper foil, on ring and rollers alike. The foil is drawn on the outer
+wall; which faces it covered is not stated. The paper puts 110 kg of magnet in the
+stator and gives no cross-section, so the ring derived here (about 810 kg) does not
+reproduce it.
+
+Hover a ring or roller for its count, gap, orbit speed, layer volumes and masses;
+the same data is listed under **SEG Layout**. Both are `src/seg-ring-panel.ts`, a
+lazy chunk. Every line carries a badge: SPEC (a source describes it), ASSUMED (our
+choice), SIM (computed here) or CLAIM (reported, never independently verified).
+Orbit speed uses the operator gauge's scale (3000 rpm at full drive); the picture
+turns 314 times slower, and the card says so.
 
 ## Roller motion
 

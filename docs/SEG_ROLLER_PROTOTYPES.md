@@ -10,8 +10,11 @@ The roller redesign is grounded in documented SEG prototypes (rexresearch.com/se
 - The radial layer composition (visible on the flat roller ends) is, from the core outward:
   1. **Neodymium** — electron reservoir, silver-gray rare earth.
   2. **Nylon 66 / Teflon** — electron flow regulator, off-white/ivory dielectric.
-  3. **Iron or Nickel** — magnetized accelerator stage.
-  4. **Copper or Aluminum** — outer paramagnetic sleeve.
+  3. **Magnet** (US 9,871,431 B2) or **Iron** (Roschin–Godin) — magnetized stage.
+  4. **Copper** (US 9,871,431 B2) or **Titanium** (Roschin–Godin) — outer sleeve.
+
+  "Electron reservoir" and "flow regulator" are the inventor's words, not measured
+  properties. Material values and their sources: docs/SEG_GEOMETRY.md → Layers and materials.
 - The Roschin–Godin lab rollers used ceramic magnets sleeved in **aluminum cylinders**, showing light machining marks and galling/wear streaks.
 - The official SEG Magnetics showroom mock-ups were nickel-plated, giving a bright chromed appearance rather than copper stripes.
 
@@ -42,14 +45,14 @@ The enhanced SEG fragment shader (`segEnhancedFragShader` in `src/multi-device-s
 
 ### End-face radial layers
 
-The radial layer boundaries are (fraction of outer radius):
+The radial layer boundaries are (fraction of outer radius; assumed, no source gives them). They and the colours come from `segLayers` in `physics/constants.json`, and the stator rings use the same table:
 
 | Layer | Range | Material | Searl color | Lab color |
 |-------|-------|----------|-------------|-----------|
 | 0 | 0.00 – 0.30 | Neodymium core | `0.74, 0.76, 0.78` | `0.62, 0.64, 0.66` (ceramic) |
 | 1 | 0.30 – 0.52 | Nylon / Teflon | `0.92, 0.90, 0.85` | `0.90, 0.88, 0.82` |
-| 2 | 0.52 – 0.74 | Iron / Nickel | `0.88, 0.89, 0.91` | `0.55, 0.56, 0.58` |
-| 3 | 0.74 – 1.00 | Copper / Aluminum outer | `0.85, 0.55, 0.28` | `0.78, 0.79, 0.80` |
+| 2 | 0.52 – 0.74 | Magnet (NdFeB) | `0.88, 0.89, 0.91` | `0.55, 0.56, 0.58` |
+| 3 | 0.74 – 1.00 | Copper outer | `0.85, 0.55, 0.28` | `0.78, 0.79, 0.80` |
 
 At layer boundaries the normal is perturbed radially to simulate tiny machined steps.
 
@@ -89,15 +92,14 @@ let oxidation = fbm(localPos * (mat.detailParams.x * 0.75 + 9.0) + layerOffset *
 
 ### Material table override
 
-For rollers the shader overrides the material-table lookup on caps so each radial layer uses an appropriate PBR preset:
+Each layer of a stator ring blends in its own PBR preset (`statorMaterialId`); roller caps blend in copper throughout:
 
 | Layer | Material table index | Preset |
 |-------|----------------------|--------|
 | 0 | 4 | Neodymium |
 | 1 | 3 | Insulation (nylon) |
-| 2 | 1 | Steel |
-| 3 (Searl) | 0 | Copper |
-| 3 (Lab) | 10 | Anodized can / aluminum |
+| 2 | 18 | Magnet segment |
+| 3 | 0 | Copper |
 
 ## Prototype preset toggle
 
@@ -142,4 +144,4 @@ window.SEG_PROTOTYPE_PRESET = 'lab';
 
 ## Synchronization note
 
-If you change the roller geometry parameters (`ROLLER_RADIUS`, `ROLLER_HEIGHT`, `ROLLER_SEGMENTS`, `ROLLER_GROOVE_WIDTH`, `ROLLER_GROOVE_DEPTH`, or `LAYER_R*`), you must update both `generatePoleBandedRoller()` and the matching constants in `segEnhancedFragShader`. The shader constants are duplicated rather than passed as uniforms to keep the bind-group layout simple.
+If you change the roller geometry parameters (`ROLLER_RADIUS`, `ROLLER_HEIGHT`, `ROLLER_SEGMENTS`, `ROLLER_GROOVE_WIDTH`, or `ROLLER_GROOVE_DEPTH`), you must update both `generatePoleBandedRoller()` and the matching constants in `segEnhancedFragShader`. The shader constants are duplicated rather than passed as uniforms to keep the bind-group layout simple. The layer radii are not duplicated: change `segLayers` and run `npm run codegen:constants`.

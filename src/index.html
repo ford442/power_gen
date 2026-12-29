@@ -385,19 +385,22 @@
       <div class="panel-section">
         <h3>About This Unit</h3>
         <div id="info" style="font-size:0.72rem;color:#0aa;line-height:1.5;">
-          3 concentric rings of 12/22/32 magnetic rollers with alternating copper/neodymium pole bands orbiting around central stator rings.
+          Three concentric stator rings with 10, 25 and 35 rollers running around their outer edges. Rings and rollers have four layers: neodymium, dielectric, magnet, copper.
         </div>
         <button type="button" class="seg-op-about-toggle" id="segAboutToggle">Reference specs ▸</button>
         <div class="seg-op-about" id="seg-op-about">
           <dl>
             <dt>B<sub>surface</sub> (ref)</dt><dd>0.705 T</dd>
-            <dt>Claimed RPM</dt><dd>~2850 inner</dd>
+            <dt>RPM, inner <span class="seg-src-badge claim">CLAIM</span></dt><dd>~2850</dd>
             <dt>Rollers (Searl)</dt><dd>10 / 25 / 35</dd>
             <dt>NdFeB B<sub>r</sub></dt><dd>1.48 T</dd>
           </dl>
           <p style="margin:6px 0 0;font-size:0.7rem;color:#8aa7b5;">
-            <span class="seg-src-badge spec">SPEC</span> = literature reference ·
-            <span class="seg-src-badge sim">SIM</span> = live simulation model
+            <span class="seg-src-badge spec">SPEC</span> = a source describes it ·
+            <span class="seg-src-badge assumed">ASSUMED</span> = our choice, no source gives it ·
+            <span class="seg-src-badge sim">SIM</span> = computed by this model ·
+            <span class="seg-src-badge claim">CLAIM</span> = reported, never independently verified.
+            Self-running, output above input, cooling and weight loss are claims, and are not simulated.
           </p>
         </div>
       </div>
@@ -484,7 +487,7 @@
       <div id="seg-schematic-overlay" role="dialog" aria-label="SEG cross-section schematic">
         <div class="seg-schematic-title">SEG Cross-Section</div>
         <div class="seg-schematic-svg"></div>
-        <span>Stator hub · three roller rings · pole-banded NdFeB/Cu rollers</span>
+        <span>Stator hub · three roller rings · pole bands illustrative</span>
       </div>
       <div id="replay-bar" hidden class="sci-panel" style="position:absolute;width:auto;max-height:none;top:auto;right:auto;overflow:visible;" role="region" aria-label="Telemetry replay scrubber" aria-hidden="true">
         <div class="replay-bar-row">

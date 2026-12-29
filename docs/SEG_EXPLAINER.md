@@ -7,17 +7,18 @@ callouts, B-field experiments, and classroom mode.
 
 **UI:** Left sidebar → **SEG Learning** → **Guided Tour**
 
-9-step script (`src/seg-explainer/seg-tour.json`):
+10-step script (`src/seg-explainer/seg-tour.json`):
 
 1. Overview welcome  
 2. SEG focus + central shaft  
-3. Inner roller ring (NdFeB)  
-4. Stator + ring separators  
+3. Inner roller ring (four layers; NdFeB in the magnet layer only)  
+4. Stator rings and their layers  
 5. Outer ring  
 6. Pickup coils (C-cores)  
 7. RK4 flux lines  
 8. Ionization corona torus (starts plant)  
-9. Layout comparison (Searl vs Roschin)
+9. Layout comparison (Searl vs Roschin)  
+10. What this model is not: documented, computed and claimed, told apart
 
 **API:** `window.startSEGTour()`
 

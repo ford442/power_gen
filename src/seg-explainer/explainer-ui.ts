@@ -5,7 +5,7 @@
 import { explainerState } from './explainer-state';
 import { initLabTours, LAB_TOURS, type LabTourKey, type SEGTourPlayer } from './seg-tour-player';
 import { bootLiveFields } from '../config/lab-config';
-import { SEG_GLOSSARY } from './seg-glossary';
+import { SEG_GLOSSARY, SEG_GLOSSARY_COMPACT } from './seg-glossary';
 import { reportAppError } from '../app-error';
 
 export interface ExplainerUIHandle {
@@ -128,7 +128,7 @@ export function initExplainerUI(): ExplainerUIHandle {
 
   // Glossary list (compact)
   if (glossaryEl) {
-    glossaryEl.innerHTML = Object.entries(SEG_GLOSSARY).slice(0, 6).map(([k, g]) =>
+    glossaryEl.innerHTML = SEG_GLOSSARY_COMPACT.map((k) => [k, SEG_GLOSSARY[k]] as const).map(([k, g]) =>
       `<dt title="${g.body.replace(/"/g, '&quot;')}">${g.title}</dt><dd>${g.value || k}</dd>`
     ).join('');
   }

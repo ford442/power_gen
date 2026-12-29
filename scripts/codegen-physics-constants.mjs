@@ -8,6 +8,8 @@
  *   generated/physics-constants.ts
  *   generated/physics-constants.js
  *   src/shaders/generated/constants.wgsl  (copy for #include)
+ *   generated/seg-layers.ts, generated/seg-layer-sources.ts,
+ *   src/shaders/generated/seg-layers.wgsl (segLayers — scripts/lib/codegen-seg-layers.mjs)
  *
  * Reads physics/coupling.json (the lab energy-pipe graph, ADR-0004) and emits:
  *   generated/lab-coupling.ts   (EnergyNetwork pipes + colours)
@@ -21,6 +23,9 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import {
+  emitSegLayersTs, emitSegLayerSourcesTs, emitSegLayersWgsl, validateSegLayers
+} from './lib/codegen-seg-layers.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -869,6 +874,7 @@ function validatePhysicalAnchors(data) {
   if (!(dt.releaseMinM > 0 && dt.releaseMinM < dt.releaseMaxM)) {
     errors.push(`dropTube release range ${dt.releaseMinM}..${dt.releaseMaxM} m is empty`);
   }
+  errors.push(...validateSegLayers(data));
   return errors;
 }
 
@@ -897,6 +903,9 @@ function main() {
     [join(OUT_DIR, 'physics-constants.ts'), ts],
     [join(OUT_DIR, 'physics-constants.js'), js],
     [SHADER_OUT, wgsl],
+    [join(OUT_DIR, 'seg-layers.ts'), emitSegLayersTs(data)],
+    [join(OUT_DIR, 'seg-layer-sources.ts'), emitSegLayerSourcesTs(data)],
+    [join(dirname(SHADER_OUT), 'seg-layers.wgsl'), emitSegLayersWgsl(data)],
   ];
 
   for (const [path, content] of outputs) {

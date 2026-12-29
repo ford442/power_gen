@@ -19,6 +19,8 @@ Outputs:
 | `generated/constants.h` | `cpp/src/sim_core.h` and `cpp/src/plant/*.h` (`PhysicsConstants`, plant classroom numbers) |
 | `generated/constants.wgsl` | Reference copy |
 | `src/shaders/generated/constants.wgsl` | `#include "generated/constants.wgsl"` in WGSL |
+| `generated/seg-layers.ts`, `src/shaders/generated/seg-layers.wgsl` | `segLayers`: the SEG's four layers (rollers, stator rings, masses, both renderers) |
+| `generated/seg-layer-sources.ts` | The citation of each `segLayers` value — read by the lazy ring panel only |
 
 **Do not hand-edit generated files.** Change `physics/constants.json` and rerun codegen.
 
@@ -40,6 +42,7 @@ constructor either (that is how the homopolar axial field drifted).
 | `pulseCoil` | `PULSE_COIL_CORE` (alias `PULSE_COIL`) | — JS-only plant |
 | `halbachViz` | `HALBACH_VIZ` | — JS-only plant |
 | `dropTube` | `DROP_TUBE` | — JS-only plant |
+| `segLayers` | `SEG_LAYERS`, `ROSCHIN_RING` | — not in `constants.h`: no plant reads it (docs/SEG_GEOMETRY.md) |
 
 Pulse-coil, halbach-viz and drop-tube have no `wasmMode` by design (ADR-0002;
 the drop tube's answer is algebraic), so codegen emits TS for them only.

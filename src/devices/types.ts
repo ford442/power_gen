@@ -170,6 +170,8 @@ export interface SegLayout {
   outerRadiusM: number;
   innerRadiusM: number;
   rollerHeightRatio: number;
+  /** Rings and rollers have the four layers of generated/seg-layers.ts; false = one magnet body in copper foil (Roschin–Godin). */
+  laminated: boolean;
 }
 
 /** SEG structural frame parts, keyed by level. */

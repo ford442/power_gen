@@ -56,7 +56,7 @@ export const PLANT_STATE_LAYOUT_HASH = 0x1f64c602;
 export const PLANT_STATE_VERSION = 2;
 
 /** First 12 hex of sha256(physics/devices.json) — which catalog wrote a snapshot. */
-export const DEVICE_CATALOG_HASH = 'eb38985af96c';
+export const DEVICE_CATALOG_HASH = '4d33ca2a95b1';
 
 export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = {
   'seg': {

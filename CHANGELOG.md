@@ -22,8 +22,12 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 - **Graphics settings** panel: quality (Auto / Low / High / Ultra), render scale, anti-aliasing, HDR, P3 and GPU preference, remembered across visits. `ultra` is new: a 4096² shadow map and more particles.
 - Auto-quality lowers the render resolution (to 0.6) before it drops effects.
 
+- Each SEG ring shows its four layers (neodymium, dielectric, magnet, copper) in both renderers, and the Roschin–Godin layout shows one magnet body in copper foil. Hover a ring for its roller count, gap, orbit speed, and layer volumes and masses; the same list is under **SEG Layout**. Badges tell documented, assumed, computed and claimed values apart (`docs/SEG_GEOMETRY.md`).
+- The SEG tour ends on "What this model is not", like the other bench tours.
+
 ### Fixes
 - The SEG shows its three concentric stator rings with 10, 25 and 35 upright rollers around them, in both renderers. WebGPU shrank every part of the bench to a roller's size, and WebGL2 drew rings and rollers at fixed sizes of its own. Shaft, plates, frame, cage and CAD housing are at full size too, the top plate is an open rim, and the camera looks down on the rings.
+- The SEG glossary, tour and labels no longer call the stators copper windings, or neodymium metal NdFeB. The SEG's spin-up inertia uses the same layer table as the picture, so it spins up about 5 % faster.
 - Metal parts on WebGPU are no longer nearly black, and the CAD props of every bench are drawn right side out.
 - A display capped at 30 fps (Energy Saver, Low Power Mode, projectors) keeps full quality instead of falling to the `critical` tier within 8 s.
 - WebGPU no longer clips what is between 0.1 and 0.2 units from the camera: the projection now writes WebGPU's 0..1 clip depth.
@@ -34,7 +38,7 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 - **WebGL2 is opt-in** (`?renderer=webgl2`). It has fewer features (`docs/WEBGL2.md`).
 
 ### Simulated, not metrology
-Every number is the output of a model. Nothing the app shows is a measurement of a real device, and none of it is evidence that a device works or produces over-unity output.
+Every number is the output of a model. Nothing the app shows is a measurement of a real device, and none of it is evidence that a device works or produces over-unity output. For the SEG, self-running, over-unity output, cooling and weight loss are claims without independent verification, and none is simulated.
 
 ### Known limitations
 - Firmware (`firmware/seg-driver/`) is experimental. On-board ESP32 BLE (`SEG_BLE=1`) has not been compile-checked or tested on a real board (its README).

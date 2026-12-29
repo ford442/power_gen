@@ -28,7 +28,7 @@ export const DEVICE_PART = {
   rollers: 0,
   /** renderMode 1 — lab bench, base plate */
   bench: 1,
-  /** renderMode 2 — aluminum stator rings */
+  /** renderMode 2 — layered stator rings (colour by layer id in uv.y) */
   stator: 2,
   /** renderMode 3 — wiring */
   wiring: 3

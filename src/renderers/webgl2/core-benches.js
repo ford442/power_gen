@@ -64,6 +64,7 @@ export const CORE_BENCHES = {
         ...opts,
         corona: device.physics.corona,
         prototypePreset: viz.prototypePreset,
+        laminated: viz.segLayout.laminated,
         rings: segLayoutRingsForDraw(viz.segLayout)
       });
     }

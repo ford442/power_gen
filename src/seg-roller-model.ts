@@ -9,6 +9,7 @@
 
 import { REF_ROLLER_RADIUS, REF_ROLLER_HEIGHT } from './seg-layout';
 import type { SegLayout } from './devices/types';
+import { SEG_LAYERS } from '../generated/seg-layers';
 import { ringOrbitAngle, rollerBaseAngle, rollerSpinAngle, spinQuaternion } from './seg-kinematics';
 
 export interface RollerBuildOptions {
@@ -44,8 +45,8 @@ export const ROLLER_DEFAULTS: RollerBuildOptions = {
   magnetSegmentCount: 4
 };
 
-/** End-cap radial layer boundaries (fraction of outer radius). */
-export const ROLLER_LAYER_R: number[] = [0.0, 0.30, 0.52, 0.74, 1.0];
+/** End-cap radial layer boundaries (fraction of outer radius), from physics/constants.json. */
+export const ROLLER_LAYER_R: number[] = [0, ...SEG_LAYERS.map((l) => l.rOuter)];
 
 /** N/S pole tints — warm copper (N) vs cool oxide (S), Lorentz-consistent alternation. */
 export const POLE_COLORS: Record<'north' | 'south' | 'northLab' | 'southLab', number[]> = {

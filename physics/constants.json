@@ -27,6 +27,86 @@
     "outerRingRadiusM": 6.0,
     "numRollersReference": 12
   },
+  "segLayers": {
+    "comment": "The four concentric layers of a Searl roller and stator ring, inside to outside. DOCUMENTED: the order neodymium, dielectric, magnet, copper (US 9,871,431 B2, claim 12). The Roschin-Godin paper gives another one for Searl's design - neodymium, nylon, iron, titanium outermost - so the sources disagree on the outer layer; the patent order is used because the rollers already had it. ASSUMED: rInner / rOuter, because no source gives a layer thickness, and what the claim leaves open (which dielectric: nylon 66; which magnet: sintered NdFeB N52). rInner / rOuter are fractions of the roller radius, or of the ring's radial width measured from its inner edge. Every material value is ordinary room-temperature data with its source beside it. Neodymium METAL is paramagnetic at room temperature (it orders only below about 20 K); only the NdFeB alloy of layer 2 is a permanent magnet, so only that layer has a remanence, and it must stay equal to segMagnet's Br and mu_r (validated by the codegen).",
+    "fractionsAssumed": true,
+    "orderSource": "US 9,871,431 B2, claim 12",
+    "orderAlternative": "Roschin & Godin (rexresearch.com/roschin/roschin.htm), of Searl's design: neodymium, nylon, iron, titanium",
+    "layers": [
+      {
+        "id": "neodymium",
+        "name": "Neodymium",
+        "material": "neodymium metal",
+        "rInner": 0, "rOuter": 0.30,
+        "densityKgM3": 7007,
+        "muR": 1.0034,
+        "conductivitySm": 1.555e6,
+        "remanenceT": null,
+        "capColor": { "showroom": [0.74, 0.76, 0.78], "lab": [0.62, 0.64, 0.66] },
+        "sources": {
+          "densityKgM3": "Neodymium, near room temperature: 7.007 g/cm3 (en.wikipedia.org/wiki/Neodymium)",
+          "muR": "Molar susceptibility +5628e-6 cm3/mol at 287.7 K (en.wikipedia.org/wiki/Neodymium), as 1 + 4 pi chi_m rho / M",
+          "conductivitySm": "Resistivity 643 nOhm m at room temperature (en.wikipedia.org/wiki/Neodymium)"
+        }
+      },
+      {
+        "id": "dielectric",
+        "name": "Dielectric",
+        "material": "nylon 66 (assumed)",
+        "rInner": 0.30, "rOuter": 0.52,
+        "densityKgM3": 1140,
+        "muR": 1,
+        "conductivitySm": 1e-13,
+        "remanenceT": null,
+        "capColor": { "showroom": [0.92, 0.90, 0.85], "lab": [0.90, 0.88, 0.82] },
+        "sources": {
+          "densityKgM3": "Nylon 66: 1.14 g/cm3 (en.wikipedia.org/wiki/Nylon_66)",
+          "muR": "Non-magnetic polymer; |mu_r - 1| is of order 1e-5",
+          "conductivitySm": "BASF Ultramid A3K data sheet: volume resistivity 1e13 Ohm m, dry"
+        }
+      },
+      {
+        "id": "magnet",
+        "name": "Magnet",
+        "material": "sintered NdFeB N52 (assumed)",
+        "rInner": 0.52, "rOuter": 0.74,
+        "densityKgM3": 7600,
+        "muR": 1.05,
+        "conductivitySm": 6.7e5,
+        "remanenceT": 1.48,
+        "capColor": { "showroom": [0.88, 0.89, 0.91], "lab": [0.55, 0.56, 0.58] },
+        "sources": {
+          "densityKgM3": "Arnold Magnetic Technologies N52 data sheet (151021): 7.6 g/cm3",
+          "muR": "Recoil permeability of sintered NdFeB, 1.05 (en.wikipedia.org/wiki/Neodymium_magnet)",
+          "conductivitySm": "Arnold N52 data sheet: 150 microOhm cm parallel to the magnetization (130 across)",
+          "remanenceT": "Arnold N52 data sheet: 1.42 / 1.45 / 1.48 T min / nominal / max; the model uses the maximum"
+        }
+      },
+      {
+        "id": "copper",
+        "name": "Copper",
+        "material": "copper",
+        "rInner": 0.74, "rOuter": 1,
+        "densityKgM3": 8960,
+        "muR": 0.99999,
+        "conductivitySm": 5.96e7,
+        "remanenceT": null,
+        "capColor": { "showroom": [0.85, 0.55, 0.28], "lab": [0.78, 0.79, 0.80] },
+        "sources": {
+          "densityKgM3": "CRC Handbook of Chemistry and Physics: 8.96 g/cm3",
+          "muR": "Molar susceptibility -5.46e-6 cm3/mol (en.wikipedia.org/wiki/Copper): diamagnetic",
+          "conductivitySm": "Resistivity 16.78 nOhm m at 20 C (en.wikipedia.org/wiki/Copper)"
+        }
+      }
+    ],
+    "roschin": {
+      "comment": "The one-ring converter Roschin and Godin describe building: rare-earth magnet body, residual induction 1 T, 'no layered structure was used except a continuous copper foil of 0.8 mm thickness which wrapped up the stator and rollers'. The alloy is not named (the density is the magnet layer's, assumed) and the cross-section is not given either: the paper puts 110 kg of magnet in the stator, which our derived cross-section does not reproduce. Which faces the foil covers is not stated; it is drawn around the outer wall.",
+      "remanenceT": 1.0,
+      "foilThicknessM": 0.0008,
+      "statorMagnetMassKg": 110,
+      "source": "Roschin & Godin, rexresearch.com/roschin/roschin.htm"
+    }
+  },
   "materials": {
     "siliconRefractiveIndex": 3.96,
     "nAir": 1.000293,

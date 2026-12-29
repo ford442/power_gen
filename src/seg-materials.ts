@@ -104,7 +104,7 @@ export const SEGMaterialPresets: Record<string, SegMaterialPreset> = {
     roughness: 0.42,
     emissive: 0.0
   },
-  // Brushed aluminum stator rings / outer structural rings
+  // Brushed aluminum outer structural rings
   brushedAluminum: {
     baseColor: [0.82, 0.84, 0.87],
     metallic: 0.88,
