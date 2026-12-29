@@ -13,9 +13,9 @@ const INK_DIM = 'rgba(70,240,255,0.55)';
 /** Shared label metadata for procedural + glTF annotation ids. */
 export const SEG_ANNOTATION_META: Record<string, { label: string; hint: string; labelOffset: number[] }> = {
   shaft: { label: 'Central Shaft', hint: 'Bearing axis', labelOffset: [0, -42] },
-  'inner-ring': { label: 'Inner Rollers', hint: 'NdFeB segments', labelOffset: [48, -28] },
+  'inner-ring': { label: 'Inner Rollers', hint: 'Four layers, magnet inside', labelOffset: [48, -28] },
   'outer-ring': { label: 'Outer Rollers', hint: 'Toroidal orbit', labelOffset: [44, 24] },
-  stator: { label: 'Stator Rings', hint: 'Copper windings', labelOffset: [-58, -22] },
+  stator: { label: 'Stator Rings', hint: 'Nd · dielectric · magnet · Cu', labelOffset: [-58, -22] },
   separator: { label: 'Ring Separator', hint: 'Insulated gap', labelOffset: [-64, 12] },
   base: { label: 'Base Plate', hint: 'Structural mount', labelOffset: [52, 18] },
   coil: { label: 'Pickup Coils', hint: 'EMF induction', labelOffset: [62, -8] },
@@ -212,8 +212,8 @@ export class SEGAnnotations {
 
     const anchors: AnnotationAnchor[] = [
       mk('shaft', 'Central Shaft', 'Bearing axis', [0, 0, 0], [0, -42]),
-      mk('inner-ring', `Inner Rollers (${layout.rings[0].count}×)`, 'NdFeB segments', [innerR * 0.9, 0.35, 0], [48, -28]),
-      mk('stator', 'Stator Rings', 'Copper windings', [statorMidR, statorHalf, 0], [-58, -22]),
+      mk('inner-ring', `Inner Rollers (${layout.rings[0].count}×)`, layout.laminated === false ? 'Magnet in copper foil' : SEG_ANNOTATION_META['inner-ring'].hint, [innerR * 0.9, 0.35, 0], [48, -28]),
+      mk('stator', 'Stator Rings', layout.laminated === false ? 'Magnet in copper foil' : SEG_ANNOTATION_META.stator.hint, [statorMidR, statorHalf, 0], [-58, -22]),
       mk('base', 'Base Plate', 'Structural mount', [outerR * 0.85, baseY, outerR * 0.3], [52, 18]),
       mk('coil', 'Pickup Coils', 'EMF induction', [outerR * 1.1, 0.15, 0], [62, -8]),
       mk('flux', 'Magnetic Flux (B)', 'RK4 field lines', [midR * 0.55, 1.6, midR * 0.45], [-70, -36]),

@@ -12,7 +12,7 @@ struct SEGLayoutRing {
   statorInner: f32,
   statorOuter: f32,
   rollerOffset: f32,
-  _pad0: f32,
+  solid: f32, // 1 = no layers: one magnet body in copper foil (Roschin–Godin)
   _pad1: f32,
   _pad2: f32,
 }

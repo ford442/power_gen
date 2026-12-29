@@ -7,6 +7,22 @@
  *   compute shader                 → CPU stepParticles() in shared/particle-physics.js
  */
 
+import { SEG_LAYERS, SEG_LAYER_MAGNET } from '../../../generated/seg-layers';
+
+const glslFloat = (n) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+const LAST_LAYER = SEG_LAYERS.length - 1;
+
+/** The layer table as GLSL: twin of shaders/generated/seg-layers.wgsl (showroom colours). */
+export const SEG_LAYER_GLSL = `const int SEG_LAYER_MAGNET = ${SEG_LAYER_MAGNET};
+int segLayerAt(float fraction) {
+${SEG_LAYERS.slice(0, LAST_LAYER).map((l, i) => `  if (fraction < ${glslFloat(l.rOuter)}) return ${i};`).join('\n')}
+  return ${LAST_LAYER};
+}
+vec3 segLayerColor(int layer) {
+${SEG_LAYERS.slice(0, LAST_LAYER).map((l, i) => `  if (layer == ${i}) return vec3(${l.capColor.showroom.map(glslFloat).join(', ')});`).join('\n')}
+  return vec3(${SEG_LAYERS[LAST_LAYER].capColor.showroom.map(glslFloat).join(', ')});
+}`;
+
 export const SKY_VERT = `#version 300 es
 precision highp float;
 out vec2 v_uv;
@@ -73,6 +89,7 @@ layout(location=0) in vec3 a_pos;
 layout(location=1) in vec3 a_normal;
 layout(location=2) in vec3 a_instancePos;
 layout(location=3) in vec4 a_instanceColor;
+layout(location=4) in vec2 a_uv; // stator rings: (pole pairs around the ring, layer id)
 layout(location=5) in vec4 a_instanceRot; // quaternion (xyzw)
 uniform mat4 u_viewProj;
 uniform mat4 u_model;
@@ -82,11 +99,13 @@ uniform float u_debugMode; // 0=lit, 1=normals, 2=uv
 out vec3 v_normal;
 out vec3 v_color;
 out vec3 v_worldPos;
+out vec2 v_uv;
 vec3 quatRotate(vec4 q, vec3 v) {
   vec3 t = 2.0 * cross(q.xyz, v);
   return v + q.w * t + cross(q.xyz, t);
 }
 void main() {
+  v_uv = a_uv;
   vec3 rotatedPos = quatRotate(a_instanceRot, a_pos);
   vec3 rotatedNormal = quatRotate(a_instanceRot, a_normal);
   vec3 worldPos = rotatedPos + a_instancePos + u_devicePos;
@@ -104,7 +123,10 @@ precision highp float;
 in vec3 v_normal;
 in vec3 v_color;
 in vec3 v_worldPos;
+in vec2 v_uv;
 out vec4 fragColor;
+uniform float u_layered; // 1 = stator rings: colour by v_uv's layer instead of the instance
+${SEG_LAYER_GLSL}
 uniform vec3 u_lightPos;
 uniform vec3 u_lightColor;
 uniform vec3 u_fillDir;
@@ -198,13 +220,24 @@ void main() {
   float micro = fbm(v_worldPos * 8.0);
   N = normalize(N + vec3(micro - 0.5) * 0.08);
   vec3 albedo = v_color;
-  float rough = clamp(u_roughness + (micro - 0.5) * 0.08, 0.04, 1.0);
+  float metallic = u_metallic;
+  float baseRough = u_roughness;
+  if (u_layered > 0.5) {
+    int layer = int(round(v_uv.y));
+    albedo = segLayerColor(layer);
+    // Illustrative N/S tint: no source gives a pattern to reproduce.
+    if (layer == SEG_LAYER_MAGNET) {
+      albedo = mix(albedo, fract(v_uv.x) < 0.5 ? vec3(0.76, 0.32, 0.22) : vec3(0.24, 0.36, 0.72), 0.30);
+    }
+    if (layer == 1) { metallic = 0.05; baseRough = 0.72; }
+  }
+  float rough = clamp(baseRough + (micro - 0.5) * 0.08, 0.04, 1.0);
   if (u_thermal > 0.5) {
     // The colour is the temperature: unlit, no tone curve.
     fragColor = vec4(irShade(v_color, max(dot(N, V), 0.0)), 1.0);
     return;
   }
-  vec3 col = evalPBR(N, V, albedo, u_metallic, rough);
+  vec3 col = evalPBR(N, V, albedo, metallic, rough);
   col += albedo * u_emissive * 2.4;
   if (u_wireframe > 0.5) col = mix(col, vec3(0.0, 1.0, 0.8), 0.35);
   float vig = 1.0 - dot((gl_FragCoord.xy / vec2(1920.0, 1080.0) - 0.5) * vec2(0.48, 0.58),
@@ -263,6 +296,8 @@ uniform vec3 u_rimColor;
 uniform float u_emissive;
 uniform float u_metallic;
 uniform float u_roughness;
+uniform float u_solid; // 1 = Roschin–Godin roller: one magnet body, no layers
+${SEG_LAYER_GLSL}
 
 // IR view (\`?thermal=1\`): the ramp of src/thermal/ir-view.ts and shaders/common/ir-view.wgsl.
 // u_thermal: 0 off, 1 + t the whole bench at t on the ramp, 3 the vertex colour is already the ramp.
@@ -322,10 +357,7 @@ void main() {
 
   if (isCap) {
     float radial = length(v_localPos.xz) / 0.75;
-    if (radial < 0.30) baseColor = vec3(0.74, 0.76, 0.78);
-    else if (radial < 0.52) baseColor = vec3(0.92, 0.90, 0.85);
-    else if (radial < 0.74) baseColor = vec3(0.88, 0.89, 0.91);
-    else baseColor = vec3(0.85, 0.55, 0.28);
+    baseColor = segLayerColor(u_solid > 0.5 ? SEG_LAYER_MAGNET : segLayerAt(radial));
     // Pole wedge on the end face, in the roller's own frame: the mark that
     // shows the spin from above (twin of rollerCapShading in seg-enhanced-frag.wgsl).
     float capTheta = atan(v_localPos.z, v_localPos.x);

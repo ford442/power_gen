@@ -51,6 +51,7 @@ struct Uniforms {
       #include "common/pbr-eval.wgsl"
       #include "common/shadow-pcf.wgsl"
       #include "common/ir-view.wgsl"
+      #include "generated/seg-layers.wgsl"
 
       // LightingConfig comes from the chunk above; the PBR helpers take it as a
       // parameter, so this binding can follow them.
@@ -73,9 +74,6 @@ struct Uniforms {
       const ROLLER_HEIGHT: f32 = 2.8;
       const ROLLER_SEGMENTS: f32 = 8.0;
       const ROLLER_GROOVE_WIDTH: f32 = 0.045;
-      const LAYER_R1: f32 = 0.30;
-      const LAYER_R2: f32 = 0.52;
-      const LAYER_R3: f32 = 0.74;
       const MAT_ALUMINUM: u32 = 17u;
       const MAT_MAGNET: u32 = 18u;
 
@@ -86,37 +84,44 @@ struct Uniforms {
         emissive: f32,
       }
 
-      fn capLayerColor(layerId: u32, lab: bool) -> vec3f {
-        if (lab) {
-          switch(layerId) {
-            case 0u: { return vec3f(0.62, 0.64, 0.66); }
-            case 1u: { return vec3f(0.90, 0.88, 0.82); }
-            case 2u: { return vec3f(0.55, 0.56, 0.58); }
-            default: { return vec3f(0.78, 0.79, 0.80); }
-          }
-        }
-        switch(layerId) {
-          case 0u: { return vec3f(0.74, 0.76, 0.78); }
-          case 1u: { return vec3f(0.92, 0.90, 0.85); }
-          case 2u: { return vec3f(0.88, 0.89, 0.91); }
-          default: { return vec3f(0.85, 0.55, 0.28); }
-        }
-      }
-
-      fn rollerCapShading(localPos: vec3f, energy: f32, lab: bool, poleTint: vec3f) -> RollerSurface {
-        let radial = length(localPos.xz) / ROLLER_RADIUS;
-        var layerId: u32 = 3u;
-        if (radial < LAYER_R1) { layerId = 0u; }
-        else if (radial < LAYER_R2) { layerId = 1u; }
-        else if (radial < LAYER_R3) { layerId = 2u; }
-
+      // One layer of a roller end cap or stator ring (generated/seg-layers.wgsl).
+      fn layerSurface(layerId: u32, energy: f32, lab: bool) -> RollerSurface {
         var surf: RollerSurface;
-        surf.color = capLayerColor(layerId, lab);
+        surf.color = segLayerColor(layerId, lab);
         surf.metallic = 0.92;
         surf.roughness = 0.20;
         surf.emissive = 0.0;
         if (layerId == 0u) { surf.emissive = 0.22 * energy; surf.metallic = 0.88; surf.roughness = 0.16; }
         if (layerId == 1u) { surf.metallic = 0.05; surf.roughness = 0.72; }
+        return surf;
+      }
+
+      // Stator ring. uv = (pole pairs around the ring, layer id), from the mesh.
+      // The N/S tint is ILLUSTRATIVE: no source gives a pattern to reproduce.
+      fn statorSurface(uv: vec2f, lab: bool) -> RollerSurface {
+        let layerId = u32(round(uv.y));
+        var surf = layerSurface(layerId, 0.0, lab);
+        if (layerId == SEG_LAYER_MAGNET) {
+          let tint = select(vec3f(0.24, 0.36, 0.72), vec3f(0.76, 0.32, 0.22), fract(uv.x) < 0.5);
+          surf.color = mix(surf.color, tint, 0.42);
+        }
+        return surf;
+      }
+
+      fn statorMaterialId(layerId: u32) -> u32 {
+        switch(layerId) {
+          case 0u: { return 4u; } // neodymium
+          case 1u: { return 3u; } // insulation
+          case 2u: { return MAT_MAGNET; }
+          default: { return 0u; } // copper
+        }
+      }
+
+      fn rollerCapShading(localPos: vec3f, energy: f32, lab: bool, poleTint: vec3f, solid: bool) -> RollerSurface {
+        let radial = length(localPos.xz) / ROLLER_RADIUS;
+        // A Roschin–Godin roller has no layers: one magnet body.
+        let layerId = select(segLayerAt(radial), SEG_LAYER_MAGNET, solid);
+        var surf = layerSurface(layerId, energy, lab);
 
         let layerOffset = vec3f(f32(layerId + 1u) * 7.31, radial * 11.73, 0.0);
         let brushed = fbm(localPos * 4.5 + layerOffset);
@@ -129,7 +134,7 @@ struct Uniforms {
         let isNorth = poleTint.r > 0.6;
         let markCenter = select(PI, 0.0, isNorth);
         let dAng = abs(atan2(sin(theta - markCenter), cos(theta - markCenter)));
-        let wedge = smoothstep(0.42, 0.18, dAng) * smoothstep(LAYER_R1 * 0.9, LAYER_R3, radial);
+        let wedge = smoothstep(0.42, 0.18, dAng) * smoothstep(SEG_LAYER_R1 * 0.9, SEG_LAYER_R3, radial);
         // Darker than the copper sleeve, so the wedge reads on every cap layer
         // and the spin shows from above.
         let nTint = vec3f(0.62, 0.20, 0.08);
@@ -197,7 +202,6 @@ struct Uniforms {
         if (mode == 4) { return 9u; }
         if (mode >= 5) { return 1u; }
         if (renderMode == 1) { return 13u; }
-        if (renderMode == 2) { return MAT_ALUMINUM; }
         if (renderMode == 3) { return 0u; }
         if (ringIndex < -0.5) { return 1u; }
         if (ringIndex > 10.0) { return MAT_ALUMINUM; }
@@ -243,7 +247,7 @@ struct Uniforms {
                             radial > ROLLER_RADIUS * 1.003 && abs(input.normal.y) < 0.85;
 
         if (renderMode == 0 && isCap) {
-          let cap = rollerCapShading(rollerPos, energy, lab, input.copperColor);
+          let cap = rollerCapShading(rollerPos, energy, lab, input.copperColor, input.uv.y > 0.5);
           baseColor = cap.color; metallic = cap.metallic; roughness = cap.roughness; emissive = cap.emissive;
         } else if (renderMode == 0 && isShaft) {
           baseColor = vec3f(0.68, 0.70, 0.73); metallic = 0.97; roughness = 0.14;
@@ -255,8 +259,9 @@ struct Uniforms {
           baseColor = barrel.color; emissive = barrel.emissive; metallic = barrel.metallic;
           roughness = barrel.roughness; isCopper = !isMagnetStrip; useAniso = true; useBrush = true;
         } else if (renderMode == 2) {
-          baseColor = vec3f(0.82, 0.84, 0.87); metallic = 0.88; roughness = 0.26;
-          useAniso = true; useBrush = true;
+          let ring = statorSurface(input.uv, lab);
+          baseColor = ring.color; metallic = ring.metallic; roughness = ring.roughness;
+          useBrush = ring.metallic > 0.5;
         } else if (renderMode == 1) {
           if (input.ringIndex > 12.5) {
             baseColor = vec3f(0.50, 0.48, 0.46); metallic = 0.06; roughness = 0.88;
@@ -274,7 +279,8 @@ struct Uniforms {
           emissive = input.greenEmissive; isCopper = true; useAniso = true;
         }
 
-        let matId = select(sharedMaterialId(mode, renderMode, input.ringIndex), MAT_MAGNET, isMagnetStrip);
+        var matId = select(sharedMaterialId(mode, renderMode, input.ringIndex), MAT_MAGNET, isMagnetStrip);
+        if (renderMode == 2) { matId = statorMaterialId(u32(round(input.uv.y))); }
         let mat = materialTable[min(matId, 18u)];
         baseColor = mix(baseColor, mat.baseMetal.rgb, 0.42);
         metallic = mix(metallic, mat.baseMetal.a, 0.42);
@@ -293,7 +299,7 @@ struct Uniforms {
         } else {
           N = detailNormal(N, localPos, detailScale);
         }
-        if (renderMode == 1 || renderMode == 2) {
+        if (renderMode == 1) {
           N = knurlNormal(N, localPos, 48.0, 0.06);
         }
 

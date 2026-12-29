@@ -39,12 +39,12 @@ export class MeshRenderer {
     this.locs = getUniformLocations(gl, this.program, [
       'u_viewProj', 'u_model', 'u_devicePos', 'u_lightPos', 'u_lightColor',
       'u_fillDir', 'u_fillColor', 'u_rimColor',
-      'u_cameraPos', 'u_emissive', 'u_metallic', 'u_roughness', 'u_wireframe', 'u_debugMode', 'u_thermal'
+      'u_cameraPos', 'u_emissive', 'u_metallic', 'u_roughness', 'u_wireframe', 'u_debugMode', 'u_thermal', 'u_layered'
     ]);
     this.rollerLocs = getUniformLocations(gl, this.rollerProgram, [
       'u_viewProj', 'u_devicePos', 'u_lightPos', 'u_cameraPos',
       'u_fillDir', 'u_fillColor', 'u_rimColor',
-      'u_emissive', 'u_metallic', 'u_roughness', 'u_scaleXZ', 'u_scaleY', 'u_thermal'
+      'u_emissive', 'u_metallic', 'u_roughness', 'u_scaleXZ', 'u_scaleY', 'u_thermal', 'u_solid'
     ]);
     this._thermal = -1;
 
@@ -260,6 +260,7 @@ export class MeshRenderer {
     gl.uniform1f(this.rollerLocs.u_emissive, glow * 0.5);
     gl.uniform1f(this.rollerLocs.u_metallic, 0.90);
     gl.uniform1f(this.rollerLocs.u_roughness, 0.28);
+    gl.uniform1f(this.rollerLocs.u_solid, opts.laminated === false ? 1 : 0);
 
     // One reference-size roller mesh, one draw per ring at that ring's size.
     gl.bindVertexArray(this.detailedRoller.vao);
@@ -277,10 +278,14 @@ export class MeshRenderer {
     gl.bindVertexArray(null);
   }
 
-  /** Every stator ring of the layout preset, on the rollers' plane. */
+  /** Every stator ring of the layout preset, on the rollers' plane, coloured by layer. */
   drawStatorRings(viewProj, devicePos, opts) {
     const { stators } = this._segAssembly(opts.layout, opts.frameLevel);
+    const gl = this.gl;
+    gl.useProgram(this.program);
+    gl.uniform1f(this.locs.u_layered, 1);
     this._drawPlaced(stators, viewProj, devicePos, [0.80, 0.82, 0.86], { metallic: 0.88, roughness: 0.3, emissive: 0.05 }, opts);
+    gl.uniform1f(this.locs.u_layered, 0);
   }
 
   drawSimpleBase(viewProj, devicePos, color, opts = {}) {

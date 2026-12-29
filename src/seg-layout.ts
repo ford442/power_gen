@@ -6,8 +6,13 @@
 // References:
 //   - Searl documented configuration: 10 / 25 / 35 rollers (inner/middle/outer)
 //     (rexresearch.com/searl4/searl4.htm)
-//   - Roschin–Godin 1 m converter: single ring of 12 rollers, 1 mm air gap
-//     (rexresearch.com/roschin2/roschgod.htm)
+//   - Roschin–Godin converter: one stator about 1 m across, 1 mm air gap, 1 T
+//     magnets in 0.8 mm copper foil, no layers (rexresearch.com/roschin/roschin.htm).
+//     The paper gives no roller count, only that D/d is a whole number of at
+//     least 12; 12 is our reading. It gives no stator cross-section either.
+//
+// Ring and roller sizes below are DERIVED from the counts, the gap and an
+// assumed outer orbit. They are not measurements of a prototype.
 //
 // Derivation rule (single gap/ratio constraint):
 //   - A roller ring of count N orbiting at radius R with air gap g has roller
@@ -60,6 +65,7 @@ interface PresetDef {
   rollerHeightRatio: number;
   fluxLinesPerRing: number;
   name: string;
+  laminated: boolean;
 }
 
 const PRESET_DEFS: Record<SegLayoutPresetName, PresetDef> = {
@@ -74,7 +80,8 @@ const PRESET_DEFS: Record<SegLayoutPresetName, PresetDef> = {
     worldScale: 2.0,
     rollerHeightRatio: 1.15, // rollers stand slightly taller than stator
     fluxLinesPerRing: 56,
-    name: 'Searl 10/25/35'
+    name: 'Searl 10/25/35',
+    laminated: true
   },
   roschin: {
     counts: [12],
@@ -84,7 +91,8 @@ const PRESET_DEFS: Record<SegLayoutPresetName, PresetDef> = {
     worldScale: 4.0,      // 1 m device still visible, smaller than Searl
     rollerHeightRatio: 1.15,
     fluxLinesPerRing: 56,
-    name: 'Roschin–Godin 12'
+    name: 'Roschin–Godin 12',
+    laminated: false
   },
   legacy: {
     // Previous hard-coded layout, retained for regression testing.
@@ -95,7 +103,8 @@ const PRESET_DEFS: Record<SegLayoutPresetName, PresetDef> = {
     worldScale: 1.0,
     rollerHeightRatio: 3.5, // legacy tall rollers
     fluxLinesPerRing: 56,
-    name: 'Legacy 8/12/16'
+    name: 'Legacy 8/12/16',
+    laminated: true
   }
 };
 
@@ -238,7 +247,8 @@ export function computeSEGLayout(presetName: string = SEG_LAYOUT_PRESETS.searl, 
     totalFluxLines: def.fluxLinesPerRing * rings.length,
     outerRadiusM,
     innerRadiusM,
-    rollerHeightRatio: def.rollerHeightRatio
+    rollerHeightRatio: def.rollerHeightRatio,
+    laminated: def.laminated
   };
 }
 
@@ -301,6 +311,7 @@ export function packSEGLayoutUniforms(
     data[base + 6] = ring.statorInnerM * ws;
     data[base + 7] = ring.statorOuterM * ws;
     data[base + 8] = rollerOffset;
+    data[base + 9] = layout.laminated ? 0 : 1;
     rollerOffset += ring.count;
   }
   return data;

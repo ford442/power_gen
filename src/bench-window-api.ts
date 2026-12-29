@@ -16,11 +16,12 @@ import { HERON_LAYOUT_DESCRIPTIONS, getHeronLayout } from './heron-layout';
 import { setTransformerLeakage } from './devices/quanta/transformer.js';
 import { setHallCarrierType } from './devices/quanta/hall-effect.js';
 import { setLorentzFieldT, LORENTZ } from './devices/quanta/lorentz-sled.js';
+import { reportAppError } from './app-error';
 import { syncFieldCouplingDisclaimer } from './renderers/shared/field-network';
 
 const SEG_LAYOUT_DESCRIPTIONS: Record<string, string> = {
-  searl: 'Searl documented configuration: 10 / 25 / 35 rollers on three rings, gap-derived proportions (~3 mm air gap).',
-  roschin: 'Roschin–Godin 1 m converter: single ring of 12 rollers with 1 mm measured air gap; pairs with lab material preset.',
+  searl: 'Searl documented configuration: 10 / 25 / 35 rollers on three rings, each with four layers. Sizes are derived from the counts and an assumed 3 mm gap; they are not measurements of a prototype.',
+  roschin: 'Roschin–Godin one-ring converter: about 1 m stator, 1 mm air gap, 1 T magnets wrapped in 0.8 mm copper foil and no layers (their paper). The 12 rollers are our reading: the paper gives no count.',
   legacy: 'Legacy 8 / 12 / 16 layout at 2.5 / 4.0 / 5.5 radii — retained for regression comparison.'
 };
 
@@ -227,6 +228,10 @@ function syncSEGLayoutUI(): void {
   if (v.currentView === 'seg') {
     const info = document.getElementById('info');
     if (info) info.textContent = SEG_LAYOUT_DESCRIPTIONS[preset] || info.textContent;
+    // Ring layers, masses and the hover card: a chunk of their own, on first SEG focus.
+    import('./seg-ring-panel')
+      .then((m) => m.showSegRingPanel())
+      .catch((err: unknown) => reportAppError('seg-rings', err));
   }
 }
 

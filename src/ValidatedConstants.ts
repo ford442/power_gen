@@ -19,6 +19,7 @@ import {
   SILICON_REFRACTIVE_INDEX as GEN_SILICON_N,
   assertParticleLayouts,
 } from '../generated/physics-constants';
+import { SEG_LAYERS } from '../generated/seg-layers';
 
 export { PARTICLE_LAYOUTS, assertParticleLayouts };
 
@@ -78,12 +79,9 @@ export const SEG_CONFIG = { ...GEN_SEG_CONFIG };
 // ============================================
 // SEG Roller Layer Composition (4 concentric shells)
 // ============================================
-export const SEG_ROLLER_LAYERS = [
-  { name: 'Neodymium', density: 7500, rInner: 0.00, rOuter: 0.30 },
-  { name: 'Nylon66',   density: 1150, rInner: 0.30, rOuter: 0.45 },
-  { name: 'Iron',      density: 7870, rInner: 0.45, rOuter: 0.62 },
-  { name: 'Copper',    density: 8960, rInner: 0.62, rOuter: 1.00 },
-] as const;
+// The table both renderers draw (physics/constants.json → segLayers). It used to
+// be a second one here, with an iron layer and radii nothing on screen showed.
+export const SEG_ROLLER_LAYERS = SEG_LAYERS;
 
 export function computeRollerInertia(
   radius: number = SEG_CONFIG.rollerRadius,
@@ -94,7 +92,7 @@ export function computeRollerInertia(
   for (const layer of SEG_ROLLER_LAYERS) {
     const rIn = layer.rInner * radius;
     const rOut = layer.rOuter * radius;
-    const m = Math.PI * height * layer.density * (rOut * rOut - rIn * rIn);
+    const m = Math.PI * height * layer.densityKgM3 * (rOut * rOut - rIn * rIn);
     mass += m;
     inertia += 0.5 * m * (rOut * rOut + rIn * rIn);
   }

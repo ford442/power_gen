@@ -4,6 +4,7 @@
 
 import { SEG_DATA, PHYSICAL_CONSTANTS } from '../scientific-data';
 import { SEG_SPEC } from '../seg-operator-state';
+import { SEG_LAYERS } from '../../generated/seg-layers';
 import { DROP_TUBE, HOMOPOLAR, MAGLEV, MHD, PELTIER, PULSE_COIL_CORE } from '../../generated/physics-constants';
 import { dropTubeDragCoeff, dropTubeTerminalVelocity } from '../devices/quanta/drop-tube';
 
@@ -18,10 +19,17 @@ export interface GlossaryEntry {
 export const SEG_GLOSSARY: Record<string, GlossaryEntry> = {
   NdFeB: {
     title: 'NdFeB N52',
-    body: 'Neodymium iron boron permanent magnet. High remanence Br drives roller coupling and B-field in the SEG model.',
+    body: 'Neodymium-iron-boron, the permanent-magnet alloy. Here it is only the magnet layer, third from the inside; the sources say "magnet" without naming the alloy, so N52 is assumed. Its remanence sets the field of the rollers in the model.',
     unit: 'T',
     value: `${SEG_DATA.MAGNET.Br} T Br`,
-    source: 'scientific-data / ValidatedConstants'
+    source: 'Arnold N52 data sheet (1.42–1.48 T); alloy assumed'
+  },
+  'neodymium-metal': {
+    title: 'Neodymium (metal)',
+    body: 'The element, the innermost layer of a roller and stator ring. At room temperature it is paramagnetic, not a permanent magnet: it orders only below about 20 K. Not to be confused with NdFeB, the magnet alloy that contains it.',
+    unit: 'kg/m³',
+    value: `${SEG_LAYERS[0].densityKgM3} kg/m³`,
+    source: 'US 9,871,431 B2, claim 12 (layer order)'
   },
   'B-field': {
     title: 'Magnetic flux density (B)',
@@ -39,8 +47,9 @@ export const SEG_GLOSSARY: Record<string, GlossaryEntry> = {
   },
   stator: {
     title: 'Stator rings',
-    body: 'Copper-wound annular guides. Rollers orbit over insulated gaps between ring separators.',
-    source: 'SEG layout model'
+    body: 'Three concentric rings; the rollers run around the outer edge of each. Four layers, inside to outside: neodymium, dielectric, magnet, copper. Roschin and Godin describe another order for the same design (neodymium, nylon, iron, titanium outermost), so the sources disagree on the outer layer. No source gives a thickness: the widths drawn are assumed.',
+    value: '4 layers',
+    source: 'US 9,871,431 B2, claim 12; Roschin & Godin'
   },
   'pickup-coil': {
     title: 'Pickup coils (C-core)',
@@ -49,7 +58,7 @@ export const SEG_GLOSSARY: Record<string, GlossaryEntry> = {
   },
   flux: {
     title: 'RK4 flux lines',
-    body: 'Bidirectional magnetic field line traces integrated around roller rings (WebGPU path).',
+    body: 'Magnetic field lines traced around the roller rings (WebGPU path). They come from the rollers only: the magnet layer of the stator rings is not in the field model.',
     source: 'passes/flux-line-tracer.wgsl'
   },
   ionization: {
@@ -59,10 +68,16 @@ export const SEG_GLOSSARY: Record<string, GlossaryEntry> = {
   },
   'air-gap': {
     title: 'Roller air gap',
-    body: 'Mechanical clearance between roller OD and stator ID. Searl layout derives proportions from ~3 mm gap.',
+    body: 'Clearance between a roller and the outer edge of the stator ring it runs on, and between neighbouring rollers. The Searl layout assumes 3 mm and derives every ring and roller size from it; those sizes are not measurements of a prototype. The Roschin–Godin paper gives 1 mm.',
     unit: 'mm',
-    value: '≈3',
-    source: 'seg-layout.js gap-derived presets'
+    value: '3 mm (assumed)',
+    source: 'seg-layout.ts; Roschin & Godin (1 mm)'
+  },
+  'seg-claims': {
+    title: 'Unverified SEG claims',
+    body: 'Self-running, output above input, cooling of the surroundings and loss of weight are reported by the inventors and by Roschin and Godin. None has been independently verified, and none is simulated here: the drive you set is what turns the rollers.',
+    value: 'not simulated',
+    source: 'Claims, not data'
   },
   mu0: {
     title: 'Vacuum permeability μ₀',
@@ -317,6 +332,9 @@ export const SEG_GLOSSARY: Record<string, GlossaryEntry> = {
 };
 
 /** Map annotation / tour highlight ids → glossary keys */
+/** Terms of the compact list in the SEG Learning section. */
+export const SEG_GLOSSARY_COMPACT = ['stator', 'neodymium-metal', 'NdFeB', 'air-gap', 'B-field', 'flux', 'pickup-coil', 'seg-claims'];
+
 export const HIGHLIGHT_GLOSSARY: Record<string, string> = {
   'inner-ring': 'NdFeB',
   'outer-ring': 'NdFeB',

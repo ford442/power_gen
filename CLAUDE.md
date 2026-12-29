@@ -100,6 +100,9 @@ slots are a separate `shaderMode` namespace — see docs/MODE_MATRIX.md.
   (`seg-stator-model.ts`, both renderers); meshes are wound counter-clockwise from outside (`seg-rings` tests).
   Roller angles come only from the session's `segPhase` through `seg-kinematics.ts` (never `time × speed`);
   coil radii only from `seg-coil-layout.ts` (docs/SEG_GEOMETRY.md; `seg-motion` tests).
+  Layers, their materials and cap colours come only from `segLayers` in `physics/constants.json` (one source per value; the
+  fractions are assumed) — the stator mesh carries the layer id in `uv.y`. The hover card (`seg-ring-panel.ts`) is a lazy chunk;
+  its badges keep documented, assumed, computed and claimed apart (`seg-ring-layers` tests).
 - **Peltier** is a resolved 1-D thermoelectric cooler (28 nodes, `ros23`). **MHD** is one
   mean speed whose friction and braking are derived from the analytic Hartmann profile and the
   circuit (`physics/mhd-duct.ts`). Its parcels draw that profile; on WebGPU in focus a lattice-Boltzmann

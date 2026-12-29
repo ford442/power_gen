@@ -34,7 +34,7 @@ struct Uniforms {
         statorInner: f32,
         statorOuter: f32,
         rollerOffset: f32,
-        _pad0: f32,
+        solid: f32, // 1 = no layers: one magnet body in copper foil (Roschin–Godin)
         _pad1: f32,
         _pad2: f32
       }
@@ -68,6 +68,8 @@ struct Uniforms {
         @builtin(position) position: vec4f,
         @location(0) worldPos: vec3f,
         @location(1) normal: vec3f,
+        // Stator rings: x counts pole pairs around the ring, y is the layer id
+        // (seg-stator-model.ts). Rollers: y is ring.solid.
         @location(2) uv: vec2f,
         @location(3) copperColor: vec3f,
         @location(4) greenEmissive: f32,
@@ -126,10 +128,12 @@ struct Uniforms {
       @vertex
       fn rollers(input: VertexInput, @builtin(instance_index) instanceIdx: u32) -> VertexOutput {
         let ring = ringForInstance(instanceIdx);
-        return place(
+        var output = place(
           input, instances[instanceIdx],
           ring.rollerRadius / max(segLayout.refRollerRadius, 1e-4),
           ring.rollerHeight / max(segLayout.refRollerHeight, 1e-4),
           1.0
         );
+        output.uv = vec2f(input.uv.x, ring.solid);
+        return output;
       }
