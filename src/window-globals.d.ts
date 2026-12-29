@@ -486,6 +486,8 @@ declare global {
     /** Toggle the WebGPU performance panel (FPS, frame / GPU time, resources; Ctrl+Shift+D). No-op on WebGL2. */
     openDebugPanel?: () => Promise<void>;
     openGraphicsSettings?: () => Promise<void>;
+    /** Measure every view at every fixed quality tier (src/benchmark/, lazy); resolves the report. */
+    runBenchmark?: typeof import('./benchmark/runner').runBenchmark;
     /** Run store for experiment runners, console and e2e (src/analysis/run-store.ts). */
     analysisRuns?: {
       addRun: typeof import('./analysis/run-store').addRun;

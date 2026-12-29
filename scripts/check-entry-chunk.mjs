@@ -70,6 +70,7 @@ const LAZY = [
   { prefix: 'src/seg-ring-panel.ts', why: 'SEG ring details (hover card, layer list) — bench-window-api.ts imports it on first SEG focus' },
   { prefix: 'generated/seg-layer-sources.ts', why: 'layer citations — shown by the ring panel only' },
   { prefix: 'src/graphics-panel.ts', why: 'graphics settings panel — opened by its button (graphics-panel-entry.ts)' },
+  { prefix: 'src/benchmark/', why: 'benchmark — Run benchmark button / window.runBenchmark() (graphics-panel-entry.ts)' },
   {
     prefix: 'src/pipeline-layout/factories/aa-pipelines.ts',
     why: 'TAA / FXAA / MSAA-resolve pipelines — called by the WebGPU tiers, not cache methods'
@@ -94,6 +95,7 @@ LAZY.push(BENCH_DRAW);
 const WEBGPU_ROOT = 'multi-device-visualizer.ts';
 const WEBGPU_LAZY = [
   BENCH_DRAW,
+  { prefix: 'src/benchmark/', why: 'benchmark — Run benchmark button / window.runBenchmark() (graphics-panel-entry.ts)' },
   { prefix: 'node_modules/ktx-parse/', why: 'KTX2 parser — only a GLB with textures needs it' },
   { prefix: 'src/fluids/', why: 'liquid solver (MLS-MPM) — heron-liquid-pass.ts imports its runtime on first Heron focus' },
   { prefix: 'src/visualizer/heron-liquid-runtime.ts', why: 'liquid pass runtime — dynamic import()' },

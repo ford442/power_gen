@@ -20,6 +20,7 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 - Offline use through a service worker, plus a classroom embed.
 
 - **Graphics settings** panel: quality (Auto / Low / High / Ultra), render scale, anti-aliasing, HDR, P3 and GPU preference, remembered across visits. `ultra` is new: a 4096² shadow map and more particles.
+- **Run benchmark** in Graphics settings: times every bench at each quality tier, recommends one, and exports a JSON file that `npm run test:perf -- --write-floors <file>` turns into FPS floors (`docs/PERFORMANCE.md`).
 - Auto-quality lowers the render resolution (to 0.6) before it drops effects.
 
 - Each SEG ring shows its four layers (neodymium, dielectric, magnet, copper) in both renderers, and the Roschin–Godin layout shows one magnet body in copper foil. Hover a ring for its roller count, gap, orbit speed, and layer volumes and masses; the same list is under **SEG Layout**. Badges tell documented, assumed, computed and claimed values apart (`docs/SEG_GEOMETRY.md`).

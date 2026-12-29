@@ -12,6 +12,7 @@
  *   --profile <name>        which baseline block applies (default: local | deployed from the URL)
  *   --write-baseline        write what was measured as the baseline for this profile (and machine)
  *   --write-floors          write 80 % of the measured per-view FPS as this adapter's floors
+ *   --write-floors <file>   the same from the JSON of the app's Run benchmark button; no --url, no browser
  *   --runs <n>              load runs per scenario, median taken (default 3)
  *   --views-seconds <s>     frame sampling per view (default 3)
  *   --cycles <n>            memory cycles through every view (default 5)
@@ -30,8 +31,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import {
-  PROBES_SOURCE, defaultProfile, duplicateDownloads, fpsVerdict, frameStats, loadVerdict, machineId, median,
-  memoryVerdict, proposeFloors, soakVerdict, wireBytes
+  PROBES_SOURCE, adapterKey, defaultProfile, duplicateDownloads, floorsFromReport, fpsVerdict, loadVerdict, machineId, median,
+  memoryVerdict, soakVerdict, topPasses, wireBytes
 } from './lib/perf-lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -215,17 +216,17 @@ async function modeLoad(browser, o) {
   return out;
 }
 
+/** The app's own benchmark (src/benchmark/runner.ts) at one fixed tier, so this and the button measure the same thing. */
 async function modeViews(page, o, col) {
-  const views = {};
-  for (const view of await viewIds(page)) {
-    await goView(page, view, 1500);
-    await page.evaluate(() => window.__perf.mark());
-    await sleep(o.viewsSeconds * 1000);
-    views[view] = frameStats(await page.evaluate(() => window.__perf.stamps.slice()));
-    log(`view ${view}: ${views[view].fps} FPS, p95 ${views[view].p95Ms} ms`);
-  }
-  await goView(page, 'overview', 500);
-  return { views, errors: [...col.errors] };
+  if (!(await page.evaluate(() => typeof window.runBenchmark === 'function'))) die('--mode views needs a build with window.runBenchmark()');
+  const progress = (m) => { if (m.text().startsWith('[benchmark] ')) log(m.text().slice(12)); };
+  page.on('console', progress);
+  const report = await page.evaluate((seconds) => window.runBenchmark({
+    tiers: ['high'], seconds, settleSeconds: 1.5,
+    onProgress: ({ view, result }) => { if (result) console.info(`[benchmark] view ${view}: ${result.fps} FPS, p95 ${result.p95Ms} ms`); }
+  }), o.viewsSeconds);
+  page.off('console', progress);
+  return { views: Object.fromEntries(report.results.map((x) => [x.view, x])), report, errors: [...col.errors] };
 }
 
 async function modeMemory(page, o, session, col) {
@@ -296,7 +297,35 @@ function markdown(r) {
   return `${L.join('\n')}\n`;
 }
 
+const readBaseline = () => (existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : { profiles: {}, floors: {} });
+const writeBaseline = (all) => { mkdirSync(dirname(BASELINE_FILE), { recursive: true }); writeFileSync(BASELINE_FILE, `${JSON.stringify(all, null, 2)}\n`); };
+
+/** Merge a report's floors into the baseline: a run of a few views leaves the adapter's other floors alone. */
+export function addFloors(all, report) {
+  const { adapter, floors, source } = floorsFromReport(report);
+  all.floors = { ...all.floors, [adapter]: { ...all.floors?.[adapter], ...floors } };
+  all.floorSources = { ...all.floorSources, [adapter]: source };
+  return { adapter, floors, source };
+}
+
+function importFloors(file) {
+  let report;
+  try { report = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { die(`${file}: ${e.message}`); }
+  const all = readBaseline();
+  let added;
+  try { added = addFloors(all, report); } catch (e) { die(`${file}: ${e.message}`); }
+  writeBaseline(all);
+  log(`floors for "${added.adapter}" written: ${Object.entries(added.floors).map(([v, f]) => `${v} ${f}`).join(', ')}`);
+  log(`measured at ${added.source.width}×${added.source.height}, build ${added.source.build ?? 'dev'}`);
+  for (const tier of new Set(report.results.map((x) => x.tier))) {
+    const top = topPasses(report.results, tier);
+    if (top.length) log(`costliest passes at ${tier}: ${top.map((p) => `${p.pass} ${p.ms} ms`).join(', ')}`);
+  }
+}
+
 async function main() {
+  const floorsFile = opt('write-floors');
+  if (floorsFile && !floorsFile.startsWith('--')) return importFloors(floorsFile);
   const { opts: o, error } = parseArgs(argv);
   if (error) die(error);
   o.realGpu = flag('real-gpu');
@@ -309,7 +338,7 @@ async function main() {
   }
   const profile = opt('profile', defaultProfile(o.url));
   const machine = machineId();
-  const baselineAll = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : { profiles: {}, floors: {} };
+  const baselineAll = readBaseline();
   const baseline = baselineAll.profiles?.[profile];
   const browser = await launch(o);
   const r = { url: o.url, project: o.project, realGpu: o.realGpu, profile, machine, when: new Date().toISOString(), chromium: browser.version(), problems: [], notes: [], ok: true, check: flag('check') };
@@ -335,10 +364,17 @@ async function main() {
         r.adapter = await page.evaluate(async () => { try { const a = await navigator.gpu?.requestAdapter(); const i = a?.info ?? (await a?.requestAdapterInfo?.()); return i ? [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(' ') : null; } catch { return null; } });
         if (o.modes.includes('views')) {
           r.views = await modeViews(page, o, col);
-          const floors = o.realGpu ? baselineAll.floors?.[r.adapter ?? ''] : undefined;
+          const key = adapterKey(r.views.report.adapter);
+          const floors = o.realGpu ? baselineAll.floors?.[key] : undefined;
           if (o.realGpu) add(fpsVerdict(r.views.views, floors));
           else r.notes.push('FPS floors are enforced only with --real-gpu: a software rasteriser says nothing about a user\'s frame rate');
-          if (flag('write-floors')) { if (!o.realGpu || !r.adapter) die('--write-floors needs --real-gpu and a named adapter'); baselineAll.floors = { ...baselineAll.floors, [r.adapter]: proposeFloors(r.views.views) }; }
+          const from = floors && baselineAll.floorSources?.[key];
+          const { width, height } = r.views.views.overview;
+          if (from && (from.width !== width || from.height !== height)) r.notes.push(`the floors were measured at ${from.width}×${from.height}, this run at ${width}×${height}`);
+          if (flag('write-floors')) {
+            if (!o.realGpu) die('--write-floors needs --real-gpu, or a file from the Run benchmark button');
+            try { addFloors(baselineAll, r.views.report); } catch (e) { die(e.message); }
+          }
         }
         if (o.modes.includes('memory')) { r.memory = await modeMemory(page, o, session, col); add(r.memory.verdict); }
         if (o.modes.includes('soak')) { r.soak = await modeSoak(page, o, session, col); add(r.soak.verdict); }
@@ -354,7 +390,7 @@ async function main() {
     (p.ttff[machine] ??= {})[o.project] = Object.fromEntries(Object.entries(r.load).map(([k, v]) => [k, v.ttffMs]));
     log(`baseline written for profile ${profile}, machine ${machine}`);
   }
-  if (flag('write-baseline') || flag('write-floors')) { mkdirSync(dirname(BASELINE_FILE), { recursive: true }); writeFileSync(BASELINE_FILE, `${JSON.stringify(baselineAll, null, 2)}\n`); }
+  if (flag('write-baseline') || flag('write-floors')) writeBaseline(baselineAll);
 
   const out = resolve(opt('out', 'perf-results'));
   mkdirSync(out, { recursive: true });

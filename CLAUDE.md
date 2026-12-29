@@ -34,6 +34,7 @@ npm run dev          # http://localhost:5173/  (https: false; localhost is fine 
 | Lab audio | `?audio=1` (silent until your first click/keypress; header badge mutes; the audio code is a lazy chunk fetched only with the flag) |
 | Performance panel | **Ctrl+Shift+D** or `window.openDebugPanel()` (WebGPU; add `?gpuTiming=1` for GPU time) — built on first open |
 | Graphics settings | **Graphics settings** button (Rendering section) or `?quality=auto\|low\|high\|ultra`; `auto` tells a capped display from a slow GPU (docs/PERFORMANCE.md → Auto-quality) |
+| Benchmark | **Graphics settings → Run benchmark**, or `window.runBenchmark()`: every view at each fixed tier, table + JSON (`src/benchmark/`, a lazy chunk; docs/PERFORMANCE.md) |
 | Pause / rewind | Transport bar under the view (both renderers): `Space` `.` `[` `]`, scrub back up to 300 s, **Resume from here** (docs/TIMELINE.md). Scripts: `multiVisualizer.session.clock`, `window.labTimeline` |
 | IR view | `?thermal=1` — every bench in false colour by temperature; only Peltier, pulse-coil and drop-tube have a thermal model (docs/FLUIDS.md → IR view) |
 | Home + scooter | `?homeMobility=1` — the e-scooter charges from `home-solar`'s AC bus on one shared clock; Sankey, kWh ledger, 20 km no-grid challenge (`src/mobility/`, a lazy chunk; ADR-0023) |
@@ -176,6 +177,7 @@ npm run check:entry-chunk # vite build → entry closure has no uPlot / experime
 npm run test:challenges # every challenge fails at its start values and passes with a known solution (js + wasm), progress, links (docs/CHALLENGES.md)
 npm run test:embed      # embed postMessage validator, origin allowlist, hz clamp, classroom channel
 npm run test:auto-quality # 30 / 60 / 120 Hz traces, capped vs overloaded, with and without GPU time; presets, settings persistence
+npm run test:benchmark # Run benchmark: statistics, recommended tier, JSON format, floors from a file, fixed clock step
 npm run test:frame-clock # UI frame clock: hz throttle, unsubscribe, LabSession.publishFrame tick
 npm run test:uniform-ring # per-draw uniform ring, key-light shadow fit, render-bundle replay
 npm run validate      # the whole suite, staged + parallel, per-step table — CI runs exactly this (validate.yml)

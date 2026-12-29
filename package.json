@@ -100,6 +100,7 @@
     "generate:pwa-icons": "node scripts/generate-pwa-icons.mjs",
     "test:embed": "node --test scripts/tests/embed.test.mjs",
     "test:challenges": "node --test scripts/tests/challenges.test.mjs",
+    "test:benchmark": "node --test scripts/tests/benchmark.test.mjs",
     "test:auto-quality": "node --test scripts/tests/auto-quality.test.mjs",
     "test:frame-clock": "node --test scripts/tests/frame-clock.test.mjs",
     "test:frame-graph": "node --test scripts/tests/frame-graph.test.mjs",

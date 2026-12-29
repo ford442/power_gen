@@ -11,6 +11,7 @@ import {
   labConfig, labConfigSource, persistLabConfig, setLabUrlParam, type LabConfig, type LabConfigKey
 } from './config/lab-config';
 import { onFrame } from './frame-clock';
+import { withLoadingNotice } from './lab-notice';
 
 const PANEL_ID = 'graphics-panel';
 const RELOAD_KEYS = ['hdr', 'p3', 'gpuPower'] as const;
@@ -137,6 +138,23 @@ export function openGraphicsPanel(): void {
   dialog.append(row('GPU preference', select('gfx-power', [['high-performance', 'Performance'], ['low-power', 'Battery saving']],
     config.gpuPower, (v) => saveForReload('gpuPower', v === 'low-power' ? v : null)),
   'A hint for machines with two GPUs; the browser may ignore it.'));
+
+  const scope = select('gfx-bench-scope', [['all', 'All benches'], ['quick', 'Overview + this bench']], 'all', () => {});
+  scope.setAttribute('aria-label', 'Benchmark scope');
+  const bench = Object.assign(document.createElement('button'), {
+    type: 'button', className: 'ctrl-btn', id: 'gfx-benchmark', textContent: 'Run benchmark',
+    onclick: () => {
+      const quick = scope.value === 'quick';
+      dialog.close();
+      void withLoadingNotice('the benchmark', async () => {
+        await (await import('./benchmark/panel')).openBenchmarkPanel(quick);
+      });
+    }
+  });
+  const benchRow = document.createElement('div');
+  benchRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin:12px 0 8px;padding-top:10px;border-top:1px solid #2a3b52;';
+  benchRow.append(scope, bench);
+  dialog.append(benchRow);
 
   const buttons = document.createElement('div');
   buttons.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;margin-top:8px;';

@@ -280,8 +280,8 @@ export class LabSession {
     const t0 = performance.now();
     this.timeline?.frameStart();
     this.speedMult = speed;
-    // A single step is the same plant step on any machine: no load-based caps.
-    const load: SimRateLoad = this.clock.stepping ? {} : {
+    // A single or fixed step is the same plant step on any machine: no load-based caps.
+    const load: SimRateLoad = this.clock.stepping || this.clock.fixedStep !== null ? {} : {
       qualityLevel: quality.qualityLevel,
       frameTimeMs: quality.frameTimeMs,
       gpuTimeMs: quality.gpuTimeMs
