@@ -127,6 +127,10 @@ design, which is longer than the cycles take. `capRewind` in `scripts/perf.mjs` 
 so history it fails to drop still counts as growth, and the check fails if the cap did not take. The
 soak runs with the full buffer: its 20 % warm-up covers the filling only from about 25 minutes up.
 
+Measured 2026-12-29 (`webgl2` headless, plant running, 14 minutes): the full buffer took the heap from
+7 to 20 MB in 300 s, then 19.5–20.9 MB until the end, at about 8 000 frames held. A 60 Hz display holds
+18 000, so expect more there. With the 5 s cap the heap went from 8.7 MB at 2 minutes to 9.3 MB at 14.
+
 Cycle 1 is allowed to be larger: lazy chunks, pipelines and caches fill once. On a heap this small the
 engine's own tier-up can also add more than 10 % between cycles 2 and 5 (see the WebGPU row under
 [Measured](#measured-with-this-change)); `--cycles 12` shows whether the tail is flat. `--mode soak` runs the
