@@ -242,6 +242,8 @@ export interface VisualizerLike {
   segPhase?: number;
   /** Per ring, how far the rollers' spin has run from no-slip, rad. */
   segSlipPhase?: readonly number[];
+  /** +1 = the SEG's ring poles alternate, −1 = all alike. */
+  segPolarity?: number;
   corona?: number;
   segLayout?: SegLayout | null;
   /** Rewrite the layout uniforms when the ring poles turned over (+1 alternating, −1 the same way up). */

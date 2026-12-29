@@ -54,7 +54,7 @@ export const CORE_BENCHES = {
       const rollers = viz.segLayout?.rings?.length
         ? buildAllRollerInstances(displaySegPhase(viz), viz.segLayout, { prototypePreset: viz.prototypePreset, slip: displaySegSlip(viz) })
         : new Float32Array(0);
-      const { segPolarity } = device.physics;
+      const { segPolarity } = viz;
       const assembly = { ...opts, frameLevel: viz.segFrameLevel, layout: viz.segLayout, segPolarity };
       meshes.drawSegStructure(viewProj, pos, assembly);
       meshes.drawStatorRings(viewProj, pos, assembly);

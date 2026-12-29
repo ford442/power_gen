@@ -67,6 +67,8 @@ export interface FieldBuildContext {
   segOmega?: number;
   /** SEG roller phase, rad (seg-kinematics.ts) — where the rollers are. */
   segPhase?: number;
+  /** +1 = the SEG's ring poles alternate (default), −1 = all alike. */
+  segPolarity?: number;
 }
 
 type Params = Readonly<Record<string, unknown>>;
@@ -97,7 +99,7 @@ const segMagnets: FieldBuilder = (ctx, params, strength, out, seeds) => {
   if (!layout) return;
   const ws = layout.worldScale;
   const phase = num(ctx.segPhase, 0);
-  const polarity = stateNum(ctx, 'segPolarity', 1);
+  const polarity = num(ctx.segPolarity, 1);
   const seedsPerRoller = Math.max(1, Math.round(num(params.seedsPerRoller, 2)));
   const seedsPerRing = Math.round(num(params.seedsPerRing, 12));
   // Everything through unitM, so a preset whose worldScale ≠ 1/unitM stays self-consistent.

@@ -512,7 +512,7 @@ cpp/
       fdtd_tmz.h/.cpp       ← FdtdTmzGrid: 2D TM_z FDTD CPU kernel (SoA, SIMD)
       energy_network.h/.cpp ← lab energy bus structs (ADR-0004 Phase B)
       seg_plant.cpp         ← magnetic-field utilities, SEG roller export
-      seg_rotor.cpp         ← SEG rotor drive / drag law
+      seg_rotor.cpp         ← SEG rotor: drive, drag, magnetic hold (ADR-0024)
       chores_reduce.cpp     ← GPU-chores CPU reduce fallback
       particles.cpp         ← mode-aware particle seed/step + accessors
       plant_state.cpp       ← compiles generated/plant-state-impl.h (plantSave / plantLoad)
@@ -605,7 +605,7 @@ Recent non-breaking expansions (SEGSimulator API and all prior bindings preserve
   unregistered `std::vector<SimParticle>` and could never be called; it was removed
   in 1.5.0 (`SEGSim.getParticles()` in TS loops `getParticle`).
 - **Multi-mode plants**: `setMode(0..11)` / `getMode()` (see `wasmMode` in
-  `physics/devices.json`). 0 = SEG (rotor drive / drag law, `plant/seg_rotor.h`), 1 = Heron (Bernoulli /
+  `physics/devices.json`). 0 = SEG (rotor drive, drag and magnetic hold, `plant/seg_rotor.h`), 1 = Heron (Bernoulli /
   Swamee–Jain), 2 = Kelvin (capacitive + spark), 3 = Solar (battery SOC),
   4 = Peltier (cooler, resolved 1-D leg), 5 = MHD (Hartmann channel),
   6 = Magnetic Levitation (Quanta gap ODE), 7 = Homopolar Generator (Faraday

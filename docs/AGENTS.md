@@ -561,6 +561,7 @@ switch; `#device-readout` is named `"<bench> readout"`.
 | `src/seg-operator-state.ts` | Authoritative SEG plant (drive, RPM, V/I/P) |
 | `src/seg-layout.ts` | Layout presets (Searl / Roschin / legacy) — data-driven roller counts |
 | `src/seg-kinematics.ts`, `src/seg-coil-layout.ts` | SEG roller motion from the session's one phase; coil ring and pickup law — [`SEG_GEOMETRY.md`](SEG_GEOMETRY.md) |
+| `src/physics/seg-magnetics.ts`, `seg-roller-plant.ts`, `seg-hold.ts`, `src/seg-hold-panel.ts` | SEG magnet force, the roller plant (≡ `cpp/src/plant/seg_rotor.*`), its readings, and the Magnetic hold panel with the force arrows (`seg-force-arrows.ts`) — ADR-0024 |
 | `src/assets/scene/scene-node.ts` | Formal scene graph node (ADR-0005) |
 | `src/assets/gltf/*` | Hand-rolled glTF loader + lazy **per-device** prop registry — [`GLTF_ASSETS.md`](./GLTF_ASSETS.md) |
 | `src/physics/fdtd-tmz.ts` | 2D TM_z Yee kernel + material map (CPU reference for `test:fdtd`) — ADR-0010/0012 |

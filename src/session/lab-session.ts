@@ -167,6 +167,8 @@ export class LabSession {
   get segPhase(): number { return segOperator.physics.segPhase || 0; }
   /** Per ring, how far its rollers' spin has run from no-slip, rad. */
   get segSlipPhase(): readonly number[] { return segOperator.physics.segSlipPhase; }
+  /** +1 = the ring poles alternate, −1 = all rings the same way up (`segRingPole`). */
+  get segPolarity(): number { return segOperator.segPolarity; }
   corona = 0;
   replayLocked = false;
 

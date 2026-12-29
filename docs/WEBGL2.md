@@ -19,6 +19,7 @@ WebGPU; it does **not** implement every WebGPU visual feature.
 | TelemetryHub publish each frame | Yes (same as WebGPU) |
 | Mode buttons (`window.setMode`) | Yes — camera focus + device reset + hub view |
 | SEG layout presets | Yes — rollers and stator rings (`seg-stator-model.ts`) sized from `seg-layout.ts`, with the same layer bands and the same hover card; end-cap colours are the showroom set in both `prototype` presets |
+| SEG magnetic hold | Yes — the same plant, panel, banner and force arrows (`seg-hold-panel.ts`, `seg-force-arrows.ts`), and the same pole tints |
 | SEG roller motion | Yes — the same phase and kinematics as WebGPU (`seg-kinematics.ts`): upright rollers spinning R/r per orbit, pole pattern in the roller's own frame. No coil ring here |
 | `prototype` URL param | Yes — pole tint + Roschin layout when `lab` (shared `url-params.ts`) |
 | `anomalousEffectsEnabled` | Yes — parsed from `prototype=lab`; toggle in debug panel (walls WebGPU-only) |

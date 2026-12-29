@@ -298,7 +298,7 @@ describe('3. catalog benches', () => {
       const unitM = 1 / layout.worldScale;
       const moments = (segPolarity) => {
         const bench = new m.BenchField('seg');
-        bench.rebuild({ state: { segPolarity }, time: 0, segLayout: layout, segPhase: 0.7, unitM });
+        bench.rebuild({ state: {}, time: 0, segLayout: layout, segPhase: 0.7, segPolarity, unitM });
         const per = layout.rings.map(() => ({ stator: 0, roller: 0 }));
         for (let i = 0; i < bench.sources.count; i++) {
           const s = bench.sources.data.subarray(i * 16, i * 16 + 16);

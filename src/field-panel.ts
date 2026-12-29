@@ -37,6 +37,7 @@ interface VisLike {
   segLayout?: SegLayout | null;
   segOmega?: number;
   segPhase?: number;
+  segPolarity?: number;
   hardwareBridge?: SegPhaseSource['hardwareBridge'];
   time?: number;
   canvas?: HTMLCanvasElement;
@@ -90,7 +91,7 @@ export class FieldPanel {
     // SEG probes need the drawn layout; the WebGPU drive registers the same provider.
     setFieldProbeContext(() => {
       const v = this.vis();
-      return v ? { time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? v.session?.segOmega ?? 0, segPhase: displaySegPhase(v) } : null;
+      return v ? { time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? v.session?.segOmega ?? 0, segPhase: displaySegPhase(v), segPolarity: v.segPolarity } : null;
     });
     this.off = onFrame(() => this.tick(), { hz: 4 });
   }
@@ -156,7 +157,7 @@ export class FieldPanel {
     let bench = this.cpuBenches.get(id);
     if (!bench) this.cpuBenches.set(id, (bench = new BenchField(id)));
     const seg = id === 'seg' && v.segLayout;
-    bench.rebuild({ state, time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? 0, segPhase: displaySegPhase(v), unitM: seg ? 1 / v.segLayout!.worldScale : undefined });
+    bench.rebuild({ state, time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? 0, segPhase: displaySegPhase(v), segPolarity: v.segPolarity, unitM: seg ? 1 / v.segLayout!.worldScale : undefined });
     const key = `${id}:${axis}:${offset.toFixed(3)}`;
     const changed = this.cpuSnapCount < 0 || maxSourceDelta(bench.sources.data, bench.sources.count, this.cpuSnap, this.cpuSnapCount) > 1e-3;
     if (key === this.cpuKey && !changed) return;

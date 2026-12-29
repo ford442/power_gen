@@ -32,6 +32,8 @@ export interface BenchFieldInputs {
   segOmega?: number;
   /** SEG roller phase, rad (seg-kinematics.ts). */
   segPhase?: number;
+  /** +1 = the SEG's ring poles alternate (default), −1 = all alike. */
+  segPolarity?: number;
   /** Overrides the catalog unitM (SEG: 1 / layout worldScale, which depends on the preset). */
   unitM?: number;
 }
@@ -137,7 +139,8 @@ export class BenchField {
       unitM: u,
       segLayout: inputs.segLayout,
       segOmega: inputs.segOmega,
-      segPhase: inputs.segPhase
+      segPhase: inputs.segPhase,
+      segPolarity: inputs.segPolarity
     };
     for (const g of this.decl.groups) {
       const k = driveValue(g.drive, state);

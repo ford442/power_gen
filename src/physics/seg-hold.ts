@@ -29,6 +29,8 @@ export interface SegRingHold {
   /** Orbit speed of this ring now, and where it lets go, rpm. 0 = the magnets never hold it. */
   rpm: number;
   releaseRpm: number;
+  /** The same in `segOmega`, which all rings share: the ring with the lowest lets go first, whatever its rpm. */
+  releaseOmega: number;
   outM: number;
   upM: number;
 }
@@ -45,6 +47,8 @@ export function segRingHolds(s: SegPlantState): SegRingHold[] {
   const layout = segForceLayout(s.segLayoutIndex);
   const v = s.segOmega * segRefSpeed(layout);
   return layout.rings.map((r, i) => {
+    // Where a roller on its spacer lets go, wherever it is now.
+    const release = segReleaseRate(r, segPull(r, s.segPolarity, 0, 0));
     const pullN = segPull(r, s.segPolarity, s.segOutM[i], s.segUpM[i]);
     const neededN = r.massKg * v * v / r.orbitM;
     const slip = Math.abs(s.segSpin[i] - s.segOmega) * segRefSpeed(layout);
@@ -55,8 +59,8 @@ export function segRingHolds(s: SegPlantState): SegRingHold[] {
       neededN,
       marginN: pullN - neededN,
       rpm: v / r.orbitM * RPM,
-      // Where a roller on its spacer lets go, wherever it is now.
-      releaseRpm: segReleaseRate(r, segPull(r, s.segPolarity, 0, 0)) * RPM,
+      releaseRpm: release * RPM,
+      releaseOmega: release * r.orbitM / segRefSpeed(layout),
       outM: s.segOutM[i],
       upM: s.segUpM[i]
     };
@@ -64,10 +68,7 @@ export function segRingHolds(s: SegPlantState): SegRingHold[] {
 }
 
 /** The speed (`segOmega`) at which the first ring lets go. */
-export function segReleaseOmega(s: SegPlantState): number {
-  const layout = segForceLayout(s.segLayoutIndex);
-  return Math.min(...layout.rings.map((r) => segReleaseRate(r, segPull(r, s.segPolarity, 0, 0)) * r.orbitM)) / segRefSpeed(layout);
-}
+export const segReleaseOmega = (s: SegPlantState): number => Math.min(...segRingHolds(s).map((h) => h.releaseOmega));
 
 /** Drive setting that settles at speed `w` (losses other than drag are small and left out). */
 export const segDriveFor = (w: number, excitation: number): number => segDragFactor(w) * w / segFieldGain(excitation);

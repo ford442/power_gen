@@ -4,7 +4,7 @@ What the SEG bench draws, where each number comes from, and which parts are
 modelling choices. Code: `src/seg-layout.ts` (rings and rollers),
 `src/seg-kinematics.ts` (motion), `src/seg-coil-layout.ts` (coil ring and
 pickup), `src/seg-stator-model.ts` and `src/seg-ring-materials.ts` (layers and
-masses). Tests: `scripts/tests/seg-motion.test.mjs`,
+masses), `src/physics/seg-magnetics.ts` (forces). Tests: `scripts/tests/seg-motion.test.mjs`,
 `seg-phase-session.test.mjs`, `seg-rings.test.mjs`, `seg-ring-layers.test.mjs`, and
 `gpu/golden-rollers.test.mjs` for the WGSL pass.
 
@@ -73,10 +73,13 @@ What each part rests on:
   only the alloy of the third layer is a permanent magnet.
 - **1.48 T is the data sheet's maximum** for N52 (nominal 1.45), kept because the
   field model already used it.
-- **N/S tint:** one pole pair per roller around the magnet layer. Illustrative: the
-  sources describe magnetised rings but give no pattern to reproduce.
-- **Field lines come from the rollers only.** The stator's magnet layer is not in
-  the field model, and the field panel says so.
+- **N/S tint:** red is north, blue south. Every magnet is taken as magnetised
+  evenly along the vertical axis, each roller the other way up from its ring.
+  Assumed: the sources describe magnetised rings but give no pattern to reproduce.
+- **Field lines come from the magnet layers of rings and rollers**
+  (`segMagnets` in `physics/field-builders.ts`), the bodies the hold force is
+  computed from. The overview and the low quality tiers draw a quick version from
+  the rollers alone (`flux-line-tracer.wgsl`).
 
 `roschin` has no layers (`SegLayout.laminated` is false): one 1 T magnet body and
 0.8 mm of copper foil, on ring and rollers alike. The foil is drawn on the outer
@@ -101,7 +104,7 @@ phase, which the session integrates on the simulation clock
 phase += 0.5 · segOmega · dt                    segOmega = the plant's normalised ω
 ring orbit angle   φ_i = phase · ring.speed
 roller k angle     a   = 2π·k/N + 0.22·i + φ_i          x = R·cos a, z = R·sin a
-roller spin        θ   = a · R/r        quaternion (0, −sin θ/2, 0, cos θ/2)
+roller spin        θ   = a · R/r + slip_i   quaternion (0, −sin θ/2, 0, cos θ/2)
 ```
 
 - Nothing multiplies elapsed time by a speed. That form made every roller
@@ -129,15 +132,57 @@ The spin rate `ω_spin = Ω_orbit · R/r` is what a roller of radius `r` does wh
 it rolls without slipping round the outside of a fixed ring of radius `R − r`.
 The SEG is described as running with an **air gap** between rollers and
 stator: there is no contact, so nothing in the described device would enforce
-this ratio, and the published accounts do not give a measured one. The bench
-uses no-slip because it is the one ratio that follows from the drawn geometry
-alone and it makes the surfaces move together where they face each other. It
-is not a claim about the real device. The same goes for `ring.speed`
-(inner ring fastest, equal tangential speed on every ring).
+this ratio, and the published accounts do not give a measured one. The model
+puts a spacer track in the gap (next section). While the magnets press a roller
+on, friction keeps it at this ratio; while it slips or has let go, it does not,
+and the plant's `segSpin` turns into the drawn `slip_i`. Equal tangential speed on
+every ring (`ring.speed`) stays a choice. None of it is a claim about the real
+device.
 
-To make the spin visible, both renderers shade a roller in its own mesh
-frame: two north and two south quadrants on the barrel, eight raised magnet
-strips and a pole wedge on each end cap turn with it.
+To make the spin visible, both renderers shade a roller in its own mesh frame:
+two darker quarters and eight raised magnet strips on the barrel, and a wedge on
+each end cap in the colour of that face's pole.
+
+## Magnetic hold
+
+What keeps a roller on its circle, and until when. Decision and limits:
+[ADR-0024](./adr/0024-seg-magnetic-hold.md). Force model:
+`src/physics/seg-magnetics.ts`; table: `generated/seg-forces.*`; plant:
+`src/physics/seg-roller-plant.ts` and `cpp/src/plant/seg_rotor.*`; readings:
+`src/physics/seg-hold.ts`.
+
+A roller of mass `m` on an orbit of radius `R` needs the force `m·Ω²·R` toward the
+axis. The stator rings pull with `F`. The difference presses the roller on its
+spacer track; when it runs out, at
+
+```
+Ω = √(F / (m·R))
+```
+
+the roller lets go. For `searl` with alternating poles that is 41 / 39 / 23 rpm
+(inner / middle / outer ring, each in its own rpm). All rings share one speed along
+the orbit, so the inner ring reaches its limit first. The claimed inner speed of
+about 2850 rpm is some seventy times beyond it, and the needed force grows with the
+square.
+
+- **Held:** the roller rolls on the spacer. Friction (`gripMu` × contact force) can
+  turn it as fast as it orbits.
+- **Slipping:** pressed on, but the spin is still catching up, as in a hard start.
+- **Let go:** the roller lies against the cage, half a gap further out. The picture
+  does not show the 1.5 mm; the panel and a banner over the view say it.
+
+What the model does **not** say: that attraction holds the gap (it closes it, so a
+spacer is assumed), that anything levitates, or that attraction drives the orbit.
+Around an even ring the force along the orbit is zero; a ring of segments cogs, and
+the work over a full turn is zero.
+
+**Magnetic hold panel** (under *SEG Layout*, both renderers, `src/seg-hold-panel.ts`):
+pull, needed force, margin and release speed per ring; the ring poles
+(`?segPolarity=alternating|same`); a drive setting just below release; where the drive
+power goes; the assumptions. **Force arrows** (`?segForces=1`,
+`src/seg-force-arrows.ts`) stand on one roller per ring: pull inward, centrifugal load
+outward, and the net force above them. Two bars across an arrow mean it is drawn
+shorter than its force; the number is right.
 
 ## Coil ring
 

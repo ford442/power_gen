@@ -128,6 +128,14 @@ steps, and reads it back; the JS law does not run as well. Any other focus steps
 the SEG in JS. `scripts/tests/seg-plant.test.mjs` compares both and checks that
 nothing gains speed without drive.
 
+`segHold` in `physics/constants.json` has the support that holds the rollers where
+magnetism cannot: friction on the spacer track, rolling and bearing losses, how far the
+cage lets them move, how fast such a motion dies away. All of it is assumed. The magnet
+forces themselves are computed: `npm run codegen:seg-forces` integrates them for every
+layout preset into `generated/seg-forces.{h,ts}`, and `check:seg-forces` fails when that
+table no longer matches the layer table or a preset
+([ADR-0024](./adr/0024-seg-magnetic-hold.md)).
+
 ### Adding a plant
 
 1. Put its numbers in a `physics/constants.json` block and emit them from

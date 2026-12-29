@@ -116,6 +116,7 @@ export class WebGL2MultiDeviceVisualizer {
   /** SEG roller phase, rad (session plant state; seg-kinematics.ts). */
   get segPhase() { return this.session.segPhase; }
   get segSlipPhase() { return this.session.segSlipPhase; }
+  get segPolarity() { return this.session.segPolarity; }
   get corona() { return this.session.corona; }
   set corona(v) { this.session.corona = v; }
   get simRateController() { return this.session.simRateController; }

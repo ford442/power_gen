@@ -27,8 +27,8 @@ pulse-coil, homopolar, halbach-viz, transformer, hall, lorentz-sled,
 jumping-ring — and get a 3-D field picture in focus (WebGPU, `medium` tier
 and up): field lines traced through the volume, a slice plane, |B|
 isosurfaces and charged particles, plus a probe readout on both renderers.
-The fidelity is the row's `model` text, shown under the readout: SEG rollers
-are magnetised spheres, Halbach blocks ideal N52 cuboids, coils ideal
+The fidelity is the row's `model` text, shown under the readout: SEG rings
+and rollers are vertical annuli (their magnet layers), Halbach blocks ideal N52 cuboids, coils ideal
 solenoids, and there is **no iron** anywhere (an iron core enters as
 equivalent ampere-turns). The volume does not feed back into any plant.
 

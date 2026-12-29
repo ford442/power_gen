@@ -9,6 +9,7 @@
  */
 import { invertMat4, rayFromScreen } from './assets/gltf/gltf-pick';
 import { onFrame } from './frame-clock';
+import { showSegHoldPanel, type HoldVis } from './seg-hold-panel';
 import { computeRollerPositionsXZ } from './seg-layout';
 import { displaySegPhase, type SegPhaseSource } from './seg-kinematics';
 import { pickSegRing, ringMaterials, ringName, ringSpeed, type Provenance, type RingHit, type RingPart } from './seg-ring-materials';
@@ -212,11 +213,13 @@ class SegRingPanel {
 
 let panel: SegRingPanel | null = null;
 
-/** Build the panel once; later calls redraw the list (a layout change). */
+/** Build the panels once; later calls redraw them (a layout change). */
 export function showSegRingPanel(): void {
+  const vis = (): (VisLike & HoldVis) | undefined => window.multiVisualizer as unknown as (VisLike & HoldVis) | undefined;
   if (!panel) {
-    panel = new SegRingPanel(() => window.multiVisualizer as unknown as VisLike | undefined);
+    panel = new SegRingPanel(vis);
     panel.start();
   }
   panel.refreshList();
+  showSegHoldPanel(vis);
 }

@@ -24,9 +24,12 @@ First tagged release. Before this, production was `cc18a47` (`config/release.jso
 
 - Each SEG ring shows its four layers (neodymium, dielectric, magnet, copper) in both renderers, and the Roschin–Godin layout shows one magnet body in copper foil. Hover a ring for its roller count, gap, orbit speed, and layer volumes and masses; the same list is under **SEG Layout**. Badges tell documented, assumed, computed and claimed values apart (`docs/SEG_GEOMETRY.md`).
 - The SEG tour ends on "What this model is not", like the other bench tours.
+- **Magnetic hold** for the SEG: the pull of the rings on each roller is computed from their magnet layers, and the rollers follow from it. They roll on an assumed spacer while the magnets hold them, slip when friction is not enough, and are kept in by a cage alone past the release speed (41 rpm at the inner ring). A panel under **SEG Layout** shows pull, needed force, margin and release speed per ring, where the drive power goes, and what is assumed; ring poles can be alternating or all alike (`?segPolarity=`), and force arrows can be drawn on one roller per ring (`?segForces=1`). See ADR-0024.
 
 ### Fixes
 - With `?wasmPhysics=1` the SEG spins up and coasts down exactly as it does without it. The C++ plant sped its rollers up on its own, without drive, and only a fifth of the TypeScript plant's speed reached the picture. Both now step one shared law.
+- The SEG's field lines include the stator magnets, and its pole tints show one pole per end face and one orientation per ring. Both used to come from rollers alternating north and south along each ring, which an evenly magnetised ring would throw off.
+- The SEG's Conversion Efficiency gauge is labelled ASSUMED instead of SIM: it is a drawn curve, not a balance of power in and out.
 - The SEG shows its three concentric stator rings with 10, 25 and 35 upright rollers around them, in both renderers. WebGPU shrank every part of the bench to a roller's size, and WebGL2 drew rings and rollers at fixed sizes of its own. Shaft, plates, frame, cage and CAD housing are at full size too, the top plate is an open rim, and the camera looks down on the rings.
 - The SEG glossary, tour and labels no longer call the stators copper windings, or neodymium metal NdFeB. The SEG's spin-up inertia uses the same layer table as the picture, so it spins up about 5 % faster.
 - Metal parts on WebGPU are no longer nearly black, and the CAD props of every bench are drawn right side out.

@@ -51,7 +51,7 @@ export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (i
   const speedMult = instance.speedMult || 1.0;
 
   const layout = segLayoutOf(instance);
-  instance.visualizer.uploadSegLayoutUniforms?.(instance.physicsState?.segPolarity ?? 1);
+  instance.visualizer.uploadSegLayoutUniforms?.(instance.visualizer.segPolarity ?? 1);
   // One phase for the mesh, the plan view, the field sources and the pickup.
   const phase = displaySegPhase(instance.visualizer);
 
