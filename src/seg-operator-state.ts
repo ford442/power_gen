@@ -102,7 +102,7 @@ export class SEGOperatorState {
   }
 
   get segLayoutIndex(): number { return this._layoutIndex; }
-  /** Another preset is another machine: its rollers start on their spacers, rolling. */
+  /** Another preset is another machine: its rollers start where the present speed has them. */
   set segLayoutIndex(index: number) {
     if (index === this._layoutIndex && index === this.physics.segLayoutIndex) return;
     this.epoch++; // a worker batch in flight still steps the old machine

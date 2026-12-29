@@ -24,6 +24,7 @@ const m = await bundleTs({
     export { createDevicePhysicsState } from './src/renderers/shared/device-physics.ts';
     export { SEGOperatorState } from './src/seg-operator-state.ts';
     export { SEGSim } from './src/wasm/sim.ts';
+    export { migratePlantState } from './src/session/plant-snapshot-migrate.ts';
     export { savePlantState, loadPlantState } from './src/wasm/plant-state-io.ts';
     export { DEVICE_STATE_LAYOUT, PLANT_STATE_LAYOUT_HASH } from './generated/device-state.ts';
     export { SEG_DRIVE, SEG_HOLD } from './generated/physics-constants.ts';
@@ -183,6 +184,28 @@ describe('the operator', () => {
     }
     op.physics.segSpin[0] = 9;
     assert.notEqual(bench.segSpin[0], 9, 'the bench shares the operator\'s arrays');
+  });
+
+  it('a machine that starts at speed starts with its rollers out: a new preset, an old snapshot', () => {
+    const op = new m.SEGOperatorState();
+    op.physics.segOmega = 0.28;
+    op.segLayoutIndex = 1;
+    assert.deepEqual(m.segRingHolds(op.physics).map((r) => r.status), ['released']);
+    op.physics.segOmega = 0.5 * m.segReleaseOmega(seg()); // Searl's
+    op.segLayoutIndex = 0;
+    assert.deepEqual(statuses(op.physics), ['held', 'held', 'held']);
+
+    // Version 2, full drive, at the speed it balances at. Rollers started on
+    // their spacers would be thrown out at once and take 0.3 % of the speed.
+    const devices = { seg: { segOmega: 1, corona: 1, energyLevel: 1, magneticFieldStrength: 1 } };
+    const warnings = [];
+    assert.deepEqual(m.migratePlantState(devices, 2, warnings), ['seg']);
+    assert.equal(warnings.length, 1);
+    const old = seg({ segOmega: 1, magneticFieldStrength: 1 });
+    for (const key of ['segOutM', 'segSpin']) old[key] = [0, 1, 2].map((i) => devices.seg[`${key}[${i}]`]);
+    assert.ok(old.segOutM.every((out) => out > 0) && old.segSpin.every((w) => w === 1));
+    run(plants.js, old, 1, 1);
+    assert.ok(Math.abs(old.segOmega - 1) < 1e-4, `the restored speed moved to ${old.segOmega}`);
   });
 });
 

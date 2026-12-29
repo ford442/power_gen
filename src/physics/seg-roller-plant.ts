@@ -106,13 +106,6 @@ export const segPickupVolts = (w: number, excitation: number): number =>
 /** The drawn corona for a speed: 0 below `coronaStart`, full `coronaSpan` above it. */
 export const segCorona = (w: number): number => Math.max(0, Math.min(1, (w - SEG_DRIVE.coronaStart) / SEG_DRIVE.coronaSpan));
 
-/** Put a layout's rollers on their spacers, rolling at the orbit speed. */
-export function seatSegRollers(state: SegPlantState, layoutIndex: number): void {
-  state.segLayoutIndex = layoutIndex;
-  for (const key of ['segOutM', 'segOutMs', 'segUpM', 'segUpMs'] as const) state[key].fill(0);
-  state.segSpin.fill(state.segOmega);
-}
-
 /** One coefficient of a ring's energy table for a polarity (see SegForceFit). */
 const coef = (r: SegForceRing, polarity: number, i: number): number => r.even[i] - (polarity < 0 ? -1 : 1) * r.odd[i];
 
@@ -123,6 +116,22 @@ export const segPull = (r: SegForceRing, polarity: number, out: number, up: numb
 /** Magnet force up on one roller, N. */
 export const segLift = (r: SegForceRing, polarity: number, out: number, up: number): number =>
   -2 * up * (coef(r, polarity, 3) + out * coef(r, polarity, 4));
+
+/**
+ * Put a layout's rollers where the present speed has them: on the spacer while
+ * the magnets can hold them there, against the cage beyond that. Rolling.
+ */
+export function seatSegRollers(state: SegPlantState, layoutIndex: number): void {
+  state.segLayoutIndex = layoutIndex;
+  for (const key of ['segOutMs', 'segUpM', 'segUpMs'] as const) state[key].fill(0);
+  state.segSpin.fill(state.segOmega);
+  const layout = segForceLayout(layoutIndex);
+  const v = state.segOmega * segRefSpeed(layout);
+  layout.rings.forEach((r, i) => {
+    const holds = segPull(r, state.segPolarity, 0, 0) >= r.massKg * v * v / r.orbitM;
+    state.segOutM[i] = holds ? 0 : segClearance(layout);
+  });
+}
 
 /** Equal substeps no longer than `substepS`; the margin absorbs a float32 dt. */
 export const segSubsteps = (dt: number): number => Math.max(1, Math.ceil(dt / SEG_DRIVE.substepS - 1e-4));

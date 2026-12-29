@@ -77,7 +77,7 @@ ones the inner hold drops to 8 %.
 ## Consequences
 
 - `plantStateVersion` 3 covers both #306 and this. An older snapshot starts with its
-  rollers on their spacers, rolling.
+  rollers where the saved speed has them: on the spacer, or against the cage.
 - The preset now matters to the C++ plant: `setSegLayout`, `setSegPolarity`.
   Experiments that step the SEG pin both, so a result does not depend on the screen.
 - The field volume of the SEG has 146 cylinder sources instead of 70 dipoles. Beyond

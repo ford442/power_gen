@@ -96,7 +96,7 @@ a warning; nothing is migrated backwards.
 |---------|--------|-----------------------------------|
 | 1 | Original (#224) | — |
 | 2 | `peltier` became a current-driven cooler with a resolved leg (ADR-0021) | The two plate temperatures are kept. The cold block takes the cold plate's temperature, the sink the hot plate's, the 24 leg cells the straight line between them. The generator-era voltage / current / power / COP are zeroed; the next step recomputes them. A saved C++ vector for that bench is dropped and the migrated keys are cross-loaded instead. |
-| 3 | The C++ `seg` plant became the TypeScript plant's single rotor; its 66 separate rollers are gone (#306). Both gained the layout, the ring polarity and each ring's radial, vertical and spin motion (ADR-0024) | The speed, corona and field are kept. The rollers start on their spacers, rolling, with the Searl layout and alternating poles until the operator's own settings reach the plant; the pickup load starts at 100 Ω. A saved C++ vector for the SEG is dropped and the keys are cross-loaded instead. |
+| 3 | The C++ `seg` plant became the TypeScript plant's single rotor; its 66 separate rollers are gone (#306). Both gained the layout, the ring polarity and each ring's radial, vertical and spin motion (ADR-0024) | The speed, corona and field are kept. The rollers start where the saved speed has them (on the spacer, or past the release speed against the cage), rolling, with the Searl layout and alternating poles until the operator's own settings reach the plant; the pickup load starts at 100 Ω. A saved C++ vector for the SEG is dropped and the keys are cross-loaded instead. |
 
 ## Where the layout comes from
 

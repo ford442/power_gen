@@ -13,6 +13,7 @@
  */
 import { PELTIER } from '../../generated/physics-constants';
 import { PLANT_STATE_VERSION } from '../../generated/device-state';
+import { createSegPlantState, seatSegRollers } from '../physics/seg-roller-plant';
 
 type DeviceStateValues = Record<string, number>;
 type DeviceValues = Record<string, DeviceStateValues>;
@@ -71,16 +72,20 @@ function peltierResolvedLeg(devices: DeviceValues, warnings: string[]): string[]
  *
  * Made up: what the plant did not hold before. The pickup load and the layout
  * (the lab's own settings replace both on the next step), alternating ring
- * poles, and every roller on its spacer, rolling.
+ * poles, and the rollers where the saved speed has them: rolling on the spacer,
+ * or against the cage. Started on the spacer at speed they would be thrown out
+ * at once, and the restored speed would drop with them.
  */
 function segOneRotor(devices: DeviceValues, warnings: string[]): string[] {
   const s = devices.seg;
   if (!s || 'segLoadOhm' in s) return [];
-  Object.assign(s, { segLoadOhm: 100, segLayoutIndex: 0, segPolarity: 1 });
-  for (let i = 0; i < 3; i++) {
-    for (const key of ['segOutM', 'segOutMs', 'segUpM', 'segUpMs', 'segSlipPhase']) s[`${key}[${i}]`] = 0;
-    // They were drawn rolling without slip.
-    s[`segSpin[${i}]`] = s.segOmega ?? 0;
+  const seated = createSegPlantState();
+  seated.segOmega = finite(s.segOmega) ?? 0;
+  seatSegRollers(seated, 0);
+  const { segLoadOhm, segLayoutIndex, segPolarity } = seated;
+  Object.assign(s, { segLoadOhm, segLayoutIndex, segPolarity });
+  for (const key of ['segOutM', 'segOutMs', 'segUpM', 'segUpMs', 'segSpin', 'segSlipPhase'] as const) {
+    seated[key].forEach((value, i) => { s[`${key}[${i}]`] = value; });
   }
   warnings.push('seg: snapshot predates the shared rotor plant (plant state version 2) — speed kept, C++ roller state dropped');
   return ['seg'];
