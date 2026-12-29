@@ -3,6 +3,7 @@ import {
   computeRollerRotation,
   isNorthPole
 } from '../seg-roller-model';
+import { ringOrbitAngle, rollerBaseAngle } from '../seg-kinematics';
 
 // ----------------------------------------------------------------------------
 // 7. ENHANCED ROLLER INSTANCE DATA (for use in update loop)
@@ -16,12 +17,9 @@ import {
 // Returns: Float32Array of instance data compatible with existing shader
 // Format per instance: position(3) + ringIndex(1) + rotation(4) + color(3) + emissive(1)
 // ----------------------------------------------------------------------------
-export function generateBandedRollerInstances(time, rings, options = {}) {
-  const {
-    useHardwarePhase = false,
-    hardwarePhaseRad = 0,
-    prototypePreset = 'showroom'
-  } = options;
+// `phase` is the session's SEG phase (seg-kinematics.ts), never a clock.
+export function generateBandedRollerInstances(phase, rings, options = {}) {
+  const { prototypePreset = 'showroom' } = options;
 
   const totalRollers = rings.reduce((sum, r) => sum + r.count, 0);
   const instanceData = new Float32Array(totalRollers * 12);
@@ -30,12 +28,7 @@ export function generateBandedRollerInstances(time, rings, options = {}) {
   for (const ring of rings) {
     for (let i = 0; i < ring.count; i++) {
       const idx = rollerOffset * 12;
-      let angle;
-      if (useHardwarePhase) {
-        angle = (i / ring.count) * Math.PI * 2 + hardwarePhaseRad * ring.speed;
-      } else {
-        angle = (i / ring.count) * Math.PI * 2 + time * 0.5 * ring.speed;
-      }
+      const angle = rollerBaseAngle({ count: ring.count, index: ring.index ?? 0 }, i) + ringOrbitAngle(ring, phase);
 
       instanceData[idx] = Math.cos(angle) * ring.radius;
       instanceData[idx + 1] = 0;

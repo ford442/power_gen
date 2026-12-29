@@ -316,10 +316,8 @@ export const renderLoopMethods: ThisType<Host> & {
     this.device.queue.writeBuffer(lightingUniforms, 0, lightingData);
 
     // Single telemetry write path after device physics (operator panel + gauges subscribe)
-    const omega = this.segOmega || 0;
-    this.session.publishFrame(deltaTime, totalParticles, {
-      middleRingTorque: (this.devices.seg?.energyLevel ?? omega) * 12.0
-    });
+    // Ring torques come from the hub's own estimate, one per ring (telemetry-hub.ts).
+    this.session.publishFrame(deltaTime, totalParticles, {});
 
     if (this.isOverviewMode()) {
       const pipeLod = meshLod;

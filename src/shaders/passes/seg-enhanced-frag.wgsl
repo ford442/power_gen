@@ -64,7 +64,8 @@ struct Uniforms {
         @location(4) greenEmissive: f32,
         @location(5) ringIndex: f32,
         @location(6) scaleXZ: f32,
-        @location(7) scaleY: f32
+        @location(7) scaleY: f32,
+        @location(8) rollerLocal: vec4f
       }
 
       const PI: f32 = 3.14159265359;
@@ -123,20 +124,23 @@ struct Uniforms {
 
         // N/S pole wedge markers on end faces (educational)
         let theta = atan2(localPos.z, localPos.x);
-        let warm = dot(normalize(poleTint + vec3f(0.001)), vec3f(0.88, 0.58, 0.38));
-        let isNorth = warm > 0.62;
+        // poleTintColor (seg-roller-model.ts): north red >= 0.78, south <= 0.48,
+        // in both presets. (A warmth test called every roller north.)
+        let isNorth = poleTint.r > 0.6;
         let markCenter = select(PI, 0.0, isNorth);
         let dAng = abs(atan2(sin(theta - markCenter), cos(theta - markCenter)));
         let wedge = smoothstep(0.42, 0.18, dAng) * smoothstep(LAYER_R1 * 0.9, LAYER_R3, radial);
-        let nTint = vec3f(1.0, 0.58, 0.32);
-        let sTint = vec3f(0.38, 0.48, 0.78);
-        surf.color = mix(surf.color, select(sTint, nTint, isNorth), wedge * 0.55);
+        // Darker than the copper sleeve, so the wedge reads on every cap layer
+        // and the spin shows from above.
+        let nTint = vec3f(0.62, 0.20, 0.08);
+        let sTint = vec3f(0.10, 0.18, 0.55);
+        surf.color = mix(surf.color, select(sTint, nTint, isNorth), wedge * 0.85);
         if (wedge > 0.5) { surf.emissive = max(surf.emissive, 0.12 * energy); }
         return surf;
       }
 
       fn rollerBarrelShading(localPos: vec3f, poleTint: vec3f, energy: f32, lab: bool,
-                             isMagnetStrip: bool, spinProxy: f32, time: f32) -> RollerSurface {
+                             isMagnetStrip: bool) -> RollerSurface {
         let yRel = localPos.y + ROLLER_HEIGHT * 0.5;
         let segmentPitch = ROLLER_HEIGHT / ROLLER_SEGMENTS;
         let cyclePos = fract(yRel / segmentPitch) * segmentPitch;
@@ -179,9 +183,9 @@ struct Uniforms {
         surf.color = mix(surf.color, vec3f(0.35, 0.28, 0.22), oxidation * 0.22);
         surf.color *= 0.88 + brushed * 0.14;
 
-        // Spin-synced groove catchlight (physics-driven via greenEmissive proxy)
-        let spinRate = 0.4 + spinProxy * 2.2;
-        let grooveGlint = smoothstep(0.88, 0.98, abs(sin(theta * 8.0 + yRel * 1.6 - time * spinRate)));
+        // Groove catchlight, fixed to the roller: it turns because the roller
+        // does (localPos is the roller's own frame), not on a clock.
+        let grooveGlint = smoothstep(0.88, 0.98, abs(sin(theta * 8.0 + yRel * 1.6)));
         surf.color += vec3f(0.95, 0.92, 0.85) * grooveGlint * 0.08 * (0.3 + energy);
         return surf;
       }
@@ -228,15 +232,18 @@ struct Uniforms {
         var useAniso = false;
         var useBrush = false;
 
-        let radial = length(localPos.xz);
+        // A roller is shaded in its own mesh frame, so the pole bands, magnet
+        // strips and cap wedges are marks that spin with it.
+        let rollerPos = mix(localPos, input.rollerLocal.xyz, input.rollerLocal.w);
+        let radial = length(rollerPos.xz);
         let isCap = abs(input.normal.y) > 0.85;
         let isShaft = radial < ROLLER_RADIUS * 0.22 && abs(input.normal.y) < 0.2;
         let isBearing = radial > ROLLER_RADIUS * 0.86 && radial < ROLLER_RADIUS * 1.10 && isCap;
         let isMagnetStrip = renderMode == 0 && !isCap && !isShaft &&
-                            radial > ROLLER_RADIUS * 1.006 && abs(input.normal.y) < 0.85;
+                            radial > ROLLER_RADIUS * 1.003 && abs(input.normal.y) < 0.85;
 
         if (renderMode == 0 && isCap) {
-          let cap = rollerCapShading(localPos, energy, lab, input.copperColor);
+          let cap = rollerCapShading(rollerPos, energy, lab, input.copperColor);
           baseColor = cap.color; metallic = cap.metallic; roughness = cap.roughness; emissive = cap.emissive;
         } else if (renderMode == 0 && isShaft) {
           baseColor = vec3f(0.68, 0.70, 0.73); metallic = 0.97; roughness = 0.14;
@@ -244,8 +251,7 @@ struct Uniforms {
           baseColor = vec3f(0.78, 0.80, 0.83); metallic = 0.96; roughness = 0.12;
           useBrush = true;
         } else if (renderMode == 0 && !isShaft) {
-          let barrel = rollerBarrelShading(localPos, input.copperColor, energy, lab, isMagnetStrip,
-                                           input.greenEmissive, uniforms.time);
+          let barrel = rollerBarrelShading(rollerPos, input.copperColor, energy, lab, isMagnetStrip);
           baseColor = barrel.color; emissive = barrel.emissive; metallic = barrel.metallic;
           roughness = barrel.roughness; isCopper = !isMagnetStrip; useAniso = true; useBrush = true;
         } else if (renderMode == 2) {

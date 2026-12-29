@@ -48,7 +48,7 @@ followed by the block's `cpp` fields; layout hash
 
 | Device `id` | TS keys | C++ `plantStateSize` | Keys shared with C++ |
 |---|---|---|---|
-| `seg` | 4 | 137 floats | 0 |
+| `seg` | 5 | 137 floats | 0 |
 | `heron` | 7 | 8 floats | 5 |
 | `kelvin` | 7 | 9 floats | 6 |
 | `solar` | 2 | 4 floats | 1 |

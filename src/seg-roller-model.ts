@@ -9,6 +9,7 @@
 
 import { REF_ROLLER_RADIUS, REF_ROLLER_HEIGHT } from './seg-layout';
 import type { SegLayout } from './devices/types';
+import { ringOrbitAngle, rollerBaseAngle, rollerSpinAngle, spinQuaternion } from './seg-kinematics';
 
 export interface RollerBuildOptions {
   radius: number;
@@ -389,60 +390,41 @@ export function packRollerInstance({
 }
 
 /**
- * Self-rotation quaternion of an orbiting roller. Its axis is vertical — it
- * rolls on the stator's side wall — and it spins the way it orbits: −Y,
- * because the orbit angle runs x → z. Twin of seg-roller-compute.wgsl.
+ * Self-rotation quaternion of an orbiting roller: upright, turning R/r times
+ * per orbit the way it orbits (seg-kinematics.ts). Twin of seg-roller-compute.wgsl.
  */
 export function computeRollerRotation(angle: number, orbitRadius: number, rollerRadius: number): [number, number, number, number] {
-  const gearRatio = orbitRadius / Math.max(rollerRadius, 0.01);
-  const selfRotAngle = angle * gearRatio * 0.5;
-  const half = selfRotAngle / 2;
-  return [0, -Math.sin(half), 0, Math.cos(half)];
+  return spinQuaternion(rollerSpinAngle({ orbitRadiusM: orbitRadius, rollerRadiusM: rollerRadius }, angle));
 }
 
 export interface BuildAllRollerInstancesOptions {
-  useHardwarePhase?: boolean;
-  hardwarePhaseRad?: number;
   prototypePreset?: string;
-  speedMult?: number;
 }
 
 /**
- * Build all roller instance records for a layout (CPU fallback / tests).
+ * Build all roller instance records for a layout at one SEG phase
+ * (WebGL2 draw / tests; the WebGPU twin is seg-roller-compute.wgsl).
  */
-export function buildAllRollerInstances(time: number, layout: SegLayout, options: BuildAllRollerInstancesOptions = {}): Float32Array {
-  const {
-    useHardwarePhase = false,
-    hardwarePhaseRad = 0,
-    prototypePreset = 'showroom',
-    speedMult = 1.0
-  } = options;
+export function buildAllRollerInstances(phase: number, layout: SegLayout, options: BuildAllRollerInstancesOptions = {}): Float32Array {
+  const { prototypePreset = 'showroom' } = options;
 
   const out = new Float32Array(layout.totalRollers * 12);
   let flat = 0;
 
   for (const ring of layout.rings) {
     const orbitR = ring.orbitRadiusM * layout.worldScale;
-    const rollerR = ring.rollerRadiusM * layout.worldScale;
-    const startupRamp = Math.min(time * (0.25 + ring.index * 0.1), 1.0);
+    const orbit = ringOrbitAngle(ring, phase);
 
     for (let i = 0; i < ring.count; i++) {
-      const jitterNoise = Math.sin(flat * 127.3 + ring.index * 53.7);
-      const speedJitter = 1.0 + 0.04 * Math.sin(time * 1.3 + jitterNoise * 12.7);
-      const baseAngle = (i / ring.count) * Math.PI * 2 + ring.index * 0.22;
-      const angle = useHardwarePhase
-        ? baseAngle + hardwarePhaseRad * ring.speed
-        : baseAngle + time * 0.5 * ring.speed * speedJitter * startupRamp * speedMult;
-
+      const angle = rollerBaseAngle(ring, i) + orbit;
       const poleColor = poleTintColor(ring.index, i, prototypePreset);
-      const isNeo = isNorthPole(ring.index, i);
-      const emissive = isNeo ? 0.08 : 0.0;
+      const emissive = isNorthPole(ring.index, i) ? 0.08 : 0.0;
 
       out.set(
         packRollerInstance({
           position: [Math.cos(angle) * orbitR, 0, Math.sin(angle) * orbitR],
           ringIndex: ring.index,
-          rotation: computeRollerRotation(angle, orbitR, rollerR),
+          rotation: spinQuaternion(rollerSpinAngle(ring, angle)),
           poleColor,
           emissive
         }),

@@ -8,6 +8,7 @@
 
 import type { SegLayout, SegLayoutRing, MeshBuffers } from './devices/types';
 import { labConfigFor } from './config/lab-config';
+import { SEG_CAGE_RADIUS_RATIO } from './seg-coil-layout';
 import { generateDiscWithUVs } from './visualizer/primitives';
 
 export type SegFrameLevel = 'off' | 'minimal' | 'full';
@@ -93,7 +94,7 @@ export function computeFrameDimensions(layout: SegLayout): FrameDimensions {
   const unit = outerR * 0.137;
   const rollerEnvelopeR = Math.max(...layout.rings.map((r) => r.orbitRadiusM + r.rollerRadiusM)) * ws;
   const rollerHalfH = Math.max(...layout.rings.map((r) => r.rollerHeightM)) * ws * 0.5;
-  const cageR = rollerEnvelopeR * 1.15;
+  const cageR = rollerEnvelopeR * SEG_CAGE_RADIUS_RATIO;
   // Stack downwards from the rollers: carrier plate, base plate, stand, bench.
   const carrierTopY = -rollerHalfH - unit * 0.2;
   const carrierThickness = unit * 0.35;

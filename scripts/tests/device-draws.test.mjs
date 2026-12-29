@@ -155,15 +155,17 @@ describe('pickup coils + connection rings', () => {
   // Instance packing (seg-update.ts) — what coil-vert.wgsl reads.
   it('pickup instances are packed in the CoilInstance layout (angle, energy, index)', () => {
     let written = null;
-    const rollerXZ = new Float32Array(36 * 2);
-    for (let r = 0; r < 36; r++) { rollerXZ[r * 2] = 7; rollerXZ[r * 2 + 1] = 0; }
+    // No layout on the visualizer: the default Searl one (70 rollers, outer orbit 3.0).
+    const rollerXZ = new Float32Array(70 * 2);
+    for (let r = 0; r < 70; r++) { rollerXZ[r * 2] = 3; rollerXZ[r * 2 + 1] = 0; }
     const seg = {
+      visualizer: { segOmega: 1 },
       coilInstances: {},
       coilEnergies: null,
       arcSegments: null,
       device: { queue: { writeBuffer: (buf, off, data) => { written = Float32Array.from(data); } } }
     };
-    segUpdatePickupCoilEnergies(seg, rollerXZ, true);
+    segUpdatePickupCoilEnergies(seg, rollerXZ);
     assert.ok(written?.length === 24 * 8, `pickup instances written (24 × 8 floats) — len ${written?.length}`);
     const i = 6;
     const angle = (i / 24) * Math.PI * 2;

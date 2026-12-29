@@ -277,6 +277,8 @@ export type TelemetryMeta = {
   B_surface: TelemetryMetaEntry;
   energyDensity_surface: TelemetryMetaEntry;
   torque_inner: TelemetryMetaEntry;
+  torque_middle: TelemetryMetaEntry;
+  torque_outer: TelemetryMetaEntry;
 };
 
 /** Derived scientific telemetry layer. */

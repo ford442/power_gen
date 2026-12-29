@@ -16,6 +16,7 @@
 import { FIELD_MU0, evaluateFieldT } from './field-eval';
 import { FieldSourceList, quatRotateInv, yawQuat, type V3 } from './field-sources';
 import type { SegLayout } from '../devices/types';
+import { ringOrbitAngle, rollerBaseAngle } from '../seg-kinematics';
 
 export const FIELD_BUILDER_NAMES = [
   'segRollers',
@@ -62,6 +63,8 @@ export interface FieldBuildContext {
   segLayout?: SegLayout | null;
   /** Normalised SEG ω (segOperator.physics.segOmega). */
   segOmega?: number;
+  /** SEG roller phase, rad (seg-kinematics.ts) — where the rollers are. */
+  segPhase?: number;
 }
 
 type Params = Readonly<Record<string, unknown>>;
@@ -82,29 +85,26 @@ const DEFAULT_BR_T = 1.48;
 
 /**
  * SEG rollers: one magnetised sphere per roller, exactly where
- * seg-roller-compute.wgsl puts the mesh (same phase, ramp and jitter), moment
- * tangential (the tumble axis, so the tumble does not change it), |m| = M·V of
- * the drawn roller (SEG_MAGNET M ≈ 1.12 MA/m). Core radius = roller radius.
+ * seg-roller-compute.wgsl puts the mesh (the session's SEG phase,
+ * seg-kinematics.ts), moment tangential, |m| = M·V of the drawn roller
+ * (SEG_MAGNET M ≈ 1.12 MA/m). Core radius = roller radius.
  */
 const segRollers: FieldBuilder = (ctx, params, strength, out, seeds) => {
   const layout = ctx.segLayout;
   if (!layout) return;
   const ws = layout.worldScale;
-  const t = ctx.time;
-  const omega = Math.max(num(ctx.segOmega, 0), 0.02);
+  const phase = num(ctx.segPhase, 0);
   const M = num(params.magnetizationAPerM, 1.12166e6) * strength;
   const seedsPerRoller = Math.max(1, Math.round(num(params.seedsPerRoller, 2)));
-  let flat = 0;
   const u = ctx.unitM;
   layout.rings.forEach((ring, ringIdx) => {
     const R = ring.orbitRadiusM * ws;
     const rollerR = ring.rollerRadiusM * ws;
     // Everything through unitM, so a preset whose worldScale ≠ 1/unitM stays self-consistent.
     const vol = Math.PI * (rollerR * u) ** 2 * (ring.rollerHeightM * ws * u);
-    const ramp = Math.min(t * (0.25 + ringIdx * 0.1), 1) * omega;
-    for (let i = 0; i < ring.count; i++, flat++) {
-      const jitter = 1 + 0.04 * Math.sin(t * 1.3 + Math.sin(flat * 127.3 + ringIdx * 53.7) * 12.7);
-      const a = (i / ring.count) * Math.PI * 2 + t * 0.5 * ring.speed * jitter * ramp + ringIdx * 0.22;
+    const orbit = ringOrbitAngle(ring, phase);
+    for (let i = 0; i < ring.count; i++) {
+      const a = rollerBaseAngle(ring, i) + orbit;
       const x = Math.cos(a) * R, z = Math.sin(a) * R;
       // Alternate poles round the ring, like the mesh's N/S tint.
       const pole = ((i + ringIdx) & 1) === 0 ? 1 : -1;

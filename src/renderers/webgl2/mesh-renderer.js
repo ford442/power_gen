@@ -216,9 +216,13 @@ export class MeshRenderer {
     gl.bindVertexArray(null);
   }
 
-  drawRollers(viewProj, devicePos, rollerPositions, time, opts = {}) {
+  /**
+   * @param rollerInstances 12-float records from buildAllRollerInstances
+   *   (seg-roller-model.ts): position at 0..2, spin quaternion at 4..7.
+   */
+  drawRollers(viewProj, devicePos, rollerInstances, opts = {}) {
     const gl = this.gl;
-    const count = rollerPositions.length / 2;
+    const count = rollerInstances.length / 12;
     const instanceData = new Float32Array(count * INSTANCE_STRIDE_FLOATS);
     const glow = 0.3 + 0.7 * (opts.corona || 0);
     const rings = opts.rings || [
@@ -233,9 +237,10 @@ export class MeshRenderer {
         const pole = poleTintColor(ring.index, i, opts.prototypePreset || 'showroom');
         this._packInstance(
           instanceData, flat,
-          [rollerPositions[flat * 2], 0, rollerPositions[flat * 2 + 1]],
+          [rollerInstances[flat * 12], 0, rollerInstances[flat * 12 + 2]],
           pole,
-          glow * (isNorthPole(ring.index, i) ? 0.6 : 0.35)
+          glow * (isNorthPole(ring.index, i) ? 0.6 : 0.35),
+          [rollerInstances[flat * 12 + 4], rollerInstances[flat * 12 + 5], rollerInstances[flat * 12 + 6], rollerInstances[flat * 12 + 7]]
         );
         flat++;
       }

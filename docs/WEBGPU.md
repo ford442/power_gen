@@ -462,12 +462,11 @@ multiply-adds differently) and each file says how its number was measured.
 
 Notes on two of them:
 
-- The roller pass is closed-form kinematics of (time, plant ω, layout), not an
-  integrator, so its twin is the CPU instance builder, not a plant golden. Its
-  per-roller jitter seed is evaluated in f32 (`sin` of ~8600 at roller 67), so
-  GPU and CPU roller angles drift apart by about 1.7e-4 rad per second.
-  Deterministic on a given GPU; do not mix GPU and CPU roller positions late
-  in a session.
+- The roller pass is closed-form kinematics of (per-ring phase, layout), not an
+  integrator — the session integrates the phase — so its twin is the CPU
+  instance builder, not a plant golden. The ring phases reach it wrapped to
+  [0, 2π), so GPU and CPU roller angles agree to f32 rounding at any time in a
+  session ([`SEG_GEOMETRY.md`](SEG_GEOMETRY.md#roller-motion)).
 - The IBL energy bound is 4 %, not 2 %: a GGX lobe preserves the mean only in
   the continuum, and at 24–32 Hammersley taps the quadrature is off by up to
   3.2 % — identically in the CPU bake.

@@ -152,6 +152,8 @@ export interface VisualizerHostFields {
   wireBuffers?: MeshBuffers[] | null;
   /** SEG pickup-coil mesh (setup-geometry.ts), drawn by renderPickupCoils. */
   pickupCoilBuffer?: MeshBuffers | null;
+  /** SEG electromagnet mesh, sized from the layout's coil ring (seg-coil-layout.ts). */
+  electromagnetCoilBuffer?: MeshBuffers | null;
   baseInstanceBuffer?: GPUBuffer | null;
   coreBoltInstanceBuffer?: GPUBuffer | null;
   coreBoltPositions?: ArrayLike<number>;

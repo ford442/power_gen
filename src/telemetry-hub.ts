@@ -71,6 +71,20 @@ export const TELEMETRY_META: TelemetryMeta = {
     uncertainty: ValidatedConstants.SEG_PHYSICS.INNER_RING_TORQUE?.uncertainty ?? 0.1,
     isValidated: false,
     source: 'fallback-physics ringTorque'
+  },
+  torque_middle: {
+    value: ValidatedConstants.SEG_PHYSICS.RING_TORQUE?.value ?? 0,
+    unit: 'N·m',
+    uncertainty: ValidatedConstants.SEG_PHYSICS.RING_TORQUE?.uncertainty ?? 0.1,
+    isValidated: false,
+    source: 'fallback-physics ringTorque'
+  },
+  torque_outer: {
+    value: ValidatedConstants.SEG_PHYSICS.OUTER_RING_TORQUE?.value ?? 0,
+    unit: 'N·m',
+    uncertainty: ValidatedConstants.SEG_PHYSICS.OUTER_RING_TORQUE?.uncertainty ?? 0.1,
+    isValidated: false,
+    source: 'fallback-physics ringTorque'
   }
 };
 
@@ -477,8 +491,11 @@ export class TelemetryHub {
           * Math.min(1, Math.max(0, segOperator.physics.segOmega))),
       innerRingTorque: sciIn.innerRingTorque
         ?? (TELEMETRY_META.torque_inner.value * segOperator.physics.segOmega),
-      middleRingTorque: sciIn.middleRingTorque ?? 0,
-      outerRingTorque: sciIn.outerRingTorque ?? 0,
+      // Every ring has rollers: the same dipole estimate, at its own radius.
+      middleRingTorque: sciIn.middleRingTorque
+        ?? (TELEMETRY_META.torque_middle.value * segOperator.physics.segOmega),
+      outerRingTorque: sciIn.outerRingTorque
+        ?? (TELEMETRY_META.torque_outer.value * segOperator.physics.segOmega),
       labEnergySum: sciIn.labEnergySum ?? this._snapshot.scientific.labEnergySum ?? 0,
       labEnergyRms: sciIn.labEnergyRms ?? this._snapshot.scientific.labEnergyRms ?? 0,
       choresBackend: sciIn.choresBackend ?? this._snapshot.scientific.choresBackend

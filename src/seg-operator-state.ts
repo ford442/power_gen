@@ -97,7 +97,10 @@ export class SEGOperatorState {
     this.status = STATUS.STANDBY;
     this.totalEnergy = 0;
     this._efficiency = 0;
+    // The rollers stop where they stand: a reset clears the plant, not the roller phase.
+    const segPhase = this.physics.segPhase;
     this.physics = createDevicePhysicsState('seg');
+    this.physics.segPhase = segPhase;
     this.physics.magneticFieldStrength = this.magneticFieldStrength;
     this._displayRpm = 0;
     this._displayField = 0;

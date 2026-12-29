@@ -33,6 +33,10 @@
           { "cpp": "@_rollers[].omega", "count": 66 },
           { "cpp": "@_rollers[].angle", "count": 66 },
           { "cpp": "@_ringLoadTorques[]", "count": 3 }
+        ],
+        "$linkComment": "segPhase: the roller phase every SEG view draws from (src/seg-kinematics.ts), integrated by LabSession from segOmega on the sim clock. TS-only, so it lives here and stays out of the C++ layout hash.",
+        "linkFields": [
+          { "key": "segPhase" }
         ]
       },
       "twin": {

@@ -56,7 +56,7 @@ export const PLANT_STATE_LAYOUT_HASH = 0x1f64c602;
 export const PLANT_STATE_VERSION = 2;
 
 /** First 12 hex of sha256(physics/devices.json) — which catalog wrote a snapshot. */
-export const DEVICE_CATALOG_HASH = '75c5e6df9c7f';
+export const DEVICE_CATALOG_HASH = 'eb38985af96c';
 
 export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = {
   'seg': {
@@ -69,7 +69,8 @@ export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = 
       { key: "magneticFieldStrength", cpp: null, type: 'number', offset: -1 },
       { key: null, cpp: "@_rollers[].omega", type: 'number', count: 66, offset: 2 },
       { key: null, cpp: "@_rollers[].angle", type: 'number', count: 66, offset: 68 },
-      { key: null, cpp: "@_ringLoadTorques[]", type: 'number', count: 3, offset: 134 }
+      { key: null, cpp: "@_ringLoadTorques[]", type: 'number', count: 3, offset: 134 },
+      { key: "segPhase", cpp: null, type: 'number', offset: -1 }
     ]
   },
   'heron': {

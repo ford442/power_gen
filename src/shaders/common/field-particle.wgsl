@@ -17,6 +17,9 @@ struct FieldParticle {
 struct FieldUniforms {
   time: f32,
   speedMult: f32,
-  particleCount: u32,
-  pad: f32,
+  // A float, like the rest: seg-update.ts writes one Float32Array.
+  particleCount: f32,
+  // Roller rings in the layout, and their orbit radii (scene units).
+  ringCount: f32,
+  ringRadii: vec4f,
 }

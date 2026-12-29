@@ -23,6 +23,8 @@
 //   const roller = generatePoleBandedRoller(device, { bands: 4, ... });
 // ============================================================================
 
+import { computeSEGLayout } from './seg-layout';
+import { computeSegCoilLayout } from './seg-coil-layout';
 import { SEGMaterialPresets } from './seg-materials';
 import {
   generateBearingShaft,
@@ -94,11 +96,12 @@ export class EnhancedSEGGeometry {
     });
 
     // Upper plate with cutouts
-    const rings = this.config.rings || [
-      { count: 8, radius: 2.5 },
-      { count: 12, radius: 4.0 },
-      { count: 16, radius: 5.5 }
-    ];
+    // Without rings of its own: the default layout's, and the coil ring that goes with it.
+    const layout = computeSEGLayout();
+    const coilRing = computeSegCoilLayout(layout);
+    const rings = this.config.rings || layout.rings.map((r) => ({
+      count: r.count, radius: r.orbitRadiusM * layout.worldScale
+    }));
     const rollerCutouts: { angle: number; radius: number; size: number }[] = [];
     for (const ring of rings) {
       for (let i = 0; i < ring.count; i++) {
@@ -143,7 +146,7 @@ export class EnhancedSEGGeometry {
 
     // Coil with visible windings
     this.buffers.coil = generateCoilWithWindings(this.device, {
-      majorRadius: 7.5,
+      majorRadius: coilRing.electromagnet.radius,
       minorRadius: 0.6,
       turns: 60,
       majorSegments: 96
@@ -151,7 +154,6 @@ export class EnhancedSEGGeometry {
 
     // C-shaped pickup coil (core, winding bundle, mounting foot)
     this.buffers.cCoreCoil = generateCCorePickupCoil(this.device, {
-      coilRadius: 7.2,
       jawReach: 1.7,
       coreWidth: 1.8,
       coreHeight: 0.70,
@@ -165,7 +167,7 @@ export class EnhancedSEGGeometry {
     // Wire harness between coils (8 connections)
     this.buffers.wires = [];
     const coilCount = 8;
-    const coilRadius = 7.5;
+    const coilRadius = coilRing.electromagnet.radius;
     for (let i = 0; i < coilCount; i++) {
       const angle1 = (i / coilCount) * Math.PI * 2;
       const angle2 = ((i + 1) / coilCount) * Math.PI * 2;

@@ -113,6 +113,8 @@ export class WebGL2MultiDeviceVisualizer {
   set speedMult(v) { this.session.speedMult = v; }
   get segOmega() { return this.session.segOmega; }
   set segOmega(v) { this.session.segOmega = v; }
+  /** SEG roller phase, rad (session plant state; seg-kinematics.ts). */
+  get segPhase() { return this.session.segPhase; }
   get corona() { return this.session.corona; }
   set corona(v) { this.session.corona = v; }
   get simRateController() { return this.session.simRateController; }

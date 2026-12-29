@@ -10,9 +10,15 @@ struct RollerInstance {
   greenEmissive: f32,
 }
 
+// Packed by segUpdateDynamics (devices/core/seg-update.ts); the two phase
+// vectors come from packRingPhases (seg-kinematics.ts), wrapped to [0, 2π).
 struct RollerUniforms {
-  time: f32,
   speedMult: f32,
   prototypePreset: f32,
   segOmega: f32,
+  _pad: f32,
+  // Orbit angle of each ring's rollers: session SEG phase × ring.speed.
+  ringOrbit: vec4f,
+  // That angle × R/r: the ring's share of every roller's spin.
+  ringSpin: vec4f,
 }

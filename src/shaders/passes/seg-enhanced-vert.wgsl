@@ -73,7 +73,11 @@ struct Uniforms {
         @location(4) greenEmissive: f32,
         @location(5) ringIndex: f32,
         @location(6) scaleXZ: f32,
-        @location(7) scaleY: f32
+        @location(7) scaleY: f32,
+        // Roller draws: the vertex in the reference roller mesh's own frame
+        // (xyz) and w = 1, so the pole pattern turns with the roller. w = 0
+        // for everything else.
+        @location(8) rollerLocal: vec4f
       }
 
       fn quatMul(q: vec4f, v: vec3f) -> vec3f {
@@ -87,7 +91,7 @@ struct Uniforms {
         return segLayout.ring0;
       }
 
-      fn place(input: VertexInput, instance: InstanceData, scaleXZ: f32, scaleY: f32) -> VertexOutput {
+      fn place(input: VertexInput, instance: InstanceData, scaleXZ: f32, scaleY: f32, isRoller: f32) -> VertexOutput {
         let scaledPos = vec3f(input.position.x * scaleXZ, input.position.y * scaleY, input.position.z * scaleXZ);
         let scaledNormal = normalize(vec3f(input.normal.x / scaleXZ, input.normal.y / scaleY, input.normal.z / scaleXZ));
 
@@ -106,6 +110,7 @@ struct Uniforms {
         output.ringIndex = instance.ringIndex;
         output.scaleXZ = scaleXZ;
         output.scaleY = scaleY;
+        output.rollerLocal = vec4f(input.position, isRoller);
         return output;
       }
 
@@ -113,7 +118,7 @@ struct Uniforms {
       // frame, core, bolts, wiring and the glTF CAD props (every bench's).
       @vertex
       fn main(input: VertexInput, @builtin(instance_index) instanceIdx: u32) -> VertexOutput {
-        return place(input, instances[instanceIdx], 1.0, 1.0);
+        return place(input, instances[instanceIdx], 1.0, 1.0, 0.0);
       }
 
       // SEG rollers only (`segRoller` pipelines): one reference-size mesh,
@@ -124,6 +129,7 @@ struct Uniforms {
         return place(
           input, instances[instanceIdx],
           ring.rollerRadius / max(segLayout.refRollerRadius, 1e-4),
-          ring.rollerHeight / max(segLayout.refRollerHeight, 1e-4)
+          ring.rollerHeight / max(segLayout.refRollerHeight, 1e-4),
+          1.0
         );
       }

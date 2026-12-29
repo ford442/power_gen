@@ -25,6 +25,7 @@ import { labConfig, setLabUrlParam } from './config/lab-config';
 import { onFrame } from './frame-clock';
 import type { FieldReadout, FieldViewState } from './visualizer/field-volume-drive';
 import type { SegLayout } from './devices/types';
+import { displaySegPhase, type SegPhaseSource } from './seg-kinematics';
 
 const SLICE_N = 32;
 const DRAG_PX = 6;
@@ -35,6 +36,8 @@ interface VisLike {
   devices?: Record<string, { physicsState?: Record<string, unknown> | null; position?: ArrayLike<number> } | undefined>;
   segLayout?: SegLayout | null;
   segOmega?: number;
+  segPhase?: number;
+  hardwareBridge?: SegPhaseSource['hardwareBridge'];
   time?: number;
   canvas?: HTMLCanvasElement;
   cameraController?: { getViewProjMatrix?: () => Float32Array; camera?: { position?: number[] } } | null;
@@ -87,7 +90,7 @@ export class FieldPanel {
     // SEG probes need the drawn layout; the WebGPU drive registers the same provider.
     setFieldProbeContext(() => {
       const v = this.vis();
-      return v ? { time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? v.session?.segOmega ?? 0 } : null;
+      return v ? { time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? v.session?.segOmega ?? 0, segPhase: displaySegPhase(v) } : null;
     });
     this.off = onFrame(() => this.tick(), { hz: 4 });
   }
@@ -153,7 +156,7 @@ export class FieldPanel {
     let bench = this.cpuBenches.get(id);
     if (!bench) this.cpuBenches.set(id, (bench = new BenchField(id)));
     const seg = id === 'seg' && v.segLayout;
-    bench.rebuild({ state, time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? 0, unitM: seg ? 1 / v.segLayout!.worldScale : undefined });
+    bench.rebuild({ state, time: v.time ?? 0, segLayout: v.segLayout ?? null, segOmega: v.segOmega ?? 0, segPhase: displaySegPhase(v), unitM: seg ? 1 / v.segLayout!.worldScale : undefined });
     const key = `${id}:${axis}:${offset.toFixed(3)}`;
     const changed = this.cpuSnapCount < 0 || maxSourceDelta(bench.sources.data, bench.sources.count, this.cpuSnap, this.cpuSnapCount) > 1e-3;
     if (key === this.cpuKey && !changed) return;

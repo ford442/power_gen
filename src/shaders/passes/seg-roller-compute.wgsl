@@ -41,24 +41,20 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
   let count = u32(ring.count);
   let radius = ring.orbitRadius;
-  let rollerR = ring.rollerRadius;
-  let speed = ring.speed;
-  let t = uniforms.time;
   let lab = uniforms.prototypePreset > 0.5;
 
-  let startupRamp = min(t * (0.25 + f32(ringIdx) * 0.1), 1.0) * max(uniforms.segOmega, 0.02);
-  let jitterSeed = f32(idx) * 127.3 + f32(ringIdx) * 53.7;
-  let speedJitter = 1.0 + 0.04 * sin(t * 1.3 + sin(jitterSeed) * 12.7);
-
-  let baseAngle = (f32(localI) / f32(count)) * PI * 2.0;
-  let angle = baseAngle + t * 0.5 * speed * speedJitter * startupRamp + f32(ringIdx) * 0.22;
+  // Kinematics twin of seg-kinematics.ts: every roller of a ring shares the
+  // ring's orbit angle, integrated on the CPU (phase += Ω·dt). Nothing here
+  // multiplies time by a speed, so a drive change cannot move a roller.
+  let baseAngle = (f32(localI) / f32(count)) * PI * 2.0 + f32(ringIdx) * 0.22;
+  let angle = baseAngle + uniforms.ringOrbit[ringIdx];
 
   let x = cos(angle) * radius;
   let z = sin(angle) * radius;
 
-  let gearRatio = radius / max(rollerR, 1e-4);
-  let selfRotAngle = angle * gearRatio * 0.5;
-  let halfAngle = selfRotAngle / 2.0;
+  // No-slip rolling round the outside of the fixed ring: θ = angle × R/r.
+  let gearRatio = radius / max(ring.rollerRadius, 1e-4);
+  let halfAngle = (baseAngle * gearRatio + uniforms.ringSpin[ringIdx]) / 2.0;
 
   let isNorth = ((localI + ringIdx) & 1u) == 0u;
   let baseEmit = select(0.0, 0.08, isNorth);
