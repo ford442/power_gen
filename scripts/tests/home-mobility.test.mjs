@@ -478,8 +478,10 @@ describe('the switch', () => {
   });
 
   it('reads none of the illustrative benches', () => {
-    const src = readFileSync(join(ROOT, 'src/mobility/network.ts'), 'utf8');
-    assert.doesNotMatch(src, /from '.*(energy-network|coupling)/);
+    for (const file of ['network', 'energy-bus', 'home-hub', 'scooter-member']) {
+      const src = readFileSync(join(ROOT, `src/mobility/${file}.ts`), 'utf8');
+      assert.doesNotMatch(src, /from '.*(energy-network|coupling)/, file);
+    }
   });
 });
 

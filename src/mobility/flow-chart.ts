@@ -1,5 +1,5 @@
 /**
- * Two Sankeys of the linked pair (ADR-0023): the house, and the scooter at its
+ * Two Sankeys of the home AC bus (ADR-0023): the house, and the scooter at its
  * own, stated scale — a scooter's day is about a hundredth of a house's, so on
  * one scale its flows would all be hairlines.
  *
@@ -8,8 +8,9 @@
  * rest), never alone: every box is named and carries its number, and the ledger
  * table beside the chart is the text alternative.
  */
+import { loadPorts } from '../devices/ac-ports';
 import { setAttr, setText } from './dom';
-import type { EnergySource, LedgerFlow } from './ledger';
+import { flowId, generators, supplies, type EnergySource, type LedgerFlow } from './ledger';
 import { layoutSankey, niceCeil, type SankeySpec } from './sankey';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -39,65 +40,79 @@ interface ChartSpec {
   loopRoom: number;
 }
 
-export const HOUSE_CHART: ChartSpec = {
-  columns: [
-    ['solar', 'grid'],
-    ['pvGrid', 'pvHouse', 'pvScooter', 'battery', 'gridHouse', 'gridScooter'],
-    ['export', 'house', 'charger']
-  ],
-  ends: {
-    pvGrid: ['solar', 'export'],
-    pvHouse: ['solar', 'house'],
-    pvScooter: ['solar', 'charger'],
-    pvBattery: ['solar', 'battery'],
-    batteryHouse: ['battery', 'house'],
-    batteryScooter: ['battery', 'charger'],
-    gridHouse: ['grid', 'house'],
-    gridScooter: ['grid', 'charger']
-  },
-  nodes: {
-    solar: { label: 'Solar', source: 'solar' },
-    grid: { label: 'From the grid', source: 'grid' },
-    battery: { label: 'Home battery', source: 'home', above: true },
-    export: { label: 'To the grid' },
-    house: { label: 'House' },
-    charger: { label: 'Scooter charger' }
-  },
-  loopRoom: 0
-};
+/** Generators and grid → battery → what uses it; a box per `acPort` in the catalog. */
+export function houseChart(): ChartSpec {
+  const made = generators();
+  const loads = loadPorts();
+  const at = (ledger: string): string => (ledger === 'Battery' || ledger === 'Grid' ? ledger.toLowerCase() : `source:${ledger}`);
+  const ends: Record<string, readonly [string, string]> = {};
+  const toLoads = (from: string): void => {
+    ends[flowId(from, 'House')] = [at(from), 'house'];
+    for (const p of loads) ends[flowId(from, p.ledger)] = [at(from), `load:${p.ledger}`];
+  };
+  for (const { ledger } of made) {
+    ends[flowId(ledger, 'Grid')] = [at(ledger), 'export'];
+    toLoads(ledger);
+    ends[flowId(ledger, 'Battery')] = [at(ledger), 'battery'];
+  }
+  toLoads('Battery');
+  toLoads('Grid');
+  /** Flows that pass the middle column on their way from this box. */
+  const past = (from: string): string[] => Object.keys(ends).filter((id) => ends[id][0] === from && ends[id][1] !== 'battery');
+  return {
+    columns: [
+      [...made.map((s) => at(s.ledger)), 'grid'],
+      [...made.flatMap((s) => past(at(s.ledger))), 'battery', ...past('grid')],
+      ['export', 'house', ...loads.map((p) => `load:${p.ledger}`)]
+    ],
+    ends,
+    nodes: {
+      ...Object.fromEntries(made.map((s) => [at(s.ledger), { label: s.label, source: s.source }])),
+      grid: { label: 'From the grid', source: 'grid' },
+      battery: { label: 'Home battery', source: 'home', above: true },
+      export: { label: 'To the grid' },
+      house: { label: 'House' },
+      ...Object.fromEntries(loads.map((p) => [`load:${p.ledger}`, { label: p.box }]))
+    },
+    loopRoom: 0
+  };
+}
 
-export const SCOOTER_CHART: ChartSpec = {
-  columns: [
-    ['pv', 'home', 'mains', 'deckSolar', 'extra', 'store'],
-    ['scooter'],
-    ['drag', 'warmth', 'refill']
-  ],
-  ends: {
-    viaPv: ['pv', 'scooter'],
-    viaBattery: ['home', 'scooter'],
-    viaGrid: ['mains', 'scooter'],
-    deck: ['deckSolar', 'scooter'],
-    generator: ['extra', 'scooter'],
-    packOut: ['store', 'scooter'],
-    road: ['scooter', 'drag'],
-    heat: ['scooter', 'warmth'],
-    packIn: ['scooter', 'refill'],
-    regen: ['scooter', 'scooter']
-  },
-  nodes: {
-    pv: { label: 'Charger: solar', source: 'solar' },
-    home: { label: 'Charger: battery', source: 'home' },
-    mains: { label: 'Charger: grid', source: 'grid' },
-    deckSolar: { label: 'Deck solar', source: 'solar' },
-    extra: { label: 'Extra generator', source: 'other' },
-    store: { label: 'Its own battery', source: 'scooter' },
-    scooter: { label: 'Scooter', source: 'scooter', above: true },
-    drag: { label: 'Road and air' },
-    warmth: { label: 'Heat' },
-    refill: { label: 'Into its battery' }
-  },
-  loopRoom: 44
-};
+/** What the charger delivered, by origin, and what the scooter did with it. */
+export function scooterChart(): ChartSpec {
+  const via = supplies().map((f) => ({ ...f, id: `via${f.ledger}`, box: `by:${f.ledger}` }));
+  return {
+    columns: [
+      [...via.map((f) => f.box), 'deckSolar', 'extra', 'store'],
+      ['scooter'],
+      ['drag', 'warmth', 'refill']
+    ],
+    ends: {
+      ...Object.fromEntries(via.map((f) => [f.id, [f.box, 'scooter'] as const])),
+      deck: ['deckSolar', 'scooter'],
+      generator: ['extra', 'scooter'],
+      packOut: ['store', 'scooter'],
+      road: ['scooter', 'drag'],
+      heat: ['scooter', 'warmth'],
+      packIn: ['scooter', 'refill'],
+      regen: ['scooter', 'scooter']
+    },
+    nodes: {
+      ...Object.fromEntries(via.map((f) => [f.box, { label: `Charger: ${f.ledger === 'Battery' ? 'battery' : f.label.toLowerCase()}`, source: f.source }])),
+      deckSolar: { label: 'Deck solar', source: 'solar' },
+      extra: { label: 'Extra generator', source: 'other' },
+      store: { label: 'Its own battery', source: 'scooter' },
+      scooter: { label: 'Scooter', source: 'scooter', above: true },
+      drag: { label: 'Road and air' },
+      warmth: { label: 'Heat' },
+      refill: { label: 'Into its battery' }
+    },
+    loopRoom: 44
+  };
+}
+
+export const HOUSE_CHART = houseChart();
+export const SCOOTER_CHART = scooterChart();
 
 const GAP = 26;
 const LANE_GAP = 6;

@@ -78,6 +78,7 @@
     "test:home-solar": "node --test scripts/tests/home-solar.test.mjs",
     "test:e-scooter": "node --test scripts/tests/e-scooter.test.mjs",
     "test:home-mobility": "node --test scripts/tests/home-mobility.test.mjs",
+    "test:energy-bus": "node --test scripts/tests/energy-bus.test.mjs",
     "test:hartmann": "node --test scripts/tests/hartmann.test.mjs",
     "test:peltier": "node --test scripts/tests/peltier.test.mjs",
     "test:mpm": "node --test scripts/tests/mpm.test.mjs",

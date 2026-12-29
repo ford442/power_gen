@@ -104,6 +104,19 @@ Every other bench's "fluid" is a picture of its plant.
 | `heron` | `mpm` — the jet above the nozzle, its cap and its fall to the tray | `low` 32³ / 15,000<br>`default` 64³ / 40,000<br>`high` 96³ / 120,000 | screen-space surface from the `medium` quality tier; particles below it, and for spray | ballistic droplets under SI gravity, each rising v²/2g | weakly compressible, shown at 1/6 speed; the tray drains instead of filling; no surface tension; the vessels' levels stay the plant's |
 | `kelvin` | `mpm` — the two streams of charged drops between the drip tips and the collectors | 32³ / 2,048 at every tier | particles | the same drops on the CPU: gravity and q·E in 1 ms steps | one particle per Rayleigh–Plateau drop: no pinch-off, merging or drop–drop force; the conductors are rings of charge at the plant's potential; real time |
 
+## Home AC bus
+
+An `acPort` block puts a bench on the bus that `?homeMobility=1` links
+([ADR-0023](adr/0023-home-mobility-transfer.md)): one clock scale and one stepper
+for every member, and a kWh total on the hub for every source → sink pair
+(`homeLedger<Source><Sink>Kwh`). Only a plant that closes its own energy balance
+may have one.
+
+| Device `id` | Role | Power | Hub field (W) | Clock scale | Ledger name |
+|---|---|---|---|---|---|
+| `home-solar` | hub | balances the bus (battery and grid) | — | `homeSolarClockScale` | `Pv` |
+| `e-scooter` | load | − out of the bus | `homeSolarScooterW` | `scooterClockScale` | `Scooter` |
+
 ## How to add a device
 
 1. Add a row to `physics/devices.json` (new unused `shaderMode`; `wasmMode` next reserved or `null`), including a `telemetry` entry (label / unit / digits) for every `telemetryKeys` entry, and a `state` block listing every field the plant's step reads before it writes.
