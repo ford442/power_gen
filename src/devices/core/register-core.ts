@@ -40,6 +40,7 @@ import { mhdComputeRawEnergy } from './mhd-update.js';
 import { advanceMhdTravel } from './mhd-parcels';
 import { createMhdPhysicsState, stepMhdPhysics } from './mhd-plant';
 import { KELVIN_CONSTANTS } from '../../../generated/physics-constants';
+import { segOperator } from '../../seg-operator-state';
 import { drawSegWebgpu } from './seg-render.js';
 import { drawSolarGaugeWebgpu } from './solar-render.js';
 
@@ -54,6 +55,7 @@ const segPlugin: DevicePlugin = {
     return [r * Math.cos(theta), (rand() - 0.5) * 6, r * Math.sin(theta)];
   },
   getComputeSpeed: segGetComputeSpeed,
+  mirrorPlant: (state) => segOperator.mirrorTo(state),
   updateDynamics: segUpdateDynamics,
   computeRawEnergy: segComputeRawEnergy,
   updateEffects: segUpdateEffects,

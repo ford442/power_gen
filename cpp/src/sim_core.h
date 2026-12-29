@@ -3,7 +3,7 @@
 // sim_core.h  –  SEG simulation core  (C++20, WASM-compatible)
 // =============================================================
 //
-// Modes: SEG (RK4 rollers), Heron (Bernoulli / Swamee–Jain head),
+// Modes: SEG (roller drive / drag law), Heron (Bernoulli / Swamee–Jain head),
 //        Kelvin (capacitive voltage + spark), Solar (battery SOC).
 // Zero-copy: getParticleBufferPtr / getRollerStatePtr → HEAPF32 views.
 // =============================================================
@@ -57,13 +57,12 @@ struct SimParticle {
 // ─────────────────────────────────────────────────────────────
 // SEGRollerState
 // ─────────────────────────────────────────────────────────────
+/// One roller as exported: everything here follows from the plant's SegState.
 struct SEGRollerState {
-    float omega;
-    float angle;
+    float omega;     ///< orbit rate, rad/s
+    float angle;     ///< drawn orbit angle, rad
     float radius;
     float height;
-    float torque;
-    float inertia;
 };
 
 // Packed roller export: 4 floats per roller for GPU instance upload
@@ -82,8 +81,6 @@ Vec3  magneticDipoleForce(Vec3 pos1, Vec3 m1, Vec3 pos2, Vec3 m2);
 float axialBField(float z, float radius, float height, float Br);
 /// Order-of-magnitude Halbach ring surface field vs gap (mirrors JS estimateHalbachFieldT).
 float estimateHalbachFieldT(float gapM, float remanenceT = 0.f);
-float seg_roller_torque(const SEGRollerState& r, float B_avg, int numRollers);
-void  seg_roller_rk4(SEGRollerState& r, float dt, float loadTorque);
 void  seg_particle_step(SimParticle& p, float omega, float corona, float dt);
 
 // Mode-specific particle helpers
@@ -130,6 +127,7 @@ int chores_fft_db_scratch(int count, bool hann, float floorDb);
 // SimMode comes from generated/device-catalog.h (physics/devices.json).
 // Plant structs live beside their .cpp files (not defined here).
 
+#include "plant/seg_rotor.h"
 #include "plant/heron_plant.h"
 #include "plant/kelvin_plant.h"
 #include "plant/solar_plant.h"
@@ -152,16 +150,7 @@ int chores_fft_db_scratch(int count, bool hann, float floorDb);
 // ─────────────────────────────────────────────────────────────
 class SEGSimulator {
 public:
-    static constexpr int RING_COUNTS[3]  = {
-        power_gen::WasmSegDefaults::RING_COUNTS[0],
-        power_gen::WasmSegDefaults::RING_COUNTS[1],
-        power_gen::WasmSegDefaults::RING_COUNTS[2]
-    };
-    static constexpr float RING_RADII[3] = {
-        power_gen::WasmSegDefaults::RING_RADII[0],
-        power_gen::WasmSegDefaults::RING_RADII[1],
-        power_gen::WasmSegDefaults::RING_RADII[2]
-    };
+    static constexpr const float (&PARTICLE_RADII)[3] = power_gen::WasmSegDefaults::PARTICLE_RADII;
     static constexpr int   MAX_ROLLERS   = power_gen::WasmSegDefaults::MAX_ROLLERS;
     static constexpr int   MAX_PARTICLES = power_gen::WasmSegDefaults::MAX_PARTICLES;
 
@@ -171,6 +160,8 @@ public:
     void seedParticles(int count);
     void stepParticles(float dt);
 
+    /// External load on a ring's rollers, opposing their motion, as a fraction
+    /// of the full drive torque. The rings share one speed: it feels their mean.
     void setRingLoadTorque(int ring, float torque);
     void setRingLoadTorques(float tInner, float tMiddle, float tOuter);
     void stepWithPerRingTorques(float dt);
@@ -178,7 +169,7 @@ public:
     void setMode(int mode);
     int  getMode() const;
 
-    /// Drive setpoint 0..1 (Heron pump / Kelvin charge / Solar LED)
+    /// Drive setpoint 0..1 (SEG coils / Heron pump / Kelvin charge / Solar LED)
     void setDrive(float drive);
     float getDrive() const { return _drive; }
 
@@ -298,9 +289,10 @@ public:
     void   resetOdeStats() { _odeStats = {}; }
 
     // ── Accessors ─────────────────────────────────────────────
-    float getOmega()        const { return _rollers[0].omega; }
-    float getRPM()          const { return _rollers[0].omega * 60.f / PhysicsConstants::TAU; }
-    double getOmegaF64()    const { return static_cast<double>(_rollers[0].omega); }
+    /// SEG inner ring: rad/s and RPM. segOmega = 1 is OMEGA_REF_RPM (3000).
+    float getOmega()        const;
+    float getRPM()          const;
+    double getOmegaF64()    const { return static_cast<double>(getOmega()); }
     double getRPMF64()      const { return static_cast<double>(getRPM()); }
     float getAngle(int i)   const { return (i >= 0 && i < _numRollers) ? _rollers[i].angle : 0.f; }
     int   numRollers()      const { return _numRollers; }
@@ -309,10 +301,25 @@ public:
 
     Vec3  sampleBField(Vec3 worldPos) const;
     Vec3  rollerWorldPos(int i) const;
-    float estimatePower(float loadTorque) const;
+    float estimatePower() const;
     float magneticEnergyDensity() const;
 
     SimParticle getParticle(int i) const;
+
+    // ── SEG plant state (plant/seg_rotor.h) ────────────────────
+    /// Excitation slider 0..1: scales the drive torque and the pickup voltage.
+    void setSegExcitation(float excitation);
+    /// Pickup load resistor, ohm (> 0).
+    void setSegLoadOhm(float ohm);
+    /// Which preset's rollers and magnets (row of SEG_FORCE_LAYOUTS), and the
+    /// ring poles: +1 alternating, -1 all the same way up.
+    void setSegLayout(int index);
+    void setSegPolarity(int polarity);
+    /// Byte offset of the live SegState and its float count: the app writes its
+    /// own SEG state there before a step and reads the result back.
+    uintptr_t getSegStatePtr();
+    const SegState& segState() const { return _seg; }
+    int getSegStateFloatCount() const;
 
     // ── Zero-copy buffer views (WASM HEAPF32) ──────────────────
     /// Byte offset of particle array in WASM heap (use with HEAPF32).
@@ -372,7 +379,8 @@ public:
     static const char* version();
 
 private:
-    SEGRollerState _rollers[MAX_ROLLERS];
+    SegState       _seg;
+    SEGRollerState _rollers[MAX_ROLLERS]{};
     int            _numRollers{0};
 
     // Sized at seedParticles(), not inline: a MAX_PARTICLES array put 1.6 MB
@@ -426,7 +434,6 @@ private:
         float segEfficiencyPct,
         const float* energyLevels, int levelCount,
         const float* enabledFlags, int flagCount);
-    void _initRollers();
     void _stepHeron(float dt);
     void _stepKelvin(float dt);
     void _stepSolar(float dt);
@@ -439,7 +446,9 @@ private:
     void _stepHall(float dt);
     void _stepLorentz(float dt);
     void _stepThomson(float dt);
-    void _stepSegRollers(float dt);
+    /// Fill the roller export from `_seg`: the active layout's rollers.
+    void _placeRollers();
+    void _stepSeg(float dt);
 };
 
 inline const char* sim_core_version() { return SEGSimulator::version(); }

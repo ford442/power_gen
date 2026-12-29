@@ -256,6 +256,8 @@ export class MultiDeviceVisualizer implements VisualizerLike {
   set segOmega(v: number) { this.session.segOmega = v; }
   /** SEG roller phase, rad (session plant state; seg-kinematics.ts). */
   get segPhase(): number { return this.session.segPhase; }
+  get segSlipPhase(): readonly number[] { return this.session.segSlipPhase; }
+  get segPolarity(): number { return this.session.segPolarity; }
   get corona(): number { return this.session.corona; }
   set corona(v: number) { this.session.corona = v; }
   get prototypePreset(): PrototypePreset { return this.session.prototypePreset; }
@@ -325,13 +327,17 @@ export class MultiDeviceVisualizer implements VisualizerLike {
 
   refreshSEGLayout(qualityScale = 1.0): SegLayout {
     this.segLayout = computeSEGLayout(this.segLayoutPreset, qualityScale) as SegLayout;
-    if (this.segLayoutUniformBuffer && this.device) {
-      writeQueueBuffer(this.device, 
-        this.segLayoutUniformBuffer,
-        packSEGLayoutUniforms(this.segLayout, (this._segLayoutUniformData ??= new Float32Array(SEG_LAYOUT_UNIFORM_FLOATS)))
-      );
-    }
+    this.uploadSegLayoutUniforms(this._segPolarityDrawn ?? 1, true);
     return this.segLayout!;
+  }
+
+  /** The layout and its ring poles, for the shaders. Per frame it writes only when the poles turned over. */
+  uploadSegLayoutUniforms(polarity: number, force = false): void {
+    if (!this.segLayout || !this.segLayoutUniformBuffer || !this.device) return;
+    if (!force && polarity === this._segPolarityDrawn) return;
+    this._segPolarityDrawn = polarity;
+    const data = (this._segLayoutUniformData ??= new Float32Array(SEG_LAYOUT_UNIFORM_FLOATS));
+    writeQueueBuffer(this.device, this.segLayoutUniformBuffer, packSEGLayoutUniforms(this.segLayout, data, polarity));
   }
 
   /**

@@ -119,7 +119,7 @@ int run_energy_network_smoke() {
         sim.step(dt, 0.f);
         energyLevels[SIM_MODE_KELVIN] = sim.getEnergyLevel();
 
-        const float segPowerW = sim.estimatePower(0.01f);
+        const float segPowerW = sim.estimatePower();
         sim.updateEnergyNetwork(true, segPowerW, 88.f, energyLevels, enabled);
 
         const EnergyNetworkSummary sum = sim.getNetworkSummary();

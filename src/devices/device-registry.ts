@@ -182,6 +182,14 @@ export function pluginWasmSkipsJsPhysics(instance: DeviceInstanceLike): boolean 
   return plugin?.wasmSkipsJsPhysics === true;
 }
 
+/** True when the plugin's plant lives elsewhere and was mirrored into the instance. */
+export function runMirrorPlant(instance: DeviceInstanceLike): boolean {
+  const mirror = plugins.get(instance.id)?.mirrorPlant;
+  if (!mirror || !instance.physicsState) return false;
+  mirror(instance.physicsState);
+  return true;
+}
+
 export function runSyncAfterPhysics(instance: DeviceInstanceLike, ctx: DeviceUpdateContext): void {
   plugins.get(instance.id)?.syncAfterPhysics?.(instance, ctx);
 }

@@ -1,7 +1,7 @@
 {
   "$comment": "Device identity catalog — shaderMode (WGSL/uniforms) and wasmMode (C++ SimMode) are independent namespaces. Do not assume they are equal. Never reuse a retired shaderMode. Edit this file and run npm run codegen:catalog.",
-  "plantStateVersion": 2,
-  "plantStateVersionNotes": "Bump by hand when a saved plant state changes meaning (the layout hash already covers shape), and add a migration to src/session/plant-snapshot-migrate.ts. 1: original (#224). 2: peltier became a current-driven cooler with a resolved leg - snapshots from 1 carry only its two plate temperatures.",
+  "plantStateVersion": 3,
+  "plantStateVersionNotes": "Bump by hand when a saved plant state changes meaning (the layout hash already covers shape), and add a migration to src/session/plant-snapshot-migrate.ts. 1: original (#224). 2: peltier became a current-driven cooler with a resolved leg - snapshots from 1 carry only its two plate temperatures. 3: the C++ seg plant became the TypeScript one's single rotor - its 66 separate rollers are gone - and each ring's rollers gained a radial, vertical and spin state (ADR-0024).",
   "reservedWasmModes": [],
   "reservedShaderModes": [11],
   "devices": [
@@ -13,30 +13,38 @@
       "shaderMode": 0,
       "wasmMode": 0,
       "telemetryKeys": ["rpm", "omega", "corona", "voltage", "current", "power", "fieldSim", "energyDensity"],
-      "fidelity": "WASM RK4 (full plant)",
+      "fidelity": "Rotor drive law + computed magnet hold and grip per ring, TS = C++",
       "fieldSources": {
         "unitM": 0.5,
         "bounds": [[-3.8, -1.6, -3.8], [3.8, 1.6, 3.8]],
         "probe": [1.55, 0.5, 0.0],
-        "model": "From the rollers only, not the stator rings' magnet layer. Rollers as uniformly magnetised spheres (dipole outside, uniform inside), tangential moment M·V of the drawn roller, alternating poles; vacuum, no stator iron; the coil rings sit outside the volume",
+        "model": "The magnet layer of every stator ring and roller, as annuli magnetised uniformly along the vertical axis (N52 Br; 1 T for Roschin-Godin), each roller opposite to its own ring and the rings by the polarity setting; vacuum, no iron, no demagnetisation; the coil rings sit outside the volume",
         "groups": [
-          {"builder": "segRollers", "params": {"magnetizationAPerM": 1121660.0, "seedsPerRoller": 2}, "label": "rollers"}
+          {"builder": "segMagnets", "params": {"seedsPerRoller": 2, "seedsPerRing": 12}, "label": "ring and roller magnets"}
         ]
       },
       "state": {
-        "plant": null,
+        "plant": "_seg",
         "fields": [
-          { "key": "segOmega", "cpp": null },
-          { "key": "corona", "cpp": null },
-          { "key": "energyLevel", "cpp": null },
-          { "key": "magneticFieldStrength", "cpp": null },
-          { "cpp": "@_rollers[].omega", "count": 66 },
-          { "cpp": "@_rollers[].angle", "count": 66 },
+          { "key": "segOmega", "cpp": "omega" },
+          { "key": "corona", "cpp": "corona" },
+          { "key": "energyLevel", "cpp": "energyLevel" },
+          { "key": "magneticFieldStrength", "cpp": "excitation" },
+          { "key": "segLoadOhm", "cpp": "loadOhm" },
+          { "key": "segLayoutIndex", "cpp": "layoutIndex" },
+          { "key": "segPolarity", "cpp": "polarity" },
+          { "key": "segOutM", "cpp": "outM[]", "count": 3 },
+          { "key": "segOutMs", "cpp": "outMs[]", "count": 3 },
+          { "key": "segUpM", "cpp": "upM[]", "count": 3 },
+          { "key": "segUpMs", "cpp": "upMs[]", "count": 3 },
+          { "key": "segSpin", "cpp": "spin[]", "count": 3 },
+          { "cpp": "phase" },
           { "cpp": "@_ringLoadTorques[]", "count": 3 }
         ],
-        "$linkComment": "segPhase: the roller phase every SEG view draws from (src/seg-kinematics.ts), integrated by LabSession from segOmega on the sim clock. TS-only, so it lives here and stays out of the C++ layout hash.",
+        "$linkComment": "segPhase: the roller phase every SEG view draws from (src/seg-kinematics.ts), integrated by LabSession from segOmega on the sim clock; segSlipPhase: how far each ring's rollers have turned beyond no-slip, integrated beside it. The C++ plant keeps a phase of its own for a headless run; the session overwrites it before every step and never reads it back, so the two are separate rows.",
         "linkFields": [
-          { "key": "segPhase" }
+          { "key": "segPhase" },
+          { "key": "segSlipPhase", "count": 3 }
         ]
       },
       "twin": {

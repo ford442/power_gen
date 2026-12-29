@@ -43,6 +43,7 @@ const TELEMETRY_TYPES = join(ROOT, 'src', 'telemetry', 'types.ts');
 const TELEMETRY_HUB = join(ROOT, 'src', 'telemetry-hub.ts');
 const APPLY_WASM_PLANT = join(ROOT, 'src', 'session', 'apply-wasm-plant.ts');
 const TELEMETRY_SCHEMA = join(ROOT, 'src', 'telemetry', 'telemetry-schema.ts');
+const SEG_PHYSICS = join(ROOT, 'src', 'physics', 'seg-roller-plant.ts');
 const DEVICE_PHYSICS = join(ROOT, 'src', 'renderers', 'shared', 'device-physics.ts');
 /** The home ↔ scooter link's part of DevicePhysicsState (ADR-0023). */
 const LINK_PHYSICS = join(ROOT, 'src', 'renderers', 'shared', 'home-mobility-state.ts');
@@ -216,7 +217,7 @@ function validateState(devices) {
   const errors = [];
   let physicsText;
   try {
-    physicsText = readFileSync(DEVICE_PHYSICS, 'utf8') + readFileSync(LINK_PHYSICS, 'utf8');
+    physicsText = [DEVICE_PHYSICS, LINK_PHYSICS, SEG_PHYSICS].map((p) => readFileSync(p, 'utf8')).join('');
   } catch (e) {
     return [`state key check: ${e.message}`];
   }

@@ -8,8 +8,10 @@
 import type { LabSession } from '../session/lab-session';
 import { devicePhysics, syncWasmFocusKnobs, type SessionDeviceMap } from '../session/apply-wasm-plant';
 import { workerLoadPlantState, workerSavePlantState } from '../session/plant-worker-snapshot';
-import { PLANT_STATE_LAYOUT_HASH, cppStateFromKeys, saveDeviceState } from '../session/plant-snapshot';
+import { createDevicePhysicsState } from '../renderers/shared/device-physics';
+import { PLANT_STATE_LAYOUT_HASH, cppStateFromKeys, loadDeviceState, saveDeviceState } from '../session/plant-snapshot';
 import { loadPlantState, savePlantState } from '../wasm/plant-state-io';
+import { seatSegRollers } from '../physics/seg-roller-plant';
 import { segWasm } from '../wasm/seg-physics-bridge';
 import { History, replayFrame, type Keyframe, type Segment } from './history';
 
@@ -32,6 +34,44 @@ export function captureCppPlant(session: LabSession, key: Keyframe, mode: number
     .catch((err: unknown) => console.warn('[timeline] worker plant not saved:', err));
 }
 
+/** Re-run the C++ focus plant over the logged frames, with the knobs each one had. */
+function restepFocus(segment: Segment, count: number, mode: number): void {
+  const focus = segment.key.focus;
+  const history = new History();
+  history.segments = [segment];
+  const plants = history.rebuild({ segment: 0, count: 0 });
+  for (let i = 0; i < count; i++) {
+    const frame = segment.frames[i];
+    replayFrame(plants, frame);
+    if (frame.cppMode !== mode) continue;
+    const devices: SessionDeviceMap = Object.fromEntries(
+      [...plants].map(([id, physicsState]) => [id, { id, physicsState }])
+    );
+    syncWasmFocusKnobs(devices, focus);
+    for (const dt of frame.steps) {
+      if (dt > 0) segWasm.step(dt, 0, frame.drive);
+    }
+  }
+}
+
+/** The SEG: each frame steps the operator state the frame before it left. */
+function restepSeg(segment: Segment, count: number): void {
+  const physics = createDevicePhysicsState('seg');
+  let before = segment.key.operator;
+  for (const frame of segment.frames.slice(0, count)) {
+    loadDeviceState('seg', physics, before.physics);
+    before = frame.operator;
+    physics.magneticFieldStrength = before.magneticFieldStrength;
+    physics.segLoadOhm = before.loadResistance;
+    const { segLayoutIndex, segPolarity } = before.physics;
+    physics.segPolarity = segPolarity;
+    if (segLayoutIndex !== physics.segLayoutIndex) seatSegRollers(physics, segLayoutIndex);
+    for (const dt of frame.steps) {
+      if (dt > 0) segWasm.stepSeg(physics, dt, frame.drive);
+    }
+  }
+}
+
 /** Put the C++ plant where it was after `count` frames of `segment`. */
 export function restoreCppPlant(session: LabSession, segment: Segment, count: number): void {
   const focus = segment.key.focus;
@@ -42,22 +82,8 @@ export function restoreCppPlant(session: LabSession, segment: Segment, count: nu
 
   segWasm.setMode(focus);
   if (segment.key.cpp && loadPlantState(sim, mode, segment.key.cpp.values, PLANT_STATE_LAYOUT_HASH)) {
-    const history = new History();
-    history.segments = [segment];
-    const plants = history.rebuild({ segment: 0, count: 0 });
-    for (let i = 0; i < count; i++) {
-      const frame = segment.frames[i];
-      replayFrame(plants, frame);
-      if (frame.cppMode !== mode) continue;
-      const devices: SessionDeviceMap = Object.fromEntries(
-        [...plants].map(([id, physicsState]) => [id, { id, physicsState }])
-      );
-      syncWasmFocusKnobs(devices, focus);
-      const loadTorque = 0.01 * (1 - frame.drive * 0.5);
-      for (const dt of frame.steps) {
-        if (dt > 0) segWasm.step(dt, loadTorque, frame.drive);
-      }
-    }
+    if (focus === 'seg') restepSeg(segment, count);
+    else restepFocus(segment, count, mode);
   } else {
     // No vector for this keyframe: the mapped fields, over the plant's own.
     const state = devicePhysics(session.devices[focus]);

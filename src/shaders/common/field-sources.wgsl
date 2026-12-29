@@ -6,7 +6,9 @@
 //   dipole    p0 = pos | kind, p1 = moment (A·m²) | core radius (m)
 //   segment   p0 = start | kind, p1 = end | current (A), p2.x = wire radius (m)
 //   box       p0 = centre | kind, p1 = half-size, p2 = quat (local → world), p3 = M (A/m, local)
-//   cylinder  p0 = centre | kind, p1 = axis | radius, p2.x = half-length, p2.y = K (A/m)
+//   cylinder  p0 = centre | kind, p1 = axis | radius, p2.x = half-length, p2.y = K (A/m),
+//             p2.z = squared distance (m²) beyond which the multipole series is used (0 = never),
+//             p2.w = bore radius (m, 0 = solid), p3.xyz = the series' coefficients
 #include "generated/field-sources.wgsl"
 
 struct FieldSource {
@@ -115,81 +117,85 @@ fn fieldBox(p: vec3f, s: FieldSource) -> vec3f {
   return FIELD_MU0 * fieldQuatRotate(q, H);
 }
 
-// Bulirsch's generalised complete elliptic integral cel(kc, p, c, s).
-fn fieldCel(kcIn: f32, p: f32, c: f32, s: f32) -> f32 {
+// Bulirsch's complete elliptic integrals cel(kc, 1, 1, −1) and cel(kc, γ², 1, γ),
+// which share their modulus and so one iteration (celPair in field-eval.ts).
+fn fieldCelPair(kcIn: f32, gamma: f32) -> vec2f {
   let errtol = 1e-7;
   var k = max(abs(kcIn), 1e-7);
-  var pp = p;
-  var cc = c;
-  var ss = s;
-  var em = 1.0;
-  if (pp > 0.0) {
-    pp = sqrt(pp);
-    ss = ss / pp;
-  } else {
-    var f0 = k * k;
-    var q = 1.0 - f0;
-    let g0 = 1.0 - pp;
-    f0 = f0 - pp;
-    q = q * (ss - c * pp);
-    pp = sqrt(f0 / g0);
-    cc = (c - ss) / pp;
-    ss = -q / (g0 * g0 * pp) + cc * pp;
-  }
-  var f = cc;
-  cc = cc + ss / pp;
+  var pp = vec2f(1.0, max(abs(gamma), 1e-7));
+  var ss = vec2f(-1.0, select(1.0, -1.0, gamma < 0.0));
+  var cc = 1.0 + ss / pp;
   var g = k / pp;
-  ss = 2.0 * (ss + f * g);
+  ss = 2.0 * (ss + g);
   pp = g + pp;
-  g = em;
-  em = k + em;
+  var last = 1.0;
+  var em = k + 1.0;
   var kk = k;
   for (var it = 0u; it < 24u; it++) {
-    if (!(abs(g - k) > g * errtol)) {
+    if (!(abs(last - k) > last * errtol)) {
       break;
     }
     k = 2.0 * sqrt(kk);
     kk = k * em;
-    f = cc;
+    let f = cc;
     cc = cc + ss / pp;
     g = kk / pp;
     ss = 2.0 * (ss + f * g);
     pp = g + pp;
-    g = em;
+    last = em;
     em = k + em;
   }
   return FIELD_HALF_PI * (ss + cc * em) / (em * (em + pp));
 }
 
-fn fieldCylinder(p: vec3f, s: FieldSource) -> vec3f {
-  let d = p - s.p0.xyz;
-  let ax = s.p1.xyz;
-  let a = s.p1.w;
-  let b = s.p2.x;
-  let K = s.p2.y;
-  let z = dot(d, ax);
-  let rv = d - z * ax;
-  let rho = length(rv);
-  let B0 = FIELD_MU0 * K / FIELD_PI;
+// Terms l = 1, 3, 5 of the axial multipole series (cylinderFar in field-eval.ts).
+fn fieldCylinderFar(d: vec3f, ax: vec3f, coef: vec3f, z: f32, r2: f32) -> vec3f {
+  let c2 = z * z / r2;
+  let q3 = coef.y / r2;
+  let q5 = coef.z / (r2 * r2);
+  let d3 = 7.5 * c2 - 1.5;
+  let d5 = (39.375 * c2 - 26.25) * c2 + 1.875;
+  let radial = 3.0 + q3 * (4.0 * (2.5 * c2 - 1.5) + d3) + q5 * (6.0 * ((7.875 * c2 - 8.75) * c2 + 1.875) + d5);
+  let axial = 1.0 + q3 * d3 + q5 * d5;
+  let k = coef.x / (r2 * sqrt(r2));
+  return (k * radial * z / r2) * d - (k * axial) * ax;
+}
+
+// (Bρ, Bz) / (μ0 K / π) of a solid cylinder of radius a, half-length b.
+fn fieldCylinderSolid(rho: f32, z: f32, a: f32, b: f32) -> vec2f {
   let zp = z + b;
   let zm = z - b;
   let apr = a + rho;
   let amr = a - rho;
   let dp = sqrt(zp * zp + apr * apr);
   let dm = sqrt(zm * zm + apr * apr);
-  let alphaP = a / dp;
-  let alphaM = a / dm;
-  let betaP = zp / dp;
-  let betaM = zm / dm;
   let gamma = amr / apr;
-  let kp = sqrt((zp * zp + amr * amr) / (dp * dp));
-  let km = sqrt((zm * zm + amr * amr) / (dm * dm));
-  let Brho = B0 * (alphaP * fieldCel(kp, 1.0, 1.0, -1.0) - alphaM * fieldCel(km, 1.0, 1.0, -1.0));
-  let g2 = gamma * gamma;
-  let Bz = (B0 * a / apr) * (betaP * fieldCel(kp, g2, 1.0, gamma) - betaM * fieldCel(km, g2, 1.0, gamma));
-  var B = Bz * ax;
+  let cp = fieldCelPair(sqrt(zp * zp + amr * amr) / dp, gamma);
+  let cm = fieldCelPair(sqrt(zm * zm + amr * amr) / dm, gamma);
+  return a * vec2f(cp.x / dp - cm.x / dm, (zp * cp.y / dp - zm * cm.y / dm) / apr);
+}
+
+fn fieldCylinder(p: vec3f, s: FieldSource) -> vec3f {
+  let d = p - s.p0.xyz;
+  let ax = s.p1.xyz;
+  let z = dot(d, ax);
+  let far2 = s.p2.z;
+  if (far2 > 0.0) {
+    let r2 = dot(d, d);
+    if (r2 > far2) {
+      return fieldCylinderFar(d, ax, s.p3.xyz, z, r2);
+    }
+  }
+  let rv = d - z * ax;
+  let rho = length(rv);
+  var f = fieldCylinderSolid(rho, z, s.p1.w, s.p2.x);
+  if (s.p2.w > 0.0) {
+    f -= fieldCylinderSolid(rho, z, s.p2.w, s.p2.x);
+  }
+  f *= FIELD_MU0 * s.p2.y / FIELD_PI;
+  var B = f.y * ax;
   if (rho > 1e-9) {
-    B += rv * (Brho / rho);
+    B += rv * (f.x / rho);
   }
   return B;
 }

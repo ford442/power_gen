@@ -77,7 +77,7 @@ function driveState(host: Host): DriveState {
     s = { benches: new Map(), bRef: new Map(), lastWall: 0 };
     drives.set(host, s);
     // SEG probes (record keys, readouts) need the drawn roller layout and phase.
-    setFieldProbeContext(() => ({ time: host.time ?? 0, segLayout: host.segLayout ?? null, segOmega: host.segOmega ?? 0, segPhase: displaySegPhase(host) }));
+    setFieldProbeContext(() => ({ time: host.time ?? 0, segLayout: host.segLayout ?? null, segOmega: host.segOmega ?? 0, segPhase: displaySegPhase(host), segPolarity: host.segPolarity }));
   }
   return s;
 }
@@ -110,6 +110,7 @@ function rebuild(host: Host, bench: BenchField, state: Readonly<Record<string, u
     segLayout: host.segLayout ?? null,
     segOmega: host.segOmega ?? 0,
     segPhase: displaySegPhase(host),
+    segPolarity: host.segPolarity,
     unitM: seg ? 1 / host.segLayout!.worldScale : undefined
   });
 }

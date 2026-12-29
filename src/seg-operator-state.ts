@@ -6,6 +6,8 @@
 
 import { createDevicePhysicsState, stepDevicePhysics } from './renderers/shared/device-physics';
 import type { DevicePhysicsState } from './renderers/shared/device-physics';
+import { SEG_DRIVE } from '../generated/physics-constants';
+import { copySegState, seatSegRollers, type SegPlantState } from './physics/seg-roller-plant';
 import { ValidatedConstants } from './ValidatedConstants';
 import { SEG_DATA } from './scientific-data';
 import type { SegOperatorTelemetry } from './telemetry/types';
@@ -41,6 +43,9 @@ const STATUS = {
 
 export type OperatorStatus = (typeof STATUS)[keyof typeof STATUS];
 
+/** Steps the SEG plant state in place over `dt` seconds at `drive` 0..1. */
+export type SegPlantStepper = (physics: DevicePhysicsState, dt: number, drive: number) => void;
+
 export class SEGOperatorState {
   status: OperatorStatus = STATUS.STANDBY;
   isRunning = false;
@@ -50,6 +55,10 @@ export class SEGOperatorState {
   targetDrive = 0.5;
   magneticFieldStrength = 0.5;
   loadResistance = 100;
+  /** Ring poles: +1 alternating, −1 every ring the same way up. */
+  segPolarity = 1;
+  /** The layout preset whose rollers the plant turns (row of SEG_FORCE_LAYOUTS). */
+  private _layoutIndex = 0;
   totalEnergy = 0;
   private _efficiency = 0;
   physics: DevicePhysicsState;
@@ -88,7 +97,17 @@ export class SEGOperatorState {
     this.isRunning = false;
     this.status = STATUS.ESTOP;
     this.physics.segOmega = 0;
+    this.physics.segSpin.fill(0);
     this.physics.corona = 0;
+  }
+
+  get segLayoutIndex(): number { return this._layoutIndex; }
+  /** Another preset is another machine: its rollers start where the present speed has them. */
+  set segLayoutIndex(index: number) {
+    if (index === this._layoutIndex && index === this.physics.segLayoutIndex) return;
+    this.epoch++; // a worker batch in flight still steps the old machine
+    this._layoutIndex = index;
+    seatSegRollers(this.physics, index);
   }
 
   reset(): void {
@@ -98,9 +117,10 @@ export class SEGOperatorState {
     this.totalEnergy = 0;
     this._efficiency = 0;
     // The rollers stop where they stand: a reset clears the plant, not the roller phase.
-    const segPhase = this.physics.segPhase;
-    this.physics = createDevicePhysicsState('seg');
-    this.physics.segPhase = segPhase;
+    const { segPhase, segSlipPhase } = this.physics;
+    this.physics = Object.assign(createDevicePhysicsState('seg'), {
+      segPhase, segSlipPhase, segLayoutIndex: this._layoutIndex, segPolarity: this.segPolarity
+    });
     this.physics.magneticFieldStrength = this.magneticFieldStrength;
     this._displayRpm = 0;
     this._displayField = 0;
@@ -171,17 +191,27 @@ export class SEGOperatorState {
     if (Number.isFinite(eff)) this._efficiency = eff;
   }
 
-  step(dt: number, substeps = 1): void {
+  /**
+   * Copy the plant into a bench's device state. The operator holds the only SEG
+   * plant: a bench shows it and never steps one of its own.
+   */
+  mirrorTo(state: SegPlantState): void {
+    copySegState(this.physics, state);
+  }
+
+  /**
+   * One plant step and the status that follows from it. `stepPlant` is the
+   * plant that owns the rotor: the TypeScript one, or the C++ one through
+   * `segWasm.stepSeg` — never both.
+   */
+  step(dt: number, stepPlant: SegPlantStepper = stepDevicePhysics): void {
     if (this.replayMode) return;
     if (dt <= 0) return;
 
     this.physics.magneticFieldStrength = this.magneticFieldStrength;
-    const subDt = dt / Math.max(1, substeps);
-    const drive = this.getDrive();
-
-    for (let i = 0; i < substeps; i++) {
-      stepDevicePhysics(this.physics, subDt, drive);
-    }
+    this.physics.segLoadOhm = this.loadResistance;
+    this.physics.segPolarity = this.segPolarity;
+    stepPlant(this.physics, dt, this.getDrive());
 
     const w = this.physics.segOmega;
 
@@ -200,17 +230,17 @@ export class SEGOperatorState {
 
   /** Normalised rotation 0–120 used by legacy telemetry formulas */
   get rotationSpeed(): number {
-    return Math.min(120, this.physics.segOmega * 100);
+    return Math.min(SEG_DRIVE.gaugeSpeedMax, this.physics.segOmega * 100);
   }
 
   /** Inner ring RPM derived from integrated angular velocity */
   get innerRpm(): number {
-    return Math.round(this.rotationSpeed * 30);
+    return Math.round(this.rotationSpeed * (SEG_DRIVE.omegaRefRpm / 100));
   }
 
   /** Terminal RPM scale (inner ring at segOmega = 1) */
   get terminalInnerRpm(): number {
-    return 3000;
+    return SEG_DRIVE.omegaRefRpm;
   }
 
   computeTelemetry(deltaTime = 0.016): SegOperatorTelemetry {
@@ -218,7 +248,7 @@ export class SEGOperatorState {
     const segOmega = this.physics.segOmega;
     const corona = this.physics.corona;
 
-    const voltage = rotationSpeed * this.magneticFieldStrength * 2.5;
+    const voltage = rotationSpeed * this.magneticFieldStrength * SEG_DRIVE.gaugeVoltsPerSpeed;
     const current = this.loadResistance > 0 ? voltage / this.loadResistance : 0;
     const power = voltage * current;
 

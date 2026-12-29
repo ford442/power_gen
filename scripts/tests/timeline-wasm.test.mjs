@@ -77,4 +77,37 @@ describe('rewind and branch on the C++ plant', () => {
       assert.deepStrictEqual(state(), atEnd);
     });
   }
+
+  it('seg: a new layout and ring polarity inside the replayed stretch are replayed too', () => {
+    timeline.reset();
+    session.clock.setPaused(false);
+    session.setMode('seg');
+    X.segOperator.reset();
+    X.segOperator.start();
+    const mode = X.DEVICE_STATE_LAYOUT.seg.wasmMode;
+    const run = (i) => lab.frame(session.clock.frame(frameDt(i)));
+    const state = () => ({
+      operator: X.captureOperatorState(X.segOperator),
+      cpp: Array.from(X.savePlantState(X.segWasm.rawSim(), mode))
+    });
+    let fromT, atFrom;
+    try {
+      for (let i = 0; i < 300; i++) {
+        if (i === 200) session.segLayoutPreset = 'roschin';
+        if (i === 210) X.segOperator.segPolarity = -1;
+        run(i);
+        if (i === 220) { fromT = timeline.status().end; atFrom = state(); }
+      }
+      const atEnd = state();
+      assert.equal(atEnd.operator.physics.segLayoutIndex, 1);
+      assert.ok(timeline.seek(fromT));
+      timeline.resume();
+      assert.deepStrictEqual(state(), atFrom);
+      for (let i = 221; i < 300; i++) run(i);
+      assert.deepStrictEqual(state(), atEnd);
+    } finally {
+      session.segLayoutPreset = 'searl';
+      X.segOperator.segPolarity = 1;
+    }
+  });
 });

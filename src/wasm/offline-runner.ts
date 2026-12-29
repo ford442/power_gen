@@ -4,6 +4,7 @@
 
 import { SEGSim } from './sim';
 import { rowFromWasmSeg, rowsToCsv, TELEMETRY_CSV_COLUMNS, type TelemetryCsvRow } from '../telemetry/telemetry-schema';
+import { segCorona, segFieldGain } from '../physics/seg-roller-plant';
 import { SEG_SPEC } from '../seg-operator-state';
 import type { OfflineWorkerResponse } from '../workers/wasm-offline-worker';
 
@@ -29,7 +30,7 @@ export async function runOfflineSegExport(opts: OfflineSegExportOpts = {}): Prom
     durationSec = 10,
     sampleHz = 10,
     drive = 0.5,
-    loadTorque = 0.01,
+    loadTorque = 0,
     loadOhm = 100,
     fieldStrength = 0.5,
     onProgress
@@ -42,6 +43,7 @@ export async function runOfflineSegExport(opts: OfflineSegExportOpts = {}): Prom
 
   sim.setMode(0);
   sim.setDrive(drive);
+  sim.setSegInputs(fieldStrength, loadOhm);
   sim.seedParticles(1000);
 
   const physicsDt = 1 / 60;
@@ -64,15 +66,13 @@ export async function runOfflineSegExport(opts: OfflineSegExportOpts = {}): Prom
       accum -= sampleDt;
       frameId++;
       const tSample = simTime - accum;
-      const omega = res.omega;
-      const segOmega = Math.min(1, Math.max(0, omega / 50));
-      const corona = Math.max(0, Math.min(1, (segOmega - 0.6) / 0.4));
+      const segOmega = res.energyLevel ?? 0;
+      const corona = segCorona(segOmega) * segFieldGain(fieldStrength);
 
       rows.push(rowFromWasmSeg({
         simTimeS: tSample,
         frameId,
-        omega,
-        rpm: res.rpm,
+        segOmega,
         powerW: res.powerW,
         energyDensityJm3: res.energyDensityJm3,
         drive,

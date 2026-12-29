@@ -27,7 +27,13 @@ constexpr float SNAP_DT = 1.f / 60.f;
 /** Moves every knob a restore has to carry (they are not defaults on B). */
 void move_knobs(SEGSimulator& sim, int mode) {
     sim.setDrive(0.73f);
-    if (mode == SIM_MODE_SEG) sim.setRingLoadTorques(0.004f, 0.009f, 0.013f);
+    if (mode == SIM_MODE_SEG) {
+        sim.setRingLoadTorques(0.004f, 0.009f, 0.013f);
+        sim.setSegExcitation(0.8f);
+        sim.setSegLoadOhm(40.f);
+        sim.setSegLayout(1);
+        sim.setSegPolarity(-1);
+    }
     if (mode == SIM_MODE_KELVIN) {
         sim.setKelvinSeedV(9000.f);
         sim.setKelvinCollectionEfficiency(0.6f);
@@ -130,7 +136,7 @@ int run_snapshots() {
         }
         // Outputs a step writes but never reads would not show up above.
         if (!bits_equal(a.getEnergyLevel(), b.getEnergyLevel())
-            || !bits_equal(a.estimatePower(0.01f), b.estimatePower(0.01f))
+            || !bits_equal(a.estimatePower(), b.estimatePower())
             || !bits_equal(a.getTime(), b.getTime())
             || !bits_equal(a.getRPM(), b.getRPM())) {
             fail(id, "telemetry getters differ after the restored run");

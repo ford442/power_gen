@@ -83,22 +83,6 @@ export const SEG_CONFIG = { ...GEN_SEG_CONFIG };
 // be a second one here, with an iron layer and radii nothing on screen showed.
 export const SEG_ROLLER_LAYERS = SEG_LAYERS;
 
-export function computeRollerInertia(
-  radius: number = SEG_CONFIG.rollerRadius,
-  height: number = SEG_CONFIG.rollerHeight,
-): { mass: number; inertia: number } {
-  let mass = 0;
-  let inertia = 0;
-  for (const layer of SEG_ROLLER_LAYERS) {
-    const rIn = layer.rInner * radius;
-    const rOut = layer.rOuter * radius;
-    const m = Math.PI * height * layer.densityKgM3 * (rOut * rOut - rIn * rIn);
-    mass += m;
-    inertia += 0.5 * m * (rOut * rOut + rIn * rIn);
-  }
-  return { mass, inertia };
-}
-
 export const SILICON_REFRACTIVE_INDEX = GEN_SILICON_N;
 
 // ============================================
@@ -199,7 +183,6 @@ export const ValidatedConstants = {
   SEG_MAGNET,
   SEG_CONFIG,
   SEG_ROLLER_LAYERS,
-  computeRollerInertia,
   SILICON_REFRACTIVE_INDEX,
   SEG_PHYSICS,
   KELVIN_CONSTANTS,

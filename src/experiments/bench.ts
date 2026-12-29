@@ -7,7 +7,8 @@
  *   1. coupling sources into the focus, physics only (LabSession
  *      `stepOffFocusCouplingSources`), so a coupled value is never frozen;
  *   2. the charge then field bus write the focus device's setpoints;
- *   3. the SEG operator steps (it always does, whatever the focus);
+ *   3. the SEG operator steps (it always does, whatever the focus) — with the
+ *      C++ SEG plant when that is the focus;
  *   4. the focus plant: the C++ one (knobs synced like `syncWasmFocusKnobs`,
  *      result written back by the shared `applyModePlantToDevices`), or the
  *      JS fallback — which is every device without a `wasmMode`
@@ -29,7 +30,7 @@
 import { getHeronLayout } from '../heron-layout';
 import '../devices/register-plugins';
 import { WASM_MODE_BY_ID } from '../../generated/device-catalog';
-import { OPERATOR_STATUS, SEGOperatorState } from '../seg-operator-state';
+import { OPERATOR_STATUS, SEGOperatorState, type SegPlantStepper } from '../seg-operator-state';
 import { applyModePlantToDevices, type SessionDeviceMap, type WasmModePlant } from '../session/apply-wasm-plant';
 import { createDevicePhysicsState, stepDevicePhysics } from '../renderers/shared/device-physics';
 import { ChargeNetwork } from '../renderers/shared/charge-network';
@@ -51,6 +52,7 @@ import {
 } from '../session/plant-snapshot';
 import { loadPlantState, savePlantState } from '../wasm/plant-state-io';
 import type { SEGSimulatorInstance, SimCoreModule } from '../wasm/types';
+import { segLayoutIndex, segPolaritySign, type SegPlantState } from '../physics/seg-roller-plant';
 import type { PlantView } from './readers';
 import { CircuitHost } from '../circuit/host';
 import { resolveCircuitConfig } from '../circuit/examples';
@@ -61,7 +63,9 @@ const STATUSES = Object.values(OPERATOR_STATUS) as string[];
 export interface CppPlant {
   setMode(mode: number): void;
   setDrive(drive: number): void;
-  step(dt: number, loadTorque: number): { omega: number };
+  step(dt: number, loadTorque: number): unknown;
+  /** Step SEG operator state in place (`SEGSim.stepSeg`); false when the binary cannot. */
+  stepSeg(physics: SegPlantState, dt: number, drive: number): boolean;
   getModePlant(): unknown;
   setTransformerLeakage(enabled: boolean): void;
   setHallCarrierMetal(metal: boolean): void;
@@ -72,7 +76,6 @@ export interface CppPlant {
   setPeltierLoadW(watts: number): void;
   setPeltierPolarity(sign: number): void;
   setHeronLayout(layout: ReturnType<typeof getHeronLayout>): void;
-  getRollerStateFloatView?(): Float32Array | null;
   /** The C ABI simulator (`SEGSim.raw`), for `plantSave` / `plantLoad`. */
   readonly raw?: SEGSimulatorInstance | null;
 }
@@ -100,6 +103,8 @@ export class ExperimentBench implements PlantView {
     /** The module a `config.circuit` solver is built on (the loaded one in the browser). */
     circuitModule: SimCoreModule | null = null
   ) {
+    this.operator.segLayoutIndex = segLayoutIndex(typeof config.layout === 'string' ? config.layout : 'searl');
+    this.operator.segPolarity = segPolaritySign(config.segPolarity);
     const heronLayoutId = typeof config.heronLayout === 'string' ? config.heronLayout : undefined;
     for (const id of deviceIds) {
       if (id === 'seg') continue;
@@ -220,7 +225,7 @@ export class ExperimentBench implements PlantView {
     const drive = this.operator.getDrive();
     for (const id of this.deviceIds) {
       const state = this.devices[id]?.physicsState;
-      if (id !== this.focus && state) stepDevicePhysics(state, dt, drive);
+      if (id !== this.focus && id !== 'seg' && state) stepDevicePhysics(state, dt, drive);
     }
     this.chargeNetwork.update({ devices: this.devices, devicesEnabled: this.enabled });
     this.fieldNetwork.update({ devices: this.devices, devicesEnabled: this.enabled });
@@ -231,17 +236,18 @@ export class ExperimentBench implements PlantView {
       if (!this.circuit.loaded) throw new Error(`config.circuit: ${this.circuit.message}`);
     }
 
-    this.operator.step(dt);
+    // One SEG plant: the C++ one when it is the focus, else the JS one.
+    this.operator.step(dt, this.cppFocus && this.focus === 'seg' ? this.stepSegInCpp : undefined);
+    const segState = this.devices.seg?.physicsState;
+    if (segState) this.operator.mirrorTo(segState);
     const focusState = this.devices[this.focus]?.physicsState;
-    let stepJs = !this.cppFocus;
-    if (this.cppFocus && !this.circuit?.owns(this.focus)) {
+    let stepJs = !this.cppFocus && this.focus !== 'seg';
+    if (this.cppFocus && this.focus !== 'seg' && !this.circuit?.owns(this.focus)) {
       const cpp = this.cpp!;
       const ignored = this.syncKnobs(cpp);
       cpp.setDrive(drive);
-      const res = cpp.step(dt, 0.01 * (1 - drive * 0.5));
-      if (this.focus === 'seg') {
-        this.applySegRollers(cpp, res.omega);
-      } else if (ignored) {
+      cpp.step(dt, 0);
+      if (ignored) {
         stepJs = true;
         this.jsFallback = true;
       } else {
@@ -287,19 +293,10 @@ export class ExperimentBench implements PlantView {
     }
   }
 
-  /** The C++ roller plant's display write-back (applyWasmPlant, SEG focus). */
-  private applySegRollers(cpp: CppPlant, omega: number): void {
-    const rollers = cpp.getRollerStateFloatView?.();
-    let mean = Math.abs(omega || 0);
-    if (rollers && rollers.length >= 4) {
-      let s = 0;
-      const n = rollers.length / 4;
-      for (let i = 0; i < n; i++) s += Math.abs(rollers[i * 4 + 1]);
-      mean = s / n;
-    }
-    const wNorm = Math.min(1, mean / 50);
-    const p = this.operator.physics;
-    p.segOmega = Math.max(p.segOmega * 0.2, wNorm);
-    p.corona = Math.max(0, Math.min(1, (wNorm - 0.6) / 0.4));
-  }
+  /** `applyWasmPlant`'s SEG stepper, on this bench's simulator. */
+  private readonly stepSegInCpp: SegPlantStepper = (physics, dt, drive) => {
+    if (this.cpp!.stepSeg(physics, dt, drive)) return;
+    this.jsFallback = true;
+    stepDevicePhysics(physics, dt, drive);
+  };
 }

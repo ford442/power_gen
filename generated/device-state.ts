@@ -44,7 +44,7 @@ export interface DeviceStateLayout {
 export const PLANT_STATE_PREFIX = { time: 0, drive: 1, length: 2 } as const;
 
 /** FNV-1a of every state block but its `linkFields` — `PLANT_STATE_LAYOUT_HASH` in generated/plant-state.h. */
-export const PLANT_STATE_LAYOUT_HASH = 0x1f64c602;
+export const PLANT_STATE_LAYOUT_HASH = 0xa745ec40;
 
 /**
  * `plantStateVersion` in physics/devices.json: bumped by hand when a plant's
@@ -53,24 +53,32 @@ export const PLANT_STATE_LAYOUT_HASH = 0x1f64c602;
  * with no `plantStateVersion` is version 1. Migrations:
  * src/session/plant-snapshot-migrate.ts.
  */
-export const PLANT_STATE_VERSION = 2;
+export const PLANT_STATE_VERSION = 3;
 
 /** First 12 hex of sha256(physics/devices.json) — which catalog wrote a snapshot. */
-export const DEVICE_CATALOG_HASH = '4d33ca2a95b1';
+export const DEVICE_CATALOG_HASH = '0e218eed842f';
 
 export const DEVICE_STATE_LAYOUT: Readonly<Record<string, DeviceStateLayout>> = {
   'seg': {
     wasmMode: 0,
-    cppSize: 137,
+    cppSize: 28,
     fields: [
-      { key: "segOmega", cpp: null, type: 'number', offset: -1 },
-      { key: "corona", cpp: null, type: 'number', offset: -1 },
-      { key: "energyLevel", cpp: null, type: 'number', offset: -1 },
-      { key: "magneticFieldStrength", cpp: null, type: 'number', offset: -1 },
-      { key: null, cpp: "@_rollers[].omega", type: 'number', count: 66, offset: 2 },
-      { key: null, cpp: "@_rollers[].angle", type: 'number', count: 66, offset: 68 },
-      { key: null, cpp: "@_ringLoadTorques[]", type: 'number', count: 3, offset: 134 },
-      { key: "segPhase", cpp: null, type: 'number', offset: -1 }
+      { key: "segOmega", cpp: "omega", type: 'number', offset: 2 },
+      { key: "corona", cpp: "corona", type: 'number', offset: 3 },
+      { key: "energyLevel", cpp: "energyLevel", type: 'number', offset: 4 },
+      { key: "magneticFieldStrength", cpp: "excitation", type: 'number', offset: 5 },
+      { key: "segLoadOhm", cpp: "loadOhm", type: 'number', offset: 6 },
+      { key: "segLayoutIndex", cpp: "layoutIndex", type: 'number', offset: 7 },
+      { key: "segPolarity", cpp: "polarity", type: 'number', offset: 8 },
+      { key: "segOutM", cpp: "outM[]", type: 'number', count: 3, offset: 9 },
+      { key: "segOutMs", cpp: "outMs[]", type: 'number', count: 3, offset: 12 },
+      { key: "segUpM", cpp: "upM[]", type: 'number', count: 3, offset: 15 },
+      { key: "segUpMs", cpp: "upMs[]", type: 'number', count: 3, offset: 18 },
+      { key: "segSpin", cpp: "spin[]", type: 'number', count: 3, offset: 21 },
+      { key: null, cpp: "phase", type: 'number', offset: 24 },
+      { key: null, cpp: "@_ringLoadTorques[]", type: 'number', count: 3, offset: 25 },
+      { key: "segPhase", cpp: null, type: 'number', offset: -1 },
+      { key: "segSlipPhase", cpp: null, type: 'number', count: 3, offset: -1 }
     ]
   },
   'heron': {

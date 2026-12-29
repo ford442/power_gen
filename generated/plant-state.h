@@ -9,11 +9,11 @@
 
 #include <cstdint>
 
-static constexpr uint32_t PLANT_STATE_LAYOUT_HASH = 0x1f64c602u;
-static constexpr const char* DEVICE_CATALOG_HASH = "4d33ca2a95b1";
+static constexpr uint32_t PLANT_STATE_LAYOUT_HASH = 0xa745ec40u;
+static constexpr const char* DEVICE_CATALOG_HASH = "0e218eed842f";
 
 static constexpr int PLANT_STATE_SIZES[] = {
-    137, // SIM_MODE_SEG
+    28, // SIM_MODE_SEG
     8, // SIM_MODE_HERON
     9, // SIM_MODE_KELVIN
     4, // SIM_MODE_SOLAR

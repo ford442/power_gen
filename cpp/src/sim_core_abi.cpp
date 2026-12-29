@@ -534,8 +534,8 @@ EMSCRIPTEN_KEEPALIVE uintptr_t seg_rollerWorldPos(SEGSimulator* self, int i) {
     return out_ptr();
 }
 
-EMSCRIPTEN_KEEPALIVE float seg_estimatePower(SEGSimulator* self, float loadTorque) {
-    return self->estimatePower(loadTorque);
+EMSCRIPTEN_KEEPALIVE float seg_estimatePower(SEGSimulator* self) {
+    return self->estimatePower();
 }
 
 EMSCRIPTEN_KEEPALIVE float seg_magneticEnergyDensity(SEGSimulator* self) {
@@ -962,6 +962,30 @@ EMSCRIPTEN_KEEPALIVE uintptr_t seg_getParticleBufferPtr(SEGSimulator* self) {
 
 EMSCRIPTEN_KEEPALIVE int seg_getParticleFloatCount(SEGSimulator* self) {
     return self->getParticleFloatCount();
+}
+
+EMSCRIPTEN_KEEPALIVE void seg_setSegExcitation(SEGSimulator* self, float excitation) {
+    self->setSegExcitation(excitation);
+}
+
+EMSCRIPTEN_KEEPALIVE void seg_setSegLoadOhm(SEGSimulator* self, float ohm) {
+    self->setSegLoadOhm(ohm);
+}
+
+EMSCRIPTEN_KEEPALIVE void seg_setSegLayout(SEGSimulator* self, int index) {
+    self->setSegLayout(index);
+}
+
+EMSCRIPTEN_KEEPALIVE void seg_setSegPolarity(SEGSimulator* self, int polarity) {
+    self->setSegPolarity(polarity);
+}
+
+EMSCRIPTEN_KEEPALIVE uintptr_t seg_getSegStatePtr(SEGSimulator* self) {
+    return static_cast<uintptr_t>(self->getSegStatePtr());
+}
+
+EMSCRIPTEN_KEEPALIVE int seg_getSegStateFloatCount(SEGSimulator* self) {
+    return self->getSegStateFloatCount();
 }
 
 EMSCRIPTEN_KEEPALIVE uintptr_t seg_getRollerStatePtr(SEGSimulator* self) {

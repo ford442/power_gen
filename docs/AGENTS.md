@@ -385,6 +385,8 @@ in `src/`.
 | `fxaa` | `1` \| `0` | on | `seg-gfx-fxaa` | — | FXAA kill switch (WebGPU only). FXAA smooths every frame TAA does not resolve: overview, `medium` / `low` focus, `?taa=0`; off at the `critical` tier — [`LIGHTING_RIG.md`](./LIGHTING_RIG.md#anti-aliasing). |
 | `gpuChores` | `0` \| `js` \| `wasm` \| `webgpu` | `auto` | `seg-gpu-chores` | — | Meter backend kill / force. `0` / `off` / `js` = JS goldens (stored `seg-gpu-chores=off` too). Never opens a second GPU API. |
 | `layout` | `searl` \| `roschin` \| `legacy` | preset default (`roschin` under `prototype=lab`, else `searl`) | — | yes | SEG layout pack. The layout control rewrites this param. |
+| `segPolarity` | `alternating` \| `same` | `alternating` | — | yes | Which way up the SEG's ring magnets are: each ring opposite to the next, or all alike; the rollers of a ring always oppose their own ring. It changes the magnetic hold in both plants (ADR-0024). The Magnetic hold panel rewrites this param. |
+| `segForces` | `1` \| `0` | off | — | yes | Force arrows on one SEG roller per ring: magnetic pull, centrifugal load and their difference. Model output, SEG in focus only (ADR-0024). The Magnetic hold panel rewrites this param. |
 | `heronLayout` | `classic` \| `compact` \| `tower` \| `wide` \| `spiral` | `classic` | `heron-layout` | yes | Heron vessel layout. The layout control rewrites this param and the stored preset. |
 | `prototype` | `lab` \| `showroom` \| `searl` \| `roschin` \| `godin` | `showroom` | — | yes | SEG roller prototype look / lab effects. `window.SEG_PROTOTYPE_PRESET` applies when the URL does not say. |
 | `frame` | `full` \| `minimal` \| `off` | `full` | — | yes | SEG structural frame complexity. |
@@ -559,6 +561,7 @@ switch; `#device-readout` is named `"<bench> readout"`.
 | `src/seg-operator-state.ts` | Authoritative SEG plant (drive, RPM, V/I/P) |
 | `src/seg-layout.ts` | Layout presets (Searl / Roschin / legacy) — data-driven roller counts |
 | `src/seg-kinematics.ts`, `src/seg-coil-layout.ts` | SEG roller motion from the session's one phase; coil ring and pickup law — [`SEG_GEOMETRY.md`](SEG_GEOMETRY.md) |
+| `src/physics/seg-magnetics.ts`, `seg-roller-plant.ts`, `seg-hold.ts`, `src/seg-hold-panel.ts` | SEG magnet force, the roller plant (≡ `cpp/src/plant/seg_rotor.*`), its readings, and the Magnetic hold panel with the force arrows (`seg-force-arrows.ts`) — ADR-0024 |
 | `src/assets/scene/scene-node.ts` | Formal scene graph node (ADR-0005) |
 | `src/assets/gltf/*` | Hand-rolled glTF loader + lazy **per-device** prop registry — [`GLTF_ASSETS.md`](./GLTF_ASSETS.md) |
 | `src/physics/fdtd-tmz.ts` | 2D TM_z Yee kernel + material map (CPU reference for `test:fdtd`) — ADR-0010/0012 |

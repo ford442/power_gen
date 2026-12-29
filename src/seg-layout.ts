@@ -33,7 +33,8 @@
 // ============================================================================
 
 import type { SegLayout, SegLayoutRing } from './devices/types';
-import { ringOrbitAngle, rollerBaseAngle } from './seg-kinematics';
+import { segRingPole } from './physics/seg-roller-plant';
+import { SEG_INNER_RING_SPEED, ringOrbitAngle, rollerBaseAngle } from './seg-kinematics';
 
 export const MAX_RINGS = 3;
 export const MAX_ROLLERS = 72; // next multiple of 8 above 70 (10+25+35)
@@ -188,8 +189,7 @@ export function computeSEGLayout(presetName: string = SEG_LAYOUT_PRESETS.searl, 
 
     // Speed ratio: angular velocity falls with radius so tangential speeds are
     // roughly comparable, inner ring still fastest (matches documented behaviour).
-    const baseSpeed = 2.0;
-    const speed = baseSpeed * (fullRings[0].orbitRadiusM / r.orbitRadiusM);
+    const speed = SEG_INNER_RING_SPEED * (fullRings[0].orbitRadiusM / r.orbitRadiusM);
 
     return {
       index: i,
@@ -280,7 +280,8 @@ export function worldOrbitRadius(ring: SegLayoutRing, layout: SegLayout): number
 /** Pack into `out` (zeroed first, so unused ring slots read 0) — refreshSEGLayout passes a reused one each frame. */
 export function packSEGLayoutUniforms(
   layout: SegLayout,
-  out = new Float32Array(SEG_LAYOUT_UNIFORM_FLOATS)
+  out = new Float32Array(SEG_LAYOUT_UNIFORM_FLOATS),
+  polarity = 1
 ): Float32Array {
   const data = out;
   data.fill(0);
@@ -312,6 +313,7 @@ export function packSEGLayoutUniforms(
     data[base + 7] = ring.statorOuterM * ws;
     data[base + 8] = rollerOffset;
     data[base + 9] = layout.laminated ? 0 : 1;
+    data[base + 10] = segRingPole(i, polarity);
     rollerOffset += ring.count;
   }
   return data;

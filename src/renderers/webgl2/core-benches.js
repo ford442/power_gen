@@ -29,7 +29,7 @@ import { KelvinEfficiency } from '../../physics/kelvin-dropper';
 import { segLayoutRingsForDraw } from '../shared/url-params';
 import { segOperator } from '../../seg-operator-state';
 import { buildAllRollerInstances } from '../../seg-roller-model';
-import { displaySegPhase } from '../../seg-kinematics';
+import { displaySegPhase, displaySegSlip } from '../../seg-kinematics';
 
 /** Scene height of the Heron nozzle mouth for the active layout preset (its `flow.apexY`). */
 let heronNozzleCache = { preset: '', y: 6.1 };
@@ -44,10 +44,7 @@ export const CORE_BENCHES = {
   seg: {
     // The operator owns SEG's plant; the bench mirrors it.
     stepPlant(_viz, device) {
-      device.physics.segOmega = segOperator.physics.segOmega;
-      device.physics.corona = segOperator.physics.corona;
-      device.physics.magneticFieldStrength = segOperator.magneticFieldStrength;
-      device.physics.energyLevel = segOperator.physics.segOmega;
+      segOperator.mirrorTo(device.physics);
       return true;
     },
     drawAtAnyLod: true,
@@ -55,14 +52,16 @@ export const CORE_BENCHES = {
       const pos = device.config.position;
       // The same phase and kinematics the WebGPU compute pass is given.
       const rollers = viz.segLayout?.rings?.length
-        ? buildAllRollerInstances(displaySegPhase(viz), viz.segLayout, { prototypePreset: viz.prototypePreset })
+        ? buildAllRollerInstances(displaySegPhase(viz), viz.segLayout, { prototypePreset: viz.prototypePreset, slip: displaySegSlip(viz) })
         : new Float32Array(0);
-      const assembly = { ...opts, frameLevel: viz.segFrameLevel, layout: viz.segLayout };
+      const { segPolarity } = viz;
+      const assembly = { ...opts, frameLevel: viz.segFrameLevel, layout: viz.segLayout, segPolarity };
       meshes.drawSegStructure(viewProj, pos, assembly);
       meshes.drawStatorRings(viewProj, pos, assembly);
       meshes.drawRollers(viewProj, pos, rollers, {
         ...opts,
         corona: device.physics.corona,
+        segPolarity,
         prototypePreset: viz.prototypePreset,
         laminated: viz.segLayout.laminated,
         rings: segLayoutRingsForDraw(viz.segLayout)

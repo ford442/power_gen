@@ -61,6 +61,7 @@ export interface OperatorSnapshot {
   targetDrive: number;
   magneticFieldStrength: number;
   loadResistance: number;
+  segPolarity: number;
   /** Full SEG physics object — plain numbers, so no float32 round-trip drift. */
   physics: DevicePhysicsState;
 }

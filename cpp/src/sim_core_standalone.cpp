@@ -26,6 +26,8 @@ int export_seg_csv(
     SEGSimulator sim;
     sim.setMode(SIM_MODE_SEG);
     sim.setDrive(drive);
+    sim.setSegExcitation(fieldStrength);
+    sim.setSegLoadOhm(loadOhm);
     sim.seedParticles(1000);
 
     FILE* f = std::fopen(path, "w");
@@ -60,15 +62,14 @@ int export_seg_csv(
             accum -= sampleDt;
             frameId++;
             const float tSample = simTime - accum;
-            const float omega = sim.getOmega();
-            const float segOmega = clamp01f(omega / 50.f);
+            const float segOmega = sim.getEnergyLevel();
             float rotationSpeed = segOmega * 100.f;
             if (rotationSpeed > 120.f) rotationSpeed = 120.f;
             const float corona = clamp01f((segOmega - 0.6f) / 0.4f);
             const float rpmInner = rotationSpeed * 30.f;
             const float voltage = rotationSpeed * fieldStrength * 2.5f;
             const float current = loadOhm > 0.f ? voltage / loadOhm : 0.f;
-            const float power = sim.estimatePower(loadTorque);
+            const float power = sim.estimatePower();
             const float fieldSim = fieldStrength * (1.f + rotationSpeed / 200.f) * TELEMETRY_B_SURFACE_T;
             const float energyD = sim.magneticEnergyDensity();
             const float temp = 25.f + rotationSpeed * 0.3f + corona * 12.f;
@@ -127,7 +128,7 @@ int main(int argc, char** argv) {
             const float duration = std::atof(argv[i + 1]);
             const char* out = (i + 2 < argc && argv[i + 2][0] != '-') ? argv[i + 2] : "build/seg_telemetry.csv";
             const float hz = (i + 3 < argc) ? std::atof(argv[i + 3]) : 10.f;
-            const int rc = export_seg_csv(out, duration, hz, 0.5f, 0.01f, 0.5f, 100.f);
+            const int rc = export_seg_csv(out, duration, hz, 0.5f, 0.f, 0.5f, 100.f);
             if (rc != 0) {
                 std::fprintf(stderr, "Failed to write %s\n", out);
                 return rc;
@@ -153,7 +154,7 @@ int main(int argc, char** argv) {
     printf("SEG Omega after 100 steps: %.4f rad/s (%.1f RPM)\n",
            sim.getOmega(), sim.getRPM());
     printf("Magnetic energy density: %.4e J/m^3\n", sim.magneticEnergyDensity());
-    printf("Estimated power (load 0.01 Nm): %.4f W\n", sim.estimatePower(0.01f));
+    printf("Pickup gauge: %.4f W\n", sim.estimatePower());
 
     // ── Heron path ──
     sim.setMode(SIM_MODE_HERON);
@@ -212,7 +213,7 @@ int main(int argc, char** argv) {
     printf("Zero-copy: particlePtr=%zu floats=%d  rollerPtr=%zu floats=%d\n",
            (size_t)sim.getParticleBufferPtr(), sim.getParticleFloatCount(),
            (size_t)sim.getRollerStatePtr(), sim.getRollerStateFloatCount());
-    if (sim.getRollerStateFloatCount() != 66 * 4) {
+    if (sim.getRollerStateFloatCount() != 70 * 4) {
         printf("FAIL: unexpected roller export size\n");
         return 1;
     }

@@ -23,7 +23,9 @@
  *   cylinder    p1 = axis (unit), radius a (m); p2 = half-length b (m), axial
  *               magnetisation or sheet current density K (A/m). Exact
  *               (Derby & Olbert 2010) — a magnet, or an ideal solenoid with
- *               K = N·I / length.
+ *               K = N·I / length. p2.z = squared distance (m²) beyond which its
+ *               multipole series is summed instead; 0 = never. p2.w = radius of
+ *               a coaxial bore (m), 0 = solid. p3 = the series' coefficients.
  *
  * The kind ids are catalog constants (physics/devices.json → codegen:catalog
  * emits generated/field-sources.ts and src/shaders/generated/field-sources.wgsl).
@@ -37,6 +39,9 @@ import {
 } from '../../generated/field-sources';
 
 export { FIELD_KIND_BOX, FIELD_KIND_CYLINDER, FIELD_KIND_DIPOLE, FIELD_KIND_SEGMENT };
+
+/** μ0 (T·m/A). Same literal as ValidatedConstants.MU_0 / generated/constants.wgsl. */
+export const FIELD_MU0 = 1.25663706212e-6;
 
 export const FIELD_SOURCE_FLOATS = 16;
 export const FIELD_SOURCE_BYTES = FIELD_SOURCE_FLOATS * 4;
@@ -81,6 +86,10 @@ export interface CylinderSourceSpec {
   halfLengthM: number;
   /** Axial magnetisation (A/m) or solenoid sheet current N·I/length (A/m). */
   sheetAPerM: number;
+  /** Beyond this distance (m) use the multipole series; default never. */
+  farM?: number;
+  /** Radius of a coaxial bore (m); default none. */
+  boreM?: number;
 }
 
 export type FieldSourceSpec = DipoleSourceSpec | SegmentSourceSpec | BoxSourceSpec | CylinderSourceSpec;
@@ -95,6 +104,8 @@ const IDENTITY: Quat = [0, 0, 0, 1];
 export class FieldSourceList {
   data: Float32Array;
   count = 0;
+  /** How many of them are cylinders, the costly kernel (fieldSweepPlan). */
+  cylinders = 0;
 
   constructor(capacity = 64) {
     this.data = new Float32Array(Math.max(1, capacity) * FIELD_SOURCE_FLOATS);
@@ -106,6 +117,7 @@ export class FieldSourceList {
 
   begin(): this {
     this.count = 0;
+    this.cylinders = 0;
     return this;
   }
 
@@ -167,14 +179,22 @@ export class FieldSourceList {
     return this;
   }
 
-  cylinder(center: V3, axis: V3, radiusM: number, halfLengthM: number, sheetAPerM: number): this {
+  cylinder(center: V3, axis: V3, radiusM: number, halfLengthM: number, sheetAPerM: number, farM = 0, boreM = 0): this {
     const o = this.slot();
     if (o < 0) return this;
     const d = this.data;
+    this.cylinders++;
     const al = Math.hypot(axis[0], axis[1], axis[2]) || 1;
     d[o] = center[0]; d[o + 1] = center[1]; d[o + 2] = center[2]; d[o + 3] = FIELD_KIND_CYLINDER;
     d[o + 4] = axis[0] / al; d[o + 5] = axis[1] / al; d[o + 6] = axis[2] / al; d[o + 7] = Math.max(1e-6, radiusM);
     d[o + 8] = Math.max(1e-6, halfLengthM); d[o + 9] = Number.isFinite(sheetAPerM) ? sheetAPerM : 0;
+    d[o + 10] = farM * farM;
+    d[o + 11] = boreM;
+    // μ0·K·b·(a² − c²)/2, and what multiplies r⁻² and r⁻⁴ of it (bore radius c).
+    const a2 = d[o + 7] ** 2, b2 = d[o + 8] ** 2, c2 = boreM * boreM;
+    d[o + 12] = FIELD_MU0 * d[o + 9] * d[o + 8] * (a2 - c2) / 2;
+    d[o + 13] = b2 - 0.75 * (a2 + c2);
+    d[o + 14] = b2 * b2 - 2.5 * b2 * (a2 + c2) + 0.625 * (a2 * a2 + a2 * c2 + c2 * c2);
     return this;
   }
 
@@ -183,7 +203,7 @@ export class FieldSourceList {
       case 'dipole': return this.dipole(spec.at, spec.moment, spec.coreM);
       case 'segment': return this.segment(spec.from, spec.to, spec.currentA, spec.wireM);
       case 'box': return this.box(spec.center, spec.halfSize, spec.magnetization, spec.rotation);
-      case 'cylinder': return this.cylinder(spec.center, spec.axis, spec.radiusM, spec.halfLengthM, spec.sheetAPerM);
+      case 'cylinder': return this.cylinder(spec.center, spec.axis, spec.radiusM, spec.halfLengthM, spec.sheetAPerM, spec.farM, spec.boreM);
     }
   }
 }

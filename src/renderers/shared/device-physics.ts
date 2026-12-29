@@ -11,6 +11,7 @@ import {
   getHeronLayout,
   HERON_LAYOUT_PRESETS
 } from '../../heron-layout';
+import { createSegPlantState, stepSegPlant, type SegPlantState } from '../../physics/seg-roller-plant';
 import type { HomeMobilityPhysicsExtension } from './home-mobility-state';
 
 /** Heron layout fields used by the hydraulic step. */
@@ -26,8 +27,8 @@ export interface HeronLayout {
   nozzleDiameterM?: number;
 }
 
-/** Core plant state shared by built-in devices. */
-export interface BaseDevicePhysicsState {
+/** Core plant state shared by built-in devices; the SEG's part is its plant's own. */
+export interface BaseDevicePhysicsState extends SegPlantState {
   deviceId: string;
   /**
    * Wired into the Circuit Lab (#256): the circuit host steps this device's
@@ -36,14 +37,6 @@ export interface BaseDevicePhysicsState {
   _circuitOwned?: boolean;
   /** Linked by a session bus (ADR-0023): the session steps it; a backend's own batch is ignored. */
   _busOwned?: boolean;
-  segOmega: number;
-  /**
-   * SEG roller phase, rad: ∫ segPhaseRate(segOmega) dt on the sim clock
-   * (LabSession.stepPlants; src/seg-kinematics.ts). Every roller position —
-   * mesh, plan view, field sources, coil pickup — is a function of it.
-   */
-  segPhase: number;
-  corona: number;
   heronHead: number;
   heronVExit: number;
   heronHeadMax: number;
@@ -80,10 +73,7 @@ export interface BaseDevicePhysicsState {
   /** The share the plant was charged with on its last step: `kelvinCollectionEff`, or 1 while not measured. */
   kelvinLandedShare: number;
   batteryCharge: number;
-  rollerHeft: number;
   solarN2: number;
-  energyLevel: number;
-  magneticFieldStrength: number;
 }
 
 /** Quanta maglev plugin extension fields. */
@@ -468,11 +458,6 @@ export function createDevicePhysicsState(
   deviceId: string,
   opts: CreateDevicePhysicsOpts = {}
 ): DevicePhysicsState {
-  const roller = ValidatedConstants.computeRollerInertia();
-  const rhoCu = 8960;
-  const R = ValidatedConstants.SEG_CONFIG.rollerRadius;
-  const h = ValidatedConstants.SEG_CONFIG.rollerHeight;
-  const inertiaSolidCu = 0.5 * Math.PI * rhoCu * h * R * R * R * R;
   const gap = 0.02;
 
   const heronLayout = deviceId === 'heron'
@@ -481,9 +466,7 @@ export function createDevicePhysicsState(
 
   const base: BaseDevicePhysicsState = {
     deviceId,
-    segOmega: 0,
-    segPhase: 0,
-    corona: 0,
+    ...createSegPlantState(),
     heronHead: 0,
     heronVExit: 0,
     heronHeadMax: heronLayout?.headMaxM ?? 4.5,
@@ -501,10 +484,7 @@ export function createDevicePhysicsState(
     kelvinVoltageN: 0,
     kelvinLandedShare: 1,
     batteryCharge: deviceId === 'solar' ? 0.5 : 0.5,
-    rollerHeft: roller.inertia / inertiaSolidCu,
-    solarN2: ValidatedConstants.SILICON_REFRACTIVE_INDEX,
-    energyLevel: 0,
-    magneticFieldStrength: 0.5
+    solarN2: ValidatedConstants.SILICON_REFRACTIVE_INDEX
   };
   return extendPhysicsState(deviceId, base) as DevicePhysicsState;
 }
@@ -576,19 +556,8 @@ export function stepDevicePhysics(
   if (state._circuitOwned) return;
   if (stepPluginPhysics(state, dt, drive, opts)) return;
 
-  const field = 0.4 + 0.6 * state.magneticFieldStrength;
-
   if (state.deviceId === 'seg') {
-    const tauDrive = drive * field;
-    const w = state.segOmega;
-    const wArm = 2.5;
-    const eddyK = 1.33;
-    const visc = 0.05;
-    const tScale = 2.5;
-    const tauEddy = eddyK * w / (1 + w / wArm) + visc * w;
-    state.segOmega = Math.max(0, w + (tauDrive - tauEddy) / (state.rollerHeft * tScale) * dt);
-    state.corona = Math.max(0, Math.min(1, (state.segOmega - 0.6) / 0.4)) * field;
-    state.energyLevel = state.segOmega;
+    stepSegPlant(state, dt, drive);
   } else if (state.deviceId === 'heron') {
     const layout = opts.heronLayout || getHeronLayout(state.heronLayoutId);
     state.heronHeadMax = layout.headMaxM;

@@ -16,6 +16,9 @@
 
 #include "generated/constants.wgsl"
 
+// The quick look for the overview and the low tiers: every roller a vertical
+// point dipole, no stator magnets, one moment for all. In focus the field volume
+// (ADR-0017) draws the lines from the real magnet bodies instead.
 const ROLLER_MOMENT: f32 = 18.5;  // A·m²
 
 const MAX_RINGS: i32 = 3;
@@ -54,7 +57,7 @@ struct FluxSegment {
 // Uniform buffer for simulation parameters
 struct FluxUniforms {
     time: f32,
-    deltaTime: f32,
+    segPhase: f32,             // The session's SEG phase, rad (seg-kinematics.ts)
     integrationStep: f32,
     lineOpacity: f32,
     seedRadius: f32,           // Radius around rollers for seeding
@@ -114,6 +117,17 @@ fn layoutRingSpeed(ringIdx: u32) -> f32 {
     return layoutRingField(ringIdx, 5u);
 }
 
+// +1 = the ring is north up and its rollers south up.
+fn layoutRingPole(ringIdx: u32) -> f32 {
+    return layoutRingField(ringIdx, 10u);
+}
+
+// Where a roller is on its orbit: the mesh's angle (seg-kinematics.ts).
+fn rollerAngle(ringIdx: u32, rollerIndex: i32) -> f32 {
+    return f32(rollerIndex) * (2.0 * PI / f32(layoutRingCountAt(ringIdx))) + f32(ringIdx) * 0.22
+        + fluxUniforms.segPhase * layoutRingSpeed(ringIdx);
+}
+
 // ============================================
 // Magnetic Field Functions (Duplicated for Standalone)
 // ============================================
@@ -152,25 +166,11 @@ fn getRollerMagneticState(
         return;
     }
 
-    let ringCount = layoutRingCountAt(u32(ringIndex));
     let ringRadius = layoutRingOrbit(u32(ringIndex));
-    let rotationSpeed = layoutRingSpeed(u32(ringIndex));
-    let rollerH = layoutRingField(u32(ringIndex), 4u);
+    let angle = rollerAngle(u32(ringIndex), rollerIndex);
 
-    let baseAngle = f32(rollerIndex) * (2.0 * PI / f32(ringCount));
-    let angle = baseAngle + time * 0.5 * rotationSpeed;
-
-    *outPosition = vec3f(
-        cos(angle) * ringRadius,
-        rollerH * 0.5,
-        sin(angle) * ringRadius
-    );
-
-    *outMoment = vec3f(
-        -sin(angle) * ROLLER_MOMENT,
-        0.0,
-        cos(angle) * ROLLER_MOMENT
-    );
+    *outPosition = vec3f(cos(angle) * ringRadius, 0.0, sin(angle) * ringRadius);
+    *outMoment = vec3f(0.0, -layoutRingPole(u32(ringIndex)) * ROLLER_MOMENT, 0.0);
 }
 
 fn calculateToroidalField(pos: vec3f, time: f32) -> vec3f {
@@ -308,22 +308,15 @@ fn getFluxLineSeed(lineIndex: i32, time: f32) -> vec3f {
     let ringCount = layoutRingCountAt(u32(ringIndex));
     let ringRadius = layoutRingOrbit(u32(ringIndex));
     let rollerRadius = layoutRingRollerRadius(u32(ringIndex));
-    let rotationSpeed = layoutRingSpeed(u32(ringIndex));
-    let rollerH = layoutRingField(u32(ringIndex), 4u);
 
     // Distribute seeds around each roller in the ring
     let rollerIndex = indexInRing % ringCount;
     let seedOffset = indexInRing / ringCount;
 
-    let baseAngle = f32(rollerIndex) * (2.0 * PI / f32(ringCount));
-    let angle = baseAngle + time * 0.5 * rotationSpeed;
+    let angle = rollerAngle(u32(ringIndex), rollerIndex);
 
-    // Roller center position (matches seg-roller compute shader height).
-    let rollerPos = vec3f(
-        cos(angle) * ringRadius,
-        rollerH * 0.5,
-        sin(angle) * ringRadius
-    );
+    // Roller centre (seg-roller-compute.wgsl).
+    let rollerPos = vec3f(cos(angle) * ringRadius, 0.0, sin(angle) * ringRadius);
 
     // Seed offset from roller surface (slightly outside)
     let seedRadius = rollerRadius * 0.25 + 0.02;

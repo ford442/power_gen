@@ -64,10 +64,8 @@ export function statorBands(laminated: boolean, inner: number, outer: number, me
  * Every ring, band by band: top and bottom faces per band, plus the ring's inner
  * and outer walls (the faces between two bands are inside the ring, so there are
  * none). Interleaved position, normal, uv with
- *   u — pole pairs counted around the ring: fract(u) < 0.5 is drawn as north;
+ *   u — the ring's index, for its pole (`segRingPole`);
  *   v — the layer id, constant over a band.
- * One pole pair per roller of the full ring is a drawing choice: the sources
- * describe magnetised rings but give no pattern that could be reproduced.
  */
 export function buildStatorRingsMesh(layout: SegLayout): UVMesh & { indices: Uint16Array } {
   const extents = statorRingExtents(layout);
@@ -77,28 +75,27 @@ export function buildStatorRingsMesh(layout: SegLayout): UVMesh & { indices: Uin
   /** Quad strip around the ring between two (radius, y) edges, `a` then `b`, wound for normal (nr, ny). */
   const strip = (
     a: readonly [number, number], b: readonly [number, number],
-    nr: number, ny: number, poles: number, layer: number
+    nr: number, ny: number, ringIndex: number, layer: number
   ): void => {
     const base = vertices.length / 8;
     for (let i = 0; i <= RING_SEGMENTS; i++) {
       const turn = i / RING_SEGMENTS;
       const c = Math.cos(turn * Math.PI * 2);
       const s = Math.sin(turn * Math.PI * 2);
-      for (const [r, y] of [a, b]) vertices.push(c * r, y, s * r, c * nr, ny, s * nr, turn * poles, layer);
+      for (const [r, y] of [a, b]) vertices.push(c * r, y, s * r, c * nr, ny, s * nr, ringIndex, layer);
     }
     for (let i = base; i < base + RING_SEGMENTS * 2; i += 2) indices.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
   };
 
-  layout.rings.forEach((ring, i) => {
+  layout.rings.forEach((_ring, i) => {
     const { inner, outer, yMin, yMax } = extents[i];
     const bands = statorBands(layout.laminated, inner, outer, layout.worldScale);
-    const poles = ring.fullCount;
     for (const { layer, inner: r0, outer: r1 } of bands) {
-      strip([r0, yMax], [r1, yMax], 0, 1, poles, layer);
-      strip([r1, yMin], [r0, yMin], 0, -1, poles, layer);
+      strip([r0, yMax], [r1, yMax], 0, 1, i, layer);
+      strip([r1, yMin], [r0, yMin], 0, -1, i, layer);
     }
-    strip([outer, yMax], [outer, yMin], 1, 0, poles, bands[bands.length - 1].layer);
-    strip([inner, yMin], [inner, yMax], -1, 0, poles, bands[0].layer);
+    strip([outer, yMax], [outer, yMin], 1, 0, i, bands[bands.length - 1].layer);
+    strip([inner, yMin], [inner, yMax], -1, 0, i, bands[0].layer);
   });
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }

@@ -55,6 +55,8 @@ export interface LabConfig {
   fxaa: boolean;
   gpuChores: 'auto' | 'js' | 'wasm' | 'webgpu';
   layout: 'searl' | 'roschin' | 'legacy' | null;
+  segPolarity: 'alternating' | 'same';
+  segForces: boolean;
   heronLayout: 'classic' | 'compact' | 'tower' | 'wide' | 'spiral';
   prototype: 'showroom' | 'lab';
   frame: 'full' | 'minimal' | 'off';
@@ -132,6 +134,8 @@ const ROWS: readonly LabFieldRow[] = [
   { key: 'fxaa', type: 'bool', default: true, storage: { key: 'seg-gfx-fxaa', codec: 'bool' }, live: true },
   { key: 'gpuChores', type: 'enum', default: "auto", values: ["auto","js","wasm","webgpu"], aliases: {"0":"js","off":"js"}, storage: { key: 'seg-gpu-chores', codec: 'raw', values: ["js"] } },
   { key: 'layout', type: 'enum', default: null, values: ["searl","roschin","legacy"], aliases: {"lab":"roschin","godin":"roschin","showroom":"searl"}, share: true, live: true },
+  { key: 'segPolarity', type: 'enum', default: "alternating", values: ["alternating","same"], share: true, live: true },
+  { key: 'segForces', type: 'bool', default: false, share: true, live: true },
   { key: 'heronLayout', type: 'enum', default: "classic", values: ["classic","compact","tower","wide","spiral"], storage: { key: 'heron-layout', codec: 'raw' }, share: true, live: true },
   { key: 'prototype', type: 'enum', default: "showroom", values: ["showroom","lab"], aliases: {"searl":"showroom","roschin":"lab","godin":"lab"}, share: true },
   { key: 'frame', type: 'enum', default: "full", values: ["full","minimal","off"], aliases: {"0":"off","1":"minimal","2":"full","min":"minimal","false":"off"}, share: true, live: true },
@@ -195,4 +199,4 @@ export const LAB_CONFIG_DEFAULTS = Object.fromEntries(
 ) as unknown as Readonly<LabConfig>;
 
 /** Hash of the field specs — versions `.lab.json` and #lab2= payloads. */
-export const LAB_CONFIG_SCHEMA_HASH = 'b5f77b92821a';
+export const LAB_CONFIG_SCHEMA_HASH = 'ca60586e72af';

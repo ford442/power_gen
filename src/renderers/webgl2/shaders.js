@@ -89,7 +89,7 @@ layout(location=0) in vec3 a_pos;
 layout(location=1) in vec3 a_normal;
 layout(location=2) in vec3 a_instancePos;
 layout(location=3) in vec4 a_instanceColor;
-layout(location=4) in vec2 a_uv; // stator rings: (pole pairs around the ring, layer id)
+layout(location=4) in vec2 a_uv; // stator rings: (ring index, layer id)
 layout(location=5) in vec4 a_instanceRot; // quaternion (xyzw)
 uniform mat4 u_viewProj;
 uniform mat4 u_model;
@@ -125,7 +125,7 @@ in vec3 v_color;
 in vec3 v_worldPos;
 in vec2 v_uv;
 out vec4 fragColor;
-uniform float u_layered; // 1 = stator rings: colour by v_uv's layer instead of the instance
+uniform float u_layered; // stator rings: colour by v_uv's layer, not the instance; 1 = alternating poles, -1 = all alike
 ${SEG_LAYER_GLSL}
 uniform vec3 u_lightPos;
 uniform vec3 u_lightColor;
@@ -222,12 +222,13 @@ void main() {
   vec3 albedo = v_color;
   float metallic = u_metallic;
   float baseRough = u_roughness;
-  if (u_layered > 0.5) {
+  if (u_layered != 0.0) {
     int layer = int(round(v_uv.y));
     albedo = segLayerColor(layer);
-    // Illustrative N/S tint: no source gives a pattern to reproduce.
     if (layer == SEG_LAYER_MAGNET) {
-      albedo = mix(albedo, fract(v_uv.x) < 0.5 ? vec3(0.76, 0.32, 0.22) : vec3(0.24, 0.36, 0.72), 0.30);
+      // Magnetised vertically: one pole on top, the other below (segRingPole).
+      bool northUp = u_layered < 0.0 || mod(round(v_uv.x), 2.0) < 0.5;
+      albedo = mix(albedo, northUp == (v_normal.y > 0.0) ? vec3(0.76, 0.32, 0.22) : vec3(0.24, 0.36, 0.72), 0.30);
     }
     if (layer == 1) { metallic = 0.05; baseRough = 0.72; }
   }
@@ -354,27 +355,30 @@ void main() {
   vec3 baseColor = v_color;
   float metallic = u_metallic;
   float roughness = u_roughness;
+  // poleTintColor (seg-roller-model.ts): north red ≥ 0.78, south ≤ 0.48, in both presets.
+  bool northUp = v_color.r > 0.6;
 
   if (isCap) {
     float radial = length(v_localPos.xz) / 0.75;
     baseColor = segLayerColor(u_solid > 0.5 ? SEG_LAYER_MAGNET : segLayerAt(radial));
-    // Pole wedge on the end face, in the roller's own frame: the mark that
-    // shows the spin from above (twin of rollerCapShading in seg-enhanced-frag.wgsl).
+    // Pole wedge on the end face, in the colour of this face's pole. It turns
+    // with the roller (twin of rollerCapShading in seg-enhanced-frag.wgsl).
     float capTheta = atan(v_localPos.z, v_localPos.x);
-    // poleTintColor (seg-roller-model.ts): north red ≥ 0.78, south ≤ 0.48, in both presets.
-    bool isNorth = v_color.r > 0.6;
+    bool isNorth = northUp == (v_localPos.y > 0.0);
     float dAng = abs(atan(sin(capTheta - (isNorth ? 0.0 : 3.14159265)), cos(capTheta - (isNorth ? 0.0 : 3.14159265))));
     float wedge = smoothstep(0.42, 0.18, dAng) * smoothstep(0.27, 0.74, radial);
     baseColor = mix(baseColor, isNorth ? vec3(0.62, 0.20, 0.08) : vec3(0.10, 0.18, 0.55), wedge * 0.85);
     metallic = mix(metallic, 0.90, 0.5);
     roughness = mix(roughness, 0.20, 0.5);
   } else {
-    // Roller-local angle: two N and two S quadrants that turn with the roller.
+    // Roller-local angle: the finish turns with the roller.
     float theta = atan(v_localPos.z, v_localPos.x);
     vec3 northCol = vec3(0.92, 0.58, 0.35);
     vec3 southCol = vec3(0.38, 0.45, 0.68);
-    baseColor = mix(southCol, northCol, smoothstep(-0.15, 0.15, cos(theta * 2.0)));
-    baseColor = mix(baseColor, v_color, 0.45);
+    // Magnetised along the axis: one pole at each end. The darker quarters show the spin.
+    float above = smoothstep(-0.10, 0.10, v_localPos.y);
+    baseColor = mix(southCol, northCol, northUp ? above : 1.0 - above);
+    baseColor *= mix(0.80, 1.0, smoothstep(-0.15, 0.15, cos(theta * 2.0)));
     if (length(v_localPos.xz) > 0.7525) {
       baseColor = mix(vec3(0.22, 0.24, 0.28), baseColor, 0.4);
       metallic = 0.42; roughness = 0.38;

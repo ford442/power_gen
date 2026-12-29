@@ -10,6 +10,8 @@ import { bundleTs, near } from '../test-harness.mjs';
 /** The registry pulls in every plugin; a focus only needs these fields. */
 const registryStub = {
   name: 'device-registry-stub',
+  // camera-gestures.test.mjs stubs the same entry with other devices.
+  cacheKey: 'camera-controller',
   setup(build) {
     build.onResolve({ filter: /\/device-registry$/ }, () => ({ path: 'registry', namespace: 'stub' }));
     build.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({

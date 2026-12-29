@@ -105,6 +105,37 @@ native side emits a case with no JS plant wired up, and when a native key
 is not in the catalog's `telemetryKeys` — so a 15th plant cannot land
 without a golden.
 
+### SEG drive law
+
+The SEG rotor is one normalised speed `w` (`segOmega`; 1 = 3000 rpm at the
+inner ring), stepped by the same law in `src/physics/seg-roller-plant.ts` and
+`cpp/src/plant/seg_rotor.cpp`:
+
+```
+dw/dt = (drive · field − drag(w)) / (heft · timeScaleS)
+drag(w) = eddyK · w / (1 + w / eddySpeedArm) + viscK · w
+field   = fieldBase + fieldSpan · excitation
+```
+
+The numbers are `segDrive` in `physics/constants.json`. They are assumed and
+tuned so that full drive at full field settles at `w = 1`; `heft` is derived
+from `segLayers`. The drag factor is taken at the old speed and applied to the
+new one, so at drive 0 a step can only lose speed.
+
+`segOperator.physics` is the only SEG state. With `?wasmPhysics=1` and the SEG
+in focus (or the overview), `segWasm.stepSeg` writes it into the C++ `SegState`,
+steps, and reads it back; the JS law does not run as well. Any other focus steps
+the SEG in JS. `scripts/tests/seg-plant.test.mjs` compares both and checks that
+nothing gains speed without drive.
+
+`segHold` in `physics/constants.json` has the support that holds the rollers where
+magnetism cannot: friction on the spacer track, rolling and bearing losses, how far the
+cage lets them move, how fast such a motion dies away. All of it is assumed. The magnet
+forces themselves are computed: `npm run codegen:seg-forces` integrates them for every
+layout preset into `generated/seg-forces.{h,ts}`, and `check:seg-forces` fails when that
+table no longer matches the layer table or a preset
+([ADR-0024](./adr/0024-seg-magnetic-hold.md)).
+
 ### Adding a plant
 
 1. Put its numbers in a `physics/constants.json` block and emit them from
@@ -128,8 +159,9 @@ Device **identity** (shader vs WASM mode numbers) is a separate catalog:
 | Every classroom plant's ODE defaults + drive shaping | Scene/render scales (e.g. halbach-viz `SCENE_SCALE`, `LORENTZ_SCENE`) — device-local render units, not physics |
 | Particle byte strides (16 / 32 B) | WGSL struct definitions → `src/shaders/common/*.wgsl` |
 
-WASM `SEGSimulator` default ring topology (12/22/32 at scene radii 3.5/5.5/7.5) lives in
-`wasmSegDefaults` — separate from visual presets (e.g. Searl 10/25/35).
+The SEG's rollers, in both plants, are the active layout preset's (`src/seg-layout.ts`);
+their masses and magnet forces are generated from it into `generated/seg-forces.{h,ts}`
+(`npm run codegen:seg-forces`).
 
 ## Particle layouts
 

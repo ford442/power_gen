@@ -90,10 +90,37 @@ export const PARTICLE_LAYOUTS = {
 };
 
 export const WASM_SEG_DEFAULTS = {
-  ringCounts: [12, 22, 32],
-  ringRadiiScene: [3.5, 5.5, 7.5],
-  maxRollers: 66,
+  particleRadiiScene: [3.5, 5.5, 7.5],
+  maxRollers: 72,
   maxParticles: 50000,
+};
+
+/** The SEG drive / drag law of both plants (src/physics/seg-roller-plant.ts). Assumed numbers; `heft` is derived. */
+export const SEG_DRIVE = {
+  omegaRefRpm: 3000,
+  fieldBase: 0.4,
+  fieldSpan: 0.6,
+  eddyK: 1.33,
+  eddySpeedArm: 2.5,
+  viscK: 0.05,
+  timeScaleS: 2.5,
+  substepS: 0.002,
+  phaseRate: 0.5,
+  gaugeSpeedMax: 120,
+  gaugeVoltsPerSpeed: 2.5,
+  coronaStart: 0.6,
+  coronaSpan: 0.4,
+  heft: 0.907073088482,
+};
+
+/** How the rollers are held to their rings (assumed; ADR-0024). */
+export const SEG_HOLD = {
+  gripMu: 0.15,
+  rollingC: 0.002,
+  bearingMu: 0.0015,
+  cageClearanceGaps: 0.5,
+  dampingS: 0.02,
+  gravityMs2: 9.80665,
 };
 
 /** Simulated nameplate watts — order-of-magnitude lab bus estimates, not metrology. */

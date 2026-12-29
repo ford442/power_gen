@@ -27,5 +27,6 @@ Lightweight ADRs for the SEG WebGPU Visualizer. Each file is a short record of a
 | [0021](./0021-resolved-thermal-models.md) | Resolved thermal models: the Peltier bench as a current-driven cooler with a 1-D finite-volume leg on `ros23`, keyed array state, `plantStateVersion` migrations |
 | [0022](./0022-gpu-liquid-mls-mpm.md) | GPU liquid: an MLS-MPM solver in WebGPU compute — SI units, per-particle volume ratio, budget-sized fixed-point `atomic<i32>` scatter with carried-remainder rounding, a CPU twin for tests |
 | [0023](./0023-home-mobility-transfer.md) | Home ↔ scooter energy transfer: one clock and one stepper for the pair, a CC/CV charger on the house bus, a conserved ledger in plant state (goes past ADR-0004 for this pair only) |
+| [0024](./0024-seg-magnetic-hold.md) | SEG rollers held by a computed magnetic force: vertical magnets from the layer table, a generated energy table, radial / vertical / spin motion with a stated support, release speed, an energy ledger |
 
 Status values: **Accepted** · **Superseded** · **Proposed**

@@ -1,6 +1,6 @@
 // =============================================================
-// seg_plant.cpp  –  SEG magnetic-field utilities + roller RK4 dynamics
-// (pure extraction from sim_core.cpp — no logic changes)
+// seg_plant.cpp  –  SEG magnetic-field utilities, particles, roller export.
+// The roller plant itself is seg_rotor.{h,cpp}.
 // =============================================================
 
 #include "../sim_core.h"
@@ -50,39 +50,6 @@ float estimateHalbachFieldT(float gapM, float remanenceT) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// SEG roller dynamics
-// ─────────────────────────────────────────────────────────────
-
-float seg_roller_torque(const SEGRollerState& r, float B_avg, int numRollers) {
-    constexpr float COIL_COUPLING = 0.15f;
-    float spacing = PhysicsConstants::TAU / static_cast<float>(numRollers);
-    return COIL_COUPLING * B_avg * r.inertia * r.omega * spacing;
-}
-
-void seg_roller_rk4(SEGRollerState& r, float dt, float loadTorque) {
-    float B_avg = axialBField(0.f, r.radius * 0.08f, 0.05f, PhysicsConstants::Br_DEFAULT);
-    B_avg = std::max(0.f, B_avg);
-    int n = 12;
-    auto tau = [&](float w) {
-        SEGRollerState tmp = r;
-        tmp.omega = w;
-        return seg_roller_torque(tmp, B_avg, n) - loadTorque;
-    };
-    auto dw = [&](float w) { return tau(w) / (r.inertia > 1e-12f ? r.inertia : 1.f); };
-    auto da = [&](float w) { return w; };
-
-    float k1w = dw(r.omega); float k1a = da(r.omega);
-    float k2w = dw(r.omega + 0.5f * dt * k1w); float k2a = da(r.omega + 0.5f * dt * k1w);
-    float k3w = dw(r.omega + 0.5f * dt * k2w); float k3a = da(r.omega + 0.5f * dt * k2w);
-    float k4w = dw(r.omega + dt * k3w); float k4a = da(r.omega + dt * k3w);
-
-    r.omega += dt * (k1w + 2.f*k2w + 2.f*k3w + k4w) / 6.f;
-    r.angle += dt * (k1a + 2.f*k2a + 2.f*k3a + k4a) / 6.f;
-    r.omega = clampf(r.omega, 0.f, 314.16f);
-    r.angle = r.angle - PhysicsConstants::TAU * std::floor(r.angle / PhysicsConstants::TAU);
-}
-
-// ─────────────────────────────────────────────────────────────
 // SEG particle dynamics
 // ─────────────────────────────────────────────────────────────
 
@@ -118,32 +85,67 @@ void seg_particle_step(SimParticle& p, float omega, float corona, float dt) {
 // SEGSimulator — SEG-specific methods
 // ─────────────────────────────────────────────────────────────
 
-constexpr int   SEGSimulator::RING_COUNTS[3];
-constexpr float SEGSimulator::RING_RADII[3];
-
-void SEGSimulator::_initRollers() {
+/// Roller angles and speeds follow the plant's one speed and drawn phase, in
+/// scene units: rings share a speed along the orbit, so a rate falls as 1/R.
+/// The angles are src/seg-kinematics.ts's.
+void SEGSimulator::_placeRollers() {
+    constexpr double TAU = 6.28318530717958647692;
+    constexpr double RING_STAGGER = 0.22;
+    const power_gen::SegForceLayout& layout = seg_layout(_seg);
     _numRollers = 0;
-    for (int ring = 0; ring < 3; ++ring) {
-        int   n = RING_COUNTS[ring];
-        float R = RING_RADII[ring];
-        for (int i = 0; i < n; ++i) {
+    for (int ring = 0; ring < layout.ringCount; ++ring) {
+        const power_gen::SegForceRing& row = layout.rings[ring];
+        const double ratio = layout.rings[0].orbitM / row.orbitM;
+        for (int i = 0; i < row.count && _numRollers < MAX_ROLLERS; ++i) {
             SEGRollerState& r = _rollers[_numRollers++];
-            r.omega   = 0.f;
-            r.angle   = PhysicsConstants::TAU * static_cast<float>(i) / static_cast<float>(n);
-            r.radius  = R;
-            r.height  = 0.f;
-            r.inertia = 0.01f * R;
-            r.torque  = 0.f;
+            const double angle = std::fmod(TAU * i / row.count + RING_STAGGER * ring + 2.0 * _seg.phase * ratio, TAU);
+            r.angle  = static_cast<float>(angle < 0.0 ? angle + TAU : angle);
+            r.omega  = getOmega() * static_cast<float>(ratio);
+            r.radius = static_cast<float>((row.orbitM + _seg.outM[ring]) * layout.sceneUnitsPerM);
+            r.height = static_cast<float>(_seg.upM[ring] * layout.sceneUnitsPerM);
         }
     }
     packRollerState();
 }
 
-void SEGSimulator::_stepSegRollers(float dt) {
-    for (int i = 0; i < _numRollers; ++i) {
-        int ring = rollerIndexToRing(i);
-        seg_roller_rk4(_rollers[i], dt, _ringLoadTorques[ring]);
-    }
+void SEGSimulator::_stepSeg(float dt) {
+    const double brake = (static_cast<double>(_ringLoadTorques[0]) + _ringLoadTorques[1] + _ringLoadTorques[2]) / 3.0;
+    seg_rotor_step(_seg, dt, _drive, brake);
+    _placeRollers();
+}
+
+float SEGSimulator::getOmega() const {
+    return _seg.omega * static_cast<float>(power_gen::SegDriveConstants::OMEGA_REF_RPM) * PhysicsConstants::TAU / 60.f;
+}
+
+float SEGSimulator::getRPM() const {
+    return _seg.omega * static_cast<float>(power_gen::SegDriveConstants::OMEGA_REF_RPM);
+}
+
+void SEGSimulator::setSegExcitation(float excitation) {
+    if (std::isfinite(excitation)) _seg.excitation = clampf(excitation, 0.f, 1.f);
+}
+
+void SEGSimulator::setSegLoadOhm(float ohm) {
+    if (std::isfinite(ohm) && ohm > 0.f) _seg.loadOhm = ohm;
+}
+
+void SEGSimulator::setSegLayout(int index) {
+    if (index < 0 || index >= power_gen::SEG_FORCE_LAYOUT_COUNT) return;
+    _seg.layoutIndex = static_cast<float>(index);
+    _placeRollers();
+}
+
+void SEGSimulator::setSegPolarity(int polarity) {
+    _seg.polarity = polarity < 0 ? -1.f : 1.f;
+}
+
+uintptr_t SEGSimulator::getSegStatePtr() {
+    return reinterpret_cast<uintptr_t>(&_seg);
+}
+
+int SEGSimulator::getSegStateFloatCount() const {
+    return static_cast<int>(sizeof(SegState) / sizeof(float));
 }
 
 Vec3 SEGSimulator::sampleBField(Vec3 worldPos) const {

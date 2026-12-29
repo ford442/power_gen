@@ -13,7 +13,7 @@ struct SEGLayoutRing {
   statorOuter: f32,
   rollerOffset: f32,
   solid: f32, // 1 = no layers: one magnet body in copper foil (Roschin–Godin)
-  _pad1: f32,
+  pole: f32,  // +1 = the stator ring is north up and its rollers south up; -1 the reverse
   _pad2: f32,
 }
 

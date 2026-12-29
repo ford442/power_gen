@@ -63,7 +63,9 @@ export function fieldParticleCount(tier: string | null | undefined): number {
  * How a volume refresh is spread over frames. 64³ fits one frame; 128³ is
  * eight times the work, so it is time-sliced in z-slabs over four frames.
  * Sources are snapshotted at the start of a sweep, so a slab never mixes
- * two source states. `minIntervalS` caps the refresh rate for benches whose
+ * two source states. A bench of many cylinders (the SEG's rollers) takes twice
+ * the frames: near one, its exact kernel costs many dipoles, and a slow GPU must
+ * not stall on one frame. `minIntervalS` caps the refresh rate for benches whose
  * sources move every frame (SEG rollers).
  */
 export interface FieldSweepPlan {
@@ -73,9 +75,12 @@ export interface FieldSweepPlan {
   minIntervalS: number;
 }
 
-export function fieldSweepPlan(n: number): FieldSweepPlan {
+/** From this many cylinder sources on, a sweep takes twice the frames. */
+const MANY_CYLINDERS = 32;
+
+export function fieldSweepPlan(n: number, cylinders = 0): FieldSweepPlan {
   const zBricks = Math.ceil(n / FIELD_BRICK);
-  const framesPerSweep = n > 64 ? 4 : 1;
+  const framesPerSweep = (n > 64 ? 4 : 1) * (cylinders >= MANY_CYLINDERS ? 2 : 1);
   return {
     zBricks,
     bricksPerFrame: Math.ceil(zBricks / framesPerSweep),

@@ -240,8 +240,14 @@ export interface VisualizerLike {
   segOmega?: number;
   /** SEG roller phase, rad (seg-kinematics.ts). */
   segPhase?: number;
+  /** Per ring, how far the rollers' spin has run from no-slip, rad. */
+  segSlipPhase?: readonly number[];
+  /** +1 = the SEG's ring poles alternate, −1 = all alike. */
+  segPolarity?: number;
   corona?: number;
   segLayout?: SegLayout | null;
+  /** Rewrite the layout uniforms when the ring poles turned over (+1 alternating, −1 the same way up). */
+  uploadSegLayoutUniforms?(polarity: number): void;
   prototypePreset?: string;
   rollerInstanceCullEnabled?: boolean;
   enhancedRollerBuffer?: MeshBuffers | null;
@@ -585,6 +591,9 @@ export interface DevicePlugin {
 
   /** Skip JS plant when WASM owns physics this frame. */
   wasmSkipsJsPhysics?: boolean;
+
+  /** Write this frame's plant state instead of stepping a JS plant (SEG: the operator owns it). */
+  mirrorPlant?: (state: DevicePhysicsState) => void;
 
   /** Sync instance fields after stepDevicePhysics (battery gauge, mesh hot-update, …). */
   syncAfterPhysics?: (instance: DeviceInstanceLike, ctx: DeviceUpdateContext) => void;

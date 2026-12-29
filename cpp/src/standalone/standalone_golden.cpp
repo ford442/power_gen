@@ -59,6 +59,12 @@ struct GoldenCase {
 // the thermal stack has opened a gap, the disc and sled have reached
 // terminal speed, and the VdG sphere has sparked at least once.
 static const GoldenCase GOLDEN_CASES[] = {
+    // The SEG rotor, spinning up at the default throttle: still accelerating
+    // after 1 s, so a plant with another time constant would not agree.
+    { SIM_MODE_SEG,          "seg",          "seg",          0.50f,  60, 1.f / 60.f, -1.f, -1.f, -1.f },
+    // …and slowly enough for the magnets to hold the rollers: friction, rolling
+    // loss and the contact force all take part.
+    { SIM_MODE_SEG,          "seg-held",     "seg",          0.015f, 60, 1.f / 60.f, -1.f, -1.f, -1.f },
     // 15 s at 4 A: the block is tens of kelvin below ambient and still falling.
     { SIM_MODE_PELTIER,      "peltier",      "peltier",      0.50f, 900, 1.f / 60.f, -1.f, -1.f, -1.f },
     { SIM_MODE_MHD,          "mhd",          "mhd",          0.90f, 120, 1.f / 60.f, -1.f, -1.f, -1.f },
@@ -198,6 +204,14 @@ int run_golden() {
                     static_cast<double>(g.kelvinCollect));
 
         switch (g.mode) {
+            case SIM_MODE_SEG: {
+                // The plant's own state: the telemetry keys are gauges over it.
+                const SegState& s = sim.segState();
+                bad |= golden_emit(g.id, "segOmega",    s.omega);
+                bad |= golden_emit(g.id, "corona",      s.corona);
+                bad |= golden_emit(g.id, "energyLevel", s.energyLevel);
+                break;
+            }
             case SIM_MODE_HERON: {
                 const float v = sim.getHeronVExit();
                 bad |= golden_emit(g.id, "heronHead",         sim.getHeronHead());

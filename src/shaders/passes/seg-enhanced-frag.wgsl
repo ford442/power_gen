@@ -96,13 +96,14 @@ struct Uniforms {
         return surf;
       }
 
-      // Stator ring. uv = (pole pairs around the ring, layer id), from the mesh.
-      // The N/S tint is ILLUSTRATIVE: no source gives a pattern to reproduce.
-      fn statorSurface(uv: vec2f, lab: bool) -> RollerSurface {
+      // Stator ring. uv = (the ring's pole, layer id), from the vertex stage;
+      // `up` = normal.y. The magnet layer is magnetised vertically, so its top
+      // face is one pole and its bottom face the other (assumed, ADR-0024).
+      fn statorSurface(uv: vec2f, up: f32, lab: bool) -> RollerSurface {
         let layerId = u32(round(uv.y));
         var surf = layerSurface(layerId, 0.0, lab);
         if (layerId == SEG_LAYER_MAGNET) {
-          let tint = select(vec3f(0.24, 0.36, 0.72), vec3f(0.76, 0.32, 0.22), fract(uv.x) < 0.5);
+          let tint = select(vec3f(0.24, 0.36, 0.72), vec3f(0.76, 0.32, 0.22), uv.x * up > 0.0);
           surf.color = mix(surf.color, tint, 0.42);
         }
         return surf;
@@ -117,7 +118,7 @@ struct Uniforms {
         }
       }
 
-      fn rollerCapShading(localPos: vec3f, energy: f32, lab: bool, poleTint: vec3f, solid: bool) -> RollerSurface {
+      fn rollerCapShading(localPos: vec3f, energy: f32, lab: bool, northUp: bool, solid: bool) -> RollerSurface {
         let radial = length(localPos.xz) / ROLLER_RADIUS;
         // A Roschin–Godin roller has no layers: one magnet body.
         let layerId = select(segLayerAt(radial), SEG_LAYER_MAGNET, solid);
@@ -127,11 +128,10 @@ struct Uniforms {
         let brushed = fbm(localPos * 4.5 + layerOffset);
         surf.color *= 0.90 + brushed * 0.12;
 
-        // N/S pole wedge markers on end faces (educational)
+        // Pole wedge on the end face: its colour is this face's pole, and it
+        // turns with the roller.
         let theta = atan2(localPos.z, localPos.x);
-        // poleTintColor (seg-roller-model.ts): north red >= 0.78, south <= 0.48,
-        // in both presets. (A warmth test called every roller north.)
-        let isNorth = poleTint.r > 0.6;
+        let isNorth = northUp == (localPos.y > 0.0);
         let markCenter = select(PI, 0.0, isNorth);
         let dAng = abs(atan2(sin(theta - markCenter), cos(theta - markCenter)));
         let wedge = smoothstep(0.42, 0.18, dAng) * smoothstep(SEG_LAYER_R1 * 0.9, SEG_LAYER_R3, radial);
@@ -144,7 +144,7 @@ struct Uniforms {
         return surf;
       }
 
-      fn rollerBarrelShading(localPos: vec3f, poleTint: vec3f, energy: f32, lab: bool,
+      fn rollerBarrelShading(localPos: vec3f, northUp: bool, energy: f32, lab: bool,
                              isMagnetStrip: bool) -> RollerSurface {
         let yRel = localPos.y + ROLLER_HEIGHT * 0.5;
         let segmentPitch = ROLLER_HEIGHT / ROLLER_SEGMENTS;
@@ -155,14 +155,14 @@ struct Uniforms {
                        yRel > ROLLER_GROOVE_WIDTH && yRel < ROLLER_HEIGHT - ROLLER_GROOVE_WIDTH;
 
         let theta = atan2(localPos.z, localPos.x);
-        let poleBand = cos(theta * 2.0);
         let northColor = select(vec3f(0.92, 0.58, 0.35), vec3f(0.78, 0.80, 0.82), lab);
         let southColor = select(vec3f(0.38, 0.45, 0.68), vec3f(0.48, 0.50, 0.54), lab);
-        var baseColor = mix(southColor, northColor, smoothstep(-0.15, 0.15, poleBand));
-        baseColor = mix(baseColor, poleTint, 0.55);
-        // Visible N/S stripe on barrel equator
-        let stripe = smoothstep(0.92, 0.98, abs(sin(theta * 4.0 + yRel * 0.4)));
-        baseColor = mix(baseColor, mix(northColor, southColor, step(0.0, poleBand)), stripe * 0.35);
+        // Magnetised along the axis: one pole at each end.
+        let above = smoothstep(-0.10, 0.10, localPos.y);
+        var baseColor = mix(southColor, northColor, select(1.0 - above, above, northUp));
+        // Two darker quarters and thin stripes: finish, not poles. They show the spin.
+        baseColor *= mix(0.80, 1.0, smoothstep(-0.15, 0.15, cos(theta * 2.0)));
+        baseColor *= 1.0 - 0.25 * smoothstep(0.92, 0.98, abs(sin(theta * 4.0 + yRel * 0.4)));
 
         var surf: RollerSurface;
         surf.color = baseColor;
@@ -236,7 +236,7 @@ struct Uniforms {
         var useAniso = false;
         var useBrush = false;
 
-        // A roller is shaded in its own mesh frame, so the pole bands, magnet
+        // A roller is shaded in its own mesh frame, so the finish, magnet
         // strips and cap wedges are marks that spin with it.
         let rollerPos = mix(localPos, input.rollerLocal.xyz, input.rollerLocal.w);
         let radial = length(rollerPos.xz);
@@ -246,8 +246,11 @@ struct Uniforms {
         let isMagnetStrip = renderMode == 0 && !isCap && !isShaft &&
                             radial > ROLLER_RADIUS * 1.003 && abs(input.normal.y) < 0.85;
 
+        // poleTintColor (seg-roller-model.ts): north red >= 0.78, south <= 0.48, in both presets.
+        let northUp = input.copperColor.r > 0.6;
+
         if (renderMode == 0 && isCap) {
-          let cap = rollerCapShading(rollerPos, energy, lab, input.copperColor, input.uv.y > 0.5);
+          let cap = rollerCapShading(rollerPos, energy, lab, northUp, input.uv.y > 0.5);
           baseColor = cap.color; metallic = cap.metallic; roughness = cap.roughness; emissive = cap.emissive;
         } else if (renderMode == 0 && isShaft) {
           baseColor = vec3f(0.68, 0.70, 0.73); metallic = 0.97; roughness = 0.14;
@@ -255,11 +258,11 @@ struct Uniforms {
           baseColor = vec3f(0.78, 0.80, 0.83); metallic = 0.96; roughness = 0.12;
           useBrush = true;
         } else if (renderMode == 0 && !isShaft) {
-          let barrel = rollerBarrelShading(rollerPos, input.copperColor, energy, lab, isMagnetStrip);
+          let barrel = rollerBarrelShading(rollerPos, northUp, energy, lab, isMagnetStrip);
           baseColor = barrel.color; emissive = barrel.emissive; metallic = barrel.metallic;
           roughness = barrel.roughness; isCopper = !isMagnetStrip; useAniso = true; useBrush = true;
         } else if (renderMode == 2) {
-          let ring = statorSurface(input.uv, lab);
+          let ring = statorSurface(input.uv, input.normal.y, lab);
           baseColor = ring.color; metallic = ring.metallic; roughness = ring.roughness;
           useBrush = ring.metallic > 0.5;
         } else if (renderMode == 1) {

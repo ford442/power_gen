@@ -35,7 +35,7 @@ struct Uniforms {
         statorOuter: f32,
         rollerOffset: f32,
         solid: f32, // 1 = no layers: one magnet body in copper foil (Roschin–Godin)
-        _pad1: f32,
+        pole: f32, // +1 = the stator ring is north up and its rollers south up; -1 the reverse
         _pad2: f32
       }
 
@@ -68,8 +68,8 @@ struct Uniforms {
         @builtin(position) position: vec4f,
         @location(0) worldPos: vec3f,
         @location(1) normal: vec3f,
-        // Stator rings: x counts pole pairs around the ring, y is the layer id
-        // (seg-stator-model.ts). Rollers: y is ring.solid.
+        // Stator rings: x is the ring's pole, y the layer id (seg-stator-model.ts).
+        // Rollers: y is ring.solid.
         @location(2) uv: vec2f,
         @location(3) copperColor: vec3f,
         @location(4) greenEmissive: f32,
@@ -120,7 +120,13 @@ struct Uniforms {
       // frame, core, bolts, wiring and the glTF CAD props (every bench's).
       @vertex
       fn main(input: VertexInput, @builtin(instance_index) instanceIdx: u32) -> VertexOutput {
-        return place(input, instances[instanceIdx], 1.0, 1.0, 0.0);
+        var output = place(input, instances[instanceIdx], 1.0, 1.0, 0.0);
+        if (i32(round(device.renderMode)) == 2) {
+          // Stator rings: the mesh says which ring, the layout which way up it is.
+          let ring = u32(round(input.uv.x));
+          output.uv.x = select(select(segLayout.ring2.pole, segLayout.ring1.pole, ring == 1u), segLayout.ring0.pole, ring == 0u);
+        }
+        return output;
       }
 
       // SEG rollers only (`segRoller` pipelines): one reference-size mesh,

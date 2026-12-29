@@ -103,6 +103,11 @@ slots are a separate `shaderMode` namespace — see docs/MODE_MATRIX.md.
   Layers, their materials and cap colours come only from `segLayers` in `physics/constants.json` (one source per value; the
   fractions are assumed) — the stator mesh carries the layer id in `uv.y`. The hover card (`seg-ring-panel.ts`) is a lazy chunk;
   its badges keep documented, assumed, computed and claimed apart (`seg-ring-layers` tests).
+  The rollers are held by a computed magnet force (ADR-0024): one set of magnet bodies (`physics/seg-magnetics.ts`)
+  feeds the force table (`generated/seg-forces.*`), the field sources and the pole tints; the plant is
+  `physics/seg-roller-plant.ts` ≡ `cpp/src/plant/seg_rotor.*`, readings `physics/seg-hold.ts`, panel and arrows
+  `seg-hold-panel.ts` (same lazy chunk). Changing the layer table or a preset needs `codegen:seg-forces` and a new
+  magpylib fixture. The polarity comes from the session (`segPolarity`), never from the WebGPU SEG instance, which keeps no plant state.
 - **Peltier** is a resolved 1-D thermoelectric cooler (28 nodes, `ros23`). **MHD** is one
   mean speed whose friction and braking are derived from the analytic Hartmann profile and the
   circuit (`physics/mhd-duct.ts`). Its parcels draw that profile; on WebGPU in focus a lattice-Boltzmann
@@ -157,6 +162,7 @@ npm run codegen:catalog  # physics/devices.json → TS/C++/WGSL/docs (+ generate
 npm run codegen:wasm-abi # cpp/abi.json → C ABI shim + src/wasm/sim-core/abi.generated.ts (no Embind, no glue)
 npm run test:integrators # rk4 / dopri5 / ros23 vs the reference, native + TS (docs/INTEGRATORS.md)
 npm run bench:wasm       # sim_core.wasm throughput + size through the real ABI (flag study, cpp/README.md)
+npm run codegen:seg-forces # magnet force on a roller per SEG layout preset → generated/seg-forces.{ts,h} (ADR-0024)
 npm run codegen:lab-config # config/lab-config.json → generated/lab-config.ts + docs/AGENTS.md matrix
 npm run check:lab-config # generated lab-config files are current (raw-access ban is now `lint`)
 npm run test:lab-config  # parser, precedence, #lab=v1 mapping, #lab2= round-trip

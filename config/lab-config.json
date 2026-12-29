@@ -205,6 +205,27 @@
       "doc": "SEG layout pack. The layout control rewrites this param."
     },
     {
+      "key": "segPolarity",
+      "type": "enum",
+      "values": ["alternating", "same"],
+      "default": "alternating",
+      "url": ["segPolarity"],
+      "share": true,
+      "live": true,
+      "group": "scene",
+      "doc": "Which way up the SEG's ring magnets are: each ring opposite to the next, or all alike; the rollers of a ring always oppose their own ring. It changes the magnetic hold in both plants (ADR-0024). The Magnetic hold panel rewrites this param."
+    },
+    {
+      "key": "segForces",
+      "type": "bool",
+      "default": false,
+      "url": ["segForces"],
+      "share": true,
+      "live": true,
+      "group": "scene",
+      "doc": "Force arrows on one SEG roller per ring: magnetic pull, centrifugal load and their difference. Model output, SEG in focus only (ADR-0024). The Magnetic hold panel rewrites this param."
+    },
+    {
       "key": "heronLayout",
       "type": "enum",
       "values": ["classic", "compact", "tower", "wide", "spiral"],

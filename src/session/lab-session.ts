@@ -48,7 +48,9 @@ import {
   type SessionDeviceMap
 } from './apply-wasm-plant';
 import { PlantWorkerHost, type PlantStats } from './plant-worker-host';
-import { advanceSegPhase } from '../seg-kinematics';
+import { SEG_DRIVE } from '../../generated/physics-constants';
+import { segCorona, segLayoutIndex, segPolaritySign } from '../physics/seg-roller-plant';
+import { advanceSegPhase, advanceSegSlipPhase } from '../seg-kinematics';
 import { coerceLabField, labConfig, persistLabConfig, setLabUrlParam } from '../config/lab-config';
 
 export type { SessionDevice, SessionDeviceMap } from './apply-wasm-plant';
@@ -163,6 +165,10 @@ export class LabSession {
   segOmega = 0;
   /** SEG roller phase, rad — plant state (`segOperator.physics.segPhase`), read by every SEG view. */
   get segPhase(): number { return segOperator.physics.segPhase || 0; }
+  /** Per ring, how far its rollers' spin has run from no-slip, rad. */
+  get segSlipPhase(): readonly number[] { return segOperator.physics.segSlipPhase; }
+  /** +1 = the ring poles alternate, −1 = all rings the same way up (`segRingPole`). */
+  get segPolarity(): number { return segOperator.segPolarity; }
   corona = 0;
   replayLocked = false;
 
@@ -227,6 +233,9 @@ export class LabSession {
    */
   private closedLoopHeldAt: number | null = null;
 
+  /** Force arrows on the SEG rollers (seg-hold-panel.ts draws them). */
+  segForces: boolean;
+
   constructor() {
     LabSession.active = this;
     this.hardwareBridge = new HardwareBridge({
@@ -237,6 +246,8 @@ export class LabSession {
     this.prototypePreset = parsePrototypePreset();
     this.anomalousEffectsEnabled = parseAnomalousEffects(this.prototypePreset);
     this.segLayoutPreset = parseSegLayoutPreset(undefined, this.prototypePreset);
+    segOperator.segPolarity = segPolaritySign(labConfig().segPolarity);
+    this.segForces = labConfig().segForces;
     this.heronLayoutPreset = parseHeronLayoutPreset();
     applyResolvedHeronLayout(this);
     publishHeronLayoutPreset(this.heronLayoutPreset);
@@ -284,6 +295,7 @@ export class LabSession {
     const simSteps = this.experimentClock?.beforeStep(frameSteps, replayLocked) ?? frameSteps;
     const useWasm = segWasm.enabled && !replayLocked && this.wasmPlantError === null;
     const drive = segOperator.getDrive();
+    segOperator.segLayoutIndex = segLayoutIndex(this.segLayoutPreset);
     const focus = this.plantFocus();
 
     // Charge then field coupling run *before* any plant steps, so the C++
@@ -338,6 +350,7 @@ export class LabSession {
     let simDt = 0;
     for (const subDt of simSteps) if (subDt > 0) simDt += subDt;
     segOperator.physics.segPhase = advanceSegPhase(segOperator.physics.segPhase, this.segOmega, simDt);
+    advanceSegSlipPhase(segOperator.physics.segSlipPhase, segOperator.physics, simDt);
     this.plantStats = {
       backend: fallbackReason === null ? 'worker' : 'in-loop',
       fallbackReason,
@@ -408,8 +421,8 @@ export class LabSession {
    * the step (the in-loop JS plant and the plant worker integrate from it)
    * and again after it (the display shows the rig). After a snapshot restore
    * the snapshot's ω holds until a sensor sample newer than the restore
-   * arrives (see holdClosedLoopForSnapshot). The C++ in-loop SEG plant keeps
-   * its own roller state; the after-step write is what it shows.
+   * arrives (see holdClosedLoopForSnapshot). The C++ SEG plant steps from the
+   * same `segOperator.physics`, so it follows the rig too.
    */
   private applyClosedLoop(): void {
     const hw = this.hardwareBridge;
@@ -419,9 +432,9 @@ export class LabSession {
     if (!held) this.closedLoopHeldAt = null;
     if (hw.twinMode !== TWIN_MODES.CLOSED || hw.isSensorStale || held) return;
     const rpm = this.twin.closedLoopRpm() ?? HardwareBridge.sanitizeRpm(hw.actualRpm);
-    const wNorm = Math.min(1, Math.abs(rpm) / 3000);
+    const wNorm = Math.min(1, Math.abs(rpm) / SEG_DRIVE.omegaRefRpm);
     this.segOmega = wNorm;
-    this.corona = Math.max(0, Math.min(1, (wNorm - 0.6) / 0.4));
+    this.corona = segCorona(wNorm);
     segOperator.physics.segOmega = wNorm;
     segOperator.physics.corona = this.corona;
   }

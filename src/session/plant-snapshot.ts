@@ -120,7 +120,8 @@ interface OperatorFields {
   magneticFieldStrength: number;
   loadResistance: number;
   totalEnergy: number;
-  physics: object;
+  segPolarity: number;
+  physics: { segPolarity: number };
   _efficiency: number;
   _displayRpm: number;
   _displayField: number;
@@ -156,6 +157,7 @@ export function restoreOperatorState(op: object, snap: OperatorSnapshot, statuse
   o._displayRpm = snap.displayRpm;
   o._displayField = snap.displayField;
   loadDeviceState('seg', o.physics, snap.physics);
+  o.segPolarity = o.physics.segPolarity;
 }
 
 function keyedFields(deviceId: string): readonly DeviceStateField[] {
@@ -462,6 +464,8 @@ export function parsePlantSnapshot(input: unknown): { snapshot: PlantSnapshot | 
     // The C++ vector of an older meaning cannot be loaded even if its layout
     // happened to match: the migrated keys are cross-loaded instead.
     const migrated = migratePlantState(devices, stateVersion, warnings);
+    // The operator carries the SEG plant a second time.
+    if (operator) migratePlantState({ seg: operator.physics }, stateVersion);
     if (wasm && migrated.includes(deviceIdForWasmMode(wasm.mode) ?? '')) wasm = undefined;
   }
   const snapshot: PlantSnapshot = {

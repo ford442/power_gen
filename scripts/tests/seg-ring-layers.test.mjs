@@ -15,10 +15,10 @@ import { ROOT, bundleTs } from '../test-harness.mjs';
 const m = await bundleTs({
   contents: [
     "export { computeSEGLayout, computeRollerPositionsXZ, packSEGLayoutUniforms } from './src/seg-layout.ts';",
-    "export { buildStatorRingsMesh, statorBands } from './src/seg-stator-model.ts';",
+    "export { buildStatorRingsMesh, statorBands, statorRingExtents } from './src/seg-stator-model.ts';",
     "export * as info from './src/seg-ring-materials.ts';",
     "export { ringCardHtml, ringListHtml } from './src/seg-ring-panel.ts';",
-    "export { ROLLER_LAYER_R } from './src/seg-roller-model.ts';",
+    "export { ROLLER_LAYER_R, poleTintColor } from './src/seg-roller-model.ts';",
     "export { SEG_ROLLER_LAYERS } from './src/ValidatedConstants.ts';",
     "export * as layers from './generated/seg-layers.ts';",
     "export { SEG_LAYER_SOURCES } from './generated/seg-layer-sources.ts';",
@@ -135,12 +135,26 @@ describe('the stator mesh', () => {
     const layout = m.computeSEGLayout('roschin', 1);
     assert.equal(m.info.ringMaterials(layout, layout.rings[0], 'rollers').layers.length, 2);
   });
-  it('one N/S pair per roller, closed around the ring', () => {
+  it('every vertex names its ring, whose pole the shaders look up', () => {
     const layout = m.computeSEGLayout('searl', 0.5);
     const { vertices: v } = m.buildStatorRingsMesh(layout);
-    let max = 0;
-    for (let k = 0; k < v.length; k += 8) max = Math.max(max, v[k + 6]);
-    assert.equal(max, 35, 'the full count, whatever the quality tier draws');
+    const extents = m.statorRingExtents(layout);
+    for (let k = 0; k < v.length; k += 8) {
+      const { inner, outer } = extents[v[k + 6]];
+      const r = Math.hypot(v[k], v[k + 2]);
+      assert.ok(r > inner - 1e-5 && r < outer + 1e-5, `r ${r} is not in ring ${v[k + 6]}`);
+    }
+  });
+  it('the layout uniforms carry the ring poles, and the rollers are tinted the other way up', () => {
+    const layout = m.computeSEGLayout('searl', 1);
+    const poles = (polarity) => [0, 1, 2].map((i) => m.packSEGLayoutUniforms(layout, undefined, polarity)[8 + i * 12 + 10]);
+    assert.deepEqual([poles(1), poles(-1)], [[1, -1, 1], [1, 1, 1]]);
+    for (const polarity of [1, -1]) {
+      for (const preset of ['showroom', 'lab']) {
+        const north = poles(polarity).map((_p, i) => m.poleTintColor(i, polarity, preset)[0] > 0.6);
+        assert.deepEqual(north, poles(polarity).map((p) => p < 0), `${polarity} ${preset}`);
+      }
+    }
   });
 });
 
@@ -232,7 +246,7 @@ describe('what the visitor is told', () => {
     assert.match(html, /3 mm <span class="seg-src-badge assumed">/);
     assert.match(html, /<tr class="on">[\s\S]*?Magnet/);
     assert.match(html, /not measurements of a prototype/);
-    assert.match(html, /illustrative/);
+    assert.match(html, /Red is a north pole/);
   });
   it('roschin: the gap is documented, the roller count is ours', () => {
     const html = m.ringCardHtml(layout('roschin'), { ringIndex: 0, part: 'stator', layer: 2 });
@@ -240,13 +254,14 @@ describe('what the visitor is told', () => {
     assert.match(html, /1 mm <span class="seg-src-badge spec">/);
     assert.doesNotMatch(html, /Dielectric|nylon/i);
   });
-  it('the list: sources, field lines from the rollers only, claims marked as claims', () => {
+  it('the list: sources, where the field lines come from, claims marked as claims', () => {
     const html = m.ringListHtml(layout('searl'));
     assert.match(html, /US 9,871,431 B2/);
     assert.match(html, /titanium/);
-    assert.match(html, /Field lines come from the rollers only/);
+    assert.match(html, /Field lines come from the magnet layers of the rings and the rollers/);
     assert.match(html, /Self-running[^<]*weight loss <span class="seg-src-badge claim">/);
-    assert.match(m.FIELD_SOURCE_CATALOG.seg.model, /^From the rollers only/);
+    assert.match(html, /each roller opposite to its ring/);
+    assert.match(m.FIELD_SOURCE_CATALOG.seg.model, /^The magnet layer of every stator ring and roller/);
   });
   it('the glossary keeps neodymium metal apart from NdFeB, and the stator and gap entries are right', () => {
     const { SEG_GLOSSARY: g, SEG_GLOSSARY_COMPACT, HIGHLIGHT_GLOSSARY } = m.glossary;

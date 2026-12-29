@@ -23,12 +23,6 @@ inline float lcg_rand() {
     return static_cast<float>(lcg_state >> 8) / static_cast<float>(1u << 24);
 }
 
-inline int rollerIndexToRing(int idx) {
-    if (idx < 12) return 0;
-    if (idx < 12 + 22) return 1;
-    return 2;
-}
-
 inline float hash1(float n) {
     float v = std::sin(n * 78.233f + 12.9898f) * 43758.5453f;
     return v - std::floor(v);

@@ -20,7 +20,7 @@ benches, and none could be tested against physics.
    unit), `bounds` (device-local AABB), a default `probe` point, a one-line
    `model`, an optional uniform `efield`, and `groups` of primitive sources —
    `dipole`, `segment` / `polyline`, `box`, `cylinder` — or a named builder
-   (`segRollers`, `halbachRing`, `toroidCore`, …) for layouts that follow the
+   (`segMagnets`, `halbachRing`, `toroidCore`, …) for layouts that follow the
    plant. Each group may scale by a `drive` (a telemetry key or state field).
    Nine benches: seg, maglev, pulse-coil, homopolar, halbach-viz, transformer,
    hall, lorentz-sled, jumping-ring. Codegen validates and emits TS + WGSL.
@@ -29,7 +29,9 @@ benches, and none could be tested against physics.
    line-for-line twins: magnetised sphere (dipole outside, uniform inside),
    finite-wire Biot–Savart with a wire core, uniformly magnetised cuboid by
    its surface-charge closed form, solenoid / axially magnetised cylinder by
-   Derby–Olbert with Bulirsch's `cel`. No far-field approximations; vacuum
+   Derby–Olbert with Bulirsch's `cel`, a coaxial bore included. No far-field
+   approximations but one: a cylinder given a `farM` is a multipole series
+   beyond it, within 0.5 % (the SEG's rollers, ADR-0024); vacuum
    only (an iron core enters as equivalent ampere-turns, and the row's
    `model` says so).
 3. **One volume, every consumer.** On WebGPU the focused bench's field is
@@ -51,7 +53,7 @@ benches, and none could be tested against physics.
    volume and the particles; overview never allocates it (frame-graph
    lifetime `field-volume`, released a few frames after the gate closes).
    A sweep starts only when the sources moved (rate-capped at 30 Hz for 64³,
-   15 Hz for 128³) and 128³ is time-sliced over four frames from one source
+   15 Hz for 128³) and 128³ is time-sliced over four frames (eight for the SEG) from one source
    snapshot. The pass has its own compute pass, so `?gpuTiming=1` reports it
    separately. Target: ≤ 2 ms GPU at 64³ on the medium tier.
 6. **WebGL2** gets the panel's probe readout and a CPU |B| slice (32² exact

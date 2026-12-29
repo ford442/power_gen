@@ -2,7 +2,7 @@ import { frameVibrationOffset } from '../../seg-frame-model';
 import { MATERIAL_COIL_FORMER, MATERIAL_LAB_BASE, MATERIAL_STRUCTURAL } from '../material-roles';
 import type { DeviceInstanceLike, DevicePlugin, SegLayout } from '../types';
 import { computeRollerPositionsXZ, computeSEGLayout, MAX_ROLLERS } from '../../seg-layout';
-import { displaySegPhase, packRingPhases, ringOrbitAngle } from '../../seg-kinematics';
+import { displaySegPhase, displaySegSlip, packRingPhases, ringOrbitAngle } from '../../seg-kinematics';
 import { computePickupCoilEnergies, computeSegCoilLayout, SEG_PICKUP_COIL_COUNT, type SegCoilLayout } from '../../seg-coil-layout';
 
 /**
@@ -44,14 +44,14 @@ export const segGetComputeSpeed: NonNullable<DevicePlugin['getComputeSpeed']> = 
   return baseSpeed * (0.15 + 0.85 * (instance.visualizer.segOmega ?? 0));
 };
 
-export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (instance, ctx) => {
+export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (instance) => {
   if (!instance.rollerInstances) return;
 
   const time = instance.visualizer.time;
   const speedMult = instance.speedMult || 1.0;
-  const { deltaTime } = ctx;
 
   const layout = segLayoutOf(instance);
+  instance.visualizer.uploadSegLayoutUniforms?.(instance.visualizer.segPolarity ?? 1);
   // One phase for the mesh, the plan view, the field sources and the pickup.
   const phase = displaySegPhase(instance.visualizer);
 
@@ -62,7 +62,7 @@ export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (i
     u[1] = presetVal;
     u[2] = Math.max(0, instance.visualizer.segOmega ?? 0);
     u[3] = 0;
-    packRingPhases(phase, layout, u, 4);
+    packRingPhases(phase, layout, u, 4, displaySegSlip(instance.visualizer));
     instance.device.queue.writeBuffer(instance.rollerComputeUniformBuffer, 0, u);
   }
   if (instance.fieldAdvectUniformBuffer && instance.geometry.fieldLineParticles) {
@@ -82,7 +82,7 @@ export const segUpdateDynamics: NonNullable<DevicePlugin['updateDynamics']> = (i
     const follow = 1.0 + Math.min(0.35, instance.energyLevel * 0.25 + segOmega * 0.15);
     instance.device.queue.writeBuffer(
       instance.fluxTracerUniformBuffer, 0,
-      fill(scratch.tracer, time, deltaTime, 0.016, lineOpacity, 0.055, follow, 0.0, 0.0)
+      fill(scratch.tracer, time, phase, 0.016, lineOpacity, 0.055, follow, 0.0, 0.0)
     );
   }
 

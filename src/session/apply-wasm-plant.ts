@@ -2,9 +2,10 @@
  * Shared WASM plant apply — one path for WebGPU, WebGL2 and the plant worker.
  * What is particular to a bench is its row in wasm-plant-hooks.ts.
  */
-import { segOperator } from '../seg-operator-state';
+import { segOperator, type SegPlantStepper } from '../seg-operator-state';
 import { segWasm } from '../wasm/seg-physics-bridge';
 import {
+  stepDevicePhysics,
   stepDevicePhysicsBatch,
   type DevicePhysicsState,
   type StepDevicePhysicsOpts
@@ -171,20 +172,14 @@ export function reportFocusRefused(focus: string, refused: boolean): void {
   if (refused) _refusedByWasm.add(focus);
 }
 
-function applyPlantToPhysics(
-  focus: string,
-  devices: SessionDeviceMap,
-  wr: WasmModePlant
-): void {
-  if (focus === 'seg' || focus === 'overview') {
-    const wNorm = Math.min(1, Math.abs(wr.meanOmega ?? wr.omega ?? 0) / 50);
-    segOperator.physics.segOmega = Math.max(segOperator.physics.segOmega * 0.2, wNorm);
-    segOperator.physics.corona = Math.max(0, Math.min(1, (wNorm - 0.6) / 0.4));
-    return;
-  }
-
-  applyModePlantToDevices(focus, devices, segWasm.getModePlant() as WasmModePlant | null);
-}
+/**
+ * The C++ SEG plant as the operator's stepper: it steps the operator's own
+ * state, so an E-stop, a rig's ω, a restored snapshot or a rewind reaches it
+ * on the next step. A binary without that entry leaves the step to the JS plant.
+ */
+export const stepSegInWasm: SegPlantStepper = (physics, dt, drive) => {
+  if (!segWasm.stepSeg(physics, dt, drive)) stepDevicePhysics(physics, dt, drive);
+};
 
 /**
  * Write a non-SEG C++ mode plant into the session devices. The in-loop path
@@ -238,7 +233,9 @@ export function syncWasmFocusKnobs(devices: SessionDeviceMap, focus: string): vo
 }
 
 /**
- * Operator substeps + optional C++ plant write-back into session devices.
+ * Operator substeps + the C++ plant. In SEG focus the C++ plant *is* the
+ * operator's plant; for any other bench the SEG steps in JS and the C++ focus
+ * plant is written back into its session device.
  */
 export function applyWasmPlant(opts: {
   devices: SessionDeviceMap;
@@ -247,12 +244,16 @@ export function applyWasmPlant(opts: {
   drive: number;
 }): void {
   const { devices, focus, simSteps, drive } = opts;
-  const loadT = 0.01 * (1 - drive * 0.5);
-  syncWasmFocusKnobs(devices, focus);
+  const segFocus = focus === 'seg' || focus === 'overview';
+  syncWasmFocusKnobs(devices, segFocus ? 'seg' : focus);
   for (const subDt of simSteps) {
     if (subDt <= 0) continue;
+    if (segFocus) {
+      segOperator.step(subDt, stepSegInWasm);
+      continue;
+    }
     segOperator.step(subDt);
-    const wr = segWasm.step(subDt, loadT, drive) as WasmModePlant;
-    applyPlantToPhysics(focus, devices, wr);
+    segWasm.step(subDt, 0, drive);
+    applyModePlantToDevices(focus, devices, segWasm.getModePlant() as WasmModePlant | null);
   }
 }

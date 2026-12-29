@@ -8,8 +8,10 @@
 
 const PI: f32 = 3.14159265359;
 
-fn poleTint(ringIdx: u32, localI: u32, lab: bool) -> vec3f {
-  let isNorth = ((localI + ringIdx) & 1u) == 0u;
+// Colour of the end that is up. Every roller of a ring is the same way up:
+// opposite to the ring it runs on, which is what holds it there.
+fn poleTint(ring: SEGLayoutRing, lab: bool) -> vec3f {
+  let isNorth = ring.pole < 0.0;
   if (lab) {
     return select(vec3f(0.48, 0.50, 0.54), vec3f(0.78, 0.80, 0.82), isNorth);
   }
@@ -56,9 +58,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let gearRatio = radius / max(ring.rollerRadius, 1e-4);
   let halfAngle = (baseAngle * gearRatio + uniforms.ringSpin[ringIdx]) / 2.0;
 
-  let isNorth = ((localI + ringIdx) & 1u) == 0u;
-  let baseEmit = select(0.0, 0.08, isNorth);
-  let emissive = min(baseEmit * max(1.0, uniforms.speedMult * 0.5) + uniforms.speedMult * 0.02
+  let emissive = min(0.04 * max(1.0, uniforms.speedMult * 0.5) + uniforms.speedMult * 0.02
     + uniforms.segOmega * 0.55, 1.0);
 
   var r: RollerInstance;
@@ -67,7 +67,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // Upright, spinning about its own axis the way it orbits (-Y: the orbit
   // angle runs x -> z). A tilted roller would sweep through the stator rings.
   r.rotation = vec4f(0.0, -sin(halfAngle), 0.0, cos(halfAngle));
-  r.copperColor = poleTint(ringIdx, localI, lab);
+  r.copperColor = poleTint(ring, lab);
   r.greenEmissive = emissive;
 
   rollers[idx] = r;

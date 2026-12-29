@@ -170,8 +170,8 @@ export function rowFromSnapshot(
 export interface RowFromWasmSegOpts {
   simTimeS: number;
   frameId?: number;
-  omega: number;
-  rpm?: number;
+  /** Normalised rotor speed (1 = 3000 rpm at the inner ring). */
+  segOmega: number;
   powerW?: number;
   energyDensityJm3?: number;
   drive?: number;
@@ -191,7 +191,7 @@ export interface RowFromWasmSegOpts {
 export function rowFromWasmSeg({
   simTimeS,
   frameId = 0,
-  omega,
+  segOmega,
   powerW,
   energyDensityJm3,
   drive = 0.5,
@@ -203,7 +203,6 @@ export function rowFromWasmSeg({
   status = 'operational',
   particleFlux = 0
 }: RowFromWasmSegOpts): TelemetryCsvRow {
-  const segOmega = Math.min(1, Math.max(0, omega / 50));
   const rotationSpeed = Math.min(120, segOmega * 100);
   const rpmInner = Math.round(rotationSpeed * 30);
   const voltage = rotationSpeed * fieldStrength * 2.5;

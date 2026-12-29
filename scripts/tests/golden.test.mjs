@@ -90,6 +90,7 @@ const PER_KEY_EPS = {
 const PLANTS = {
   // Kelvin is a core device: its JS plant is the shared stepDevicePhysics, not
   // a plugin, so the entry below wraps it under the same create/step names.
+  seg: { create: 'createSegPhysicsState', step: 'stepSegPhysics' },
   heron: { create: 'createHeronPhysicsState', step: 'stepHeronPhysics' },
   kelvin: { create: 'createKelvinPhysicsState', step: 'stepKelvinPhysics' },
   peltier: { create: 'createPeltierPhysicsState', step: 'stepPeltierPhysics' },
@@ -117,6 +118,8 @@ export { createLorentzSledPhysicsState, stepLorentzSledPhysics } from './src/dev
 export { createJumpingRingPhysicsState, stepJumpingRingPhysics } from './src/devices/quanta/jumping-ring.ts';
 export { DEVICE_CATALOG } from './generated/device-catalog.ts';
 import { createDevicePhysicsState, stepDevicePhysics } from './src/renderers/shared/device-physics.ts';
+export const createSegPhysicsState = () => createDevicePhysicsState('seg');
+export const stepSegPhysics = (state, dt, drive) => stepDevicePhysics(state, dt, drive);
 export const createKelvinPhysicsState = () => createDevicePhysicsState('kelvin');
 export const stepKelvinPhysics = (state, dt, drive) => stepDevicePhysics(state, dt, drive);
 export const createHeronPhysicsState = () => createDevicePhysicsState('heron');
@@ -193,6 +196,16 @@ function epsFor(deviceId, key) {
     abs: override?.abs ?? ABS_EPS,
     why: override?.why,
   };
+}
+
+/**
+ * What a case compares: the catalog telemetry keys, which are fields of
+ * `physicsState` — except SEG's, which are operator gauges computed from the
+ * plant's state, so the state itself is compared there.
+ */
+const SEG_KEYS = ['segOmega', 'corona', 'energyLevel'];
+function goldenKeys(entry) {
+  return entry.id === 'seg' ? SEG_KEYS : entry.telemetryKeys;
 }
 
 function agree(a, b, eps) {
@@ -296,7 +309,8 @@ for (const kase of cases.values()) {
       assert.ok(exportsOk, `${id}: JS fallback exports missing (${plant.create} / ${plant.step})`);
     });
 
-    for (const key of entry.telemetryKeys) {
+    const keys = goldenKeys(entry);
+    for (const key of keys) {
       it(`${key}: JS ≈ native`, { skip: exportsOk ? false : 'JS fallback exports missing' }, () => {
         const native = kase.values.get(key);
         assert.ok(native !== undefined, `${id}.${key}: catalog telemetry key has no native golden value`);
@@ -319,7 +333,7 @@ for (const kase of cases.values()) {
       // Keys the native side reports that the catalog does not list would drop
       // out of the diff unnoticed.
       for (const key of kase.values.keys()) {
-        assert.ok(entry.telemetryKeys.includes(key),
+        assert.ok(keys.includes(key),
           `${id}.${key}: native golden emits it, but it is not in the catalog telemetryKeys`);
       }
     });
