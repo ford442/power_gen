@@ -400,6 +400,8 @@ export function computeRollerRotation(angle: number, orbitRadius: number, roller
 
 export interface BuildAllRollerInstancesOptions {
   prototypePreset?: string;
+  /** Per ring, how far the spin has run from no-slip, rad (seg-kinematics.ts `displaySegSlip`). */
+  slip?: readonly number[];
 }
 
 /**
@@ -407,7 +409,7 @@ export interface BuildAllRollerInstancesOptions {
  * (WebGL2 draw / tests; the WebGPU twin is seg-roller-compute.wgsl).
  */
 export function buildAllRollerInstances(phase: number, layout: SegLayout, options: BuildAllRollerInstancesOptions = {}): Float32Array {
-  const { prototypePreset = 'showroom' } = options;
+  const { prototypePreset = 'showroom', slip } = options;
 
   const out = new Float32Array(layout.totalRollers * 12);
   let flat = 0;
@@ -425,7 +427,7 @@ export function buildAllRollerInstances(phase: number, layout: SegLayout, option
         packRollerInstance({
           position: [Math.cos(angle) * orbitR, 0, Math.sin(angle) * orbitR],
           ringIndex: ring.index,
-          rotation: spinQuaternion(rollerSpinAngle(ring, angle)),
+          rotation: spinQuaternion(rollerSpinAngle(ring, angle) + (slip?.[ring.index] ?? 0)),
           poleColor,
           emissive
         }),

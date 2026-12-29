@@ -52,7 +52,7 @@ import {
 } from '../session/plant-snapshot';
 import { loadPlantState, savePlantState } from '../wasm/plant-state-io';
 import type { SEGSimulatorInstance, SimCoreModule } from '../wasm/types';
-import type { SegPlantState } from '../physics/seg-roller-plant';
+import { segLayoutIndex, segPolaritySign, type SegPlantState } from '../physics/seg-roller-plant';
 import type { PlantView } from './readers';
 import { CircuitHost } from '../circuit/host';
 import { resolveCircuitConfig } from '../circuit/examples';
@@ -103,6 +103,8 @@ export class ExperimentBench implements PlantView {
     /** The module a `config.circuit` solver is built on (the loaded one in the browser). */
     circuitModule: SimCoreModule | null = null
   ) {
+    this.operator.segLayoutIndex = segLayoutIndex(typeof config.layout === 'string' ? config.layout : 'searl');
+    this.operator.segPolarity = segPolaritySign(config.segPolarity);
     const heronLayoutId = typeof config.heronLayout === 'string' ? config.heronLayout : undefined;
     for (const id of deviceIds) {
       if (id === 'seg') continue;

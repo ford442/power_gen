@@ -131,6 +131,8 @@ const METHOD_ARGS = {
   setMode: [0],
   setSegExcitation: [0.5],
   setSegLoadOhm: [100],
+  setSegLayout: [0],
+  setSegPolarity: [1],
   setDrive: [0.5],
   setKelvinSeedV: [100],
   setKelvinCollectionEfficiency: [0.5],

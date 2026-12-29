@@ -9,6 +9,16 @@ int SEGSimulator::plantStateSize(int mode) const {
 }
 
 int SEGSimulator::plantSave(int mode) {
+    static_assert(sizeof(_seg.outM) / sizeof(_seg.outM[0]) == 3,
+                  "physics/devices.json seg state: outM[] count must match the array length");
+    static_assert(sizeof(_seg.outMs) / sizeof(_seg.outMs[0]) == 3,
+                  "physics/devices.json seg state: outMs[] count must match the array length");
+    static_assert(sizeof(_seg.upM) / sizeof(_seg.upM[0]) == 3,
+                  "physics/devices.json seg state: upM[] count must match the array length");
+    static_assert(sizeof(_seg.upMs) / sizeof(_seg.upMs[0]) == 3,
+                  "physics/devices.json seg state: upMs[] count must match the array length");
+    static_assert(sizeof(_seg.spin) / sizeof(_seg.spin[0]) == 3,
+                  "physics/devices.json seg state: spin[] count must match the array length");
     static_assert(sizeof(_ringLoadTorques) / sizeof(_ringLoadTorques[0]) == 3,
                   "physics/devices.json seg state: @_ringLoadTorques[] count must match the array length");
     static_assert(sizeof(_peltier.nodesK) / sizeof(_peltier.nodesK[0]) == 28,
@@ -25,8 +35,15 @@ int SEGSimulator::plantSave(int mode) {
             s[4] = _seg.energyLevel;
             s[5] = _seg.excitation;
             s[6] = _seg.loadOhm;
-            s[7] = _seg.phase;
-            for (int i = 0; i < 3; ++i) s[8 + i] = _ringLoadTorques[i];
+            s[7] = _seg.layoutIndex;
+            s[8] = _seg.polarity;
+            for (int i = 0; i < 3; ++i) s[9 + i] = _seg.outM[i];
+            for (int i = 0; i < 3; ++i) s[12 + i] = _seg.outMs[i];
+            for (int i = 0; i < 3; ++i) s[15 + i] = _seg.upM[i];
+            for (int i = 0; i < 3; ++i) s[18 + i] = _seg.upMs[i];
+            for (int i = 0; i < 3; ++i) s[21 + i] = _seg.spin[i];
+            s[24] = _seg.phase;
+            for (int i = 0; i < 3; ++i) s[25 + i] = _ringLoadTorques[i];
             break;
         case SIM_MODE_HERON:
             s[2] = _heron.head;
@@ -168,8 +185,15 @@ bool SEGSimulator::plantLoad(int mode, int count, uint32_t layoutHash) {
             _seg.energyLevel = s[4];
             _seg.excitation = s[5];
             _seg.loadOhm = s[6];
-            _seg.phase = s[7];
-            for (int i = 0; i < 3; ++i) _ringLoadTorques[i] = s[8 + i];
+            _seg.layoutIndex = s[7];
+            _seg.polarity = s[8];
+            for (int i = 0; i < 3; ++i) _seg.outM[i] = s[9 + i];
+            for (int i = 0; i < 3; ++i) _seg.outMs[i] = s[12 + i];
+            for (int i = 0; i < 3; ++i) _seg.upM[i] = s[15 + i];
+            for (int i = 0; i < 3; ++i) _seg.upMs[i] = s[18 + i];
+            for (int i = 0; i < 3; ++i) _seg.spin[i] = s[21 + i];
+            _seg.phase = s[24];
+            for (int i = 0; i < 3; ++i) _ringLoadTorques[i] = s[25 + i];
             break;
         case SIM_MODE_HERON:
             _heron.head = s[2];

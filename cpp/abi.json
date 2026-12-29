@@ -368,6 +368,8 @@
         { "name": "getParticleFloatCount", "ret": "i32" },
         { "name": "setSegExcitation", "ret": "void", "args": [["excitation", "f32"]] },
         { "name": "setSegLoadOhm", "ret": "void", "args": [["ohm", "f32"]] },
+        { "name": "setSegLayout", "ret": "void", "args": [["index", "i32"]] },
+        { "name": "setSegPolarity", "ret": "void", "args": [["polarity", "i32"]] },
         { "name": "getSegStatePtr", "ret": "ptr" },
         { "name": "getSegStateFloatCount", "ret": "i32" },
         { "name": "getRollerStatePtr", "ret": "ptr" },

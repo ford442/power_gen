@@ -20,7 +20,7 @@ invent a plant by silently reclaiming pulse-coil's shader slot 7.
 
 | Device `id` | `shaderMode` (JS/WGSL) | `wasmMode` / `SimMode` | Telemetry keys (unit) | Fidelity |
 |---|---|---|---|---|
-| `seg` | 0 | 0 (`SIM_MODE_SEG`) | `rpm` (RPM), `omega` (rad/s), `corona` (%), `voltage` (V), `current` (A), `power` (W), `fieldSim` (T), `energyDensity` (J/m³) | One rotor drive / drag law, TS = C++ |
+| `seg` | 0 | 0 (`SIM_MODE_SEG`) | `rpm` (RPM), `omega` (rad/s), `corona` (%), `voltage` (V), `current` (A), `power` (W), `fieldSim` (T), `energyDensity` (J/m³) | Rotor drive law + computed magnet hold and grip per ring, TS = C++ |
 | `heron` | 1 | 1 (`SIM_MODE_HERON`) | `heronHead` (m), `heronHeadMax` (m), `heronVExit` (m/s), `heronFlowRateLmin` (L/min), `heronPressureKPa` (kPa), `heronJetIdealM` (m), `heronJetHeightM` (m) | WASM (Bernoulli + Darcy–Weisbach); jet and pool: MLS-MPM liquid on WebGPU |
 | `kelvin` | 2 | 2 (`SIM_MODE_KELVIN`) | `kelvinV` (V), `kelvinVoltageN` (%), `kelvinVbreak` (V), `kelvinE` (V/m), `kelvinSparkTimer` (s), `kelvinLandedShare` (%) | WASM (capacitive + spark); drops: SI, charged, in the rings' field (MLS-MPM on WebGPU, CPU on WebGL2) |
 | `solar` | 3 | 3 (`SIM_MODE_SOLAR`) | `batteryCharge` (%) | WASM (battery SOC) |
@@ -44,11 +44,11 @@ invent a plant by silently reclaiming pulse-coil's shader slot 7.
 Each device's `state` block lists what a plant snapshot saves (see
 [`SNAPSHOTS.md`](SNAPSHOTS.md)). The C++ vector is `[_time, _drive, …]`
 followed by the block's `cpp` fields; layout hash
-`0x78ea5167` (`PLANT_STATE_LAYOUT_HASH`).
+`0xa745ec40` (`PLANT_STATE_LAYOUT_HASH`).
 
 | Device `id` | TS keys | C++ `plantStateSize` | Keys shared with C++ |
 |---|---|---|---|
-| `seg` | 6 | 11 floats | 5 |
+| `seg` | 26 | 28 floats | 22 |
 | `heron` | 7 | 8 floats | 5 |
 | `kelvin` | 7 | 9 floats | 6 |
 | `solar` | 2 | 4 floats | 1 |

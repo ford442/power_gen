@@ -120,7 +120,8 @@ interface OperatorFields {
   magneticFieldStrength: number;
   loadResistance: number;
   totalEnergy: number;
-  physics: object;
+  segPolarity: number;
+  physics: { segPolarity: number };
   _efficiency: number;
   _displayRpm: number;
   _displayField: number;
@@ -156,6 +157,7 @@ export function restoreOperatorState(op: object, snap: OperatorSnapshot, statuse
   o._displayRpm = snap.displayRpm;
   o._displayField = snap.displayField;
   loadDeviceState('seg', o.physics, snap.physics);
+  o.segPolarity = o.physics.segPolarity;
 }
 
 function keyedFields(deviceId: string): readonly DeviceStateField[] {

@@ -25,7 +25,7 @@ import {
   computeRollerPositionsXZ,
   SEG_LAYOUT_PRESETS
 } from './seg-layout';
-import { displaySegPhase, ringOrbitAngle, rollerBaseAngle, rollerSpinAngle } from './seg-kinematics';
+import { displaySegPhase, displaySegSlip, ringOrbitAngle, rollerBaseAngle, rollerSpinAngle } from './seg-kinematics';
 import { explainerState } from './seg-explainer/explainer-state';
 import { onFrame } from './frame-clock';
 import type { SegLayout, SegLayoutRing } from './devices/types';
@@ -56,6 +56,8 @@ interface DiagramState {
   layout: SegLayout;
   /** SEG roller phase, rad (seg-kinematics.ts). */
   phase: number;
+  /** Per ring, how far the spin has run from no-slip, rad. */
+  slip: readonly number[];
   energy: number;
   speedMult: number;
   mode: string;
@@ -196,16 +198,17 @@ export class SEGDiagram2D {
     const layout: SegLayout = (v && v.segLayout) || this._fallbackLayout;
     // No visualizer yet: the rest position (phase 0), never a wall clock.
     const phase = displaySegPhase(v);
+    const slip = displaySegSlip(v);
     const seg = v && v.devices && v.devices.seg;
     const energy = seg && typeof seg.energyLevel === 'number' ? seg.energyLevel : 0;
     const speedMult = (v && v.simRateController && v.simRateController.speedMult) || 1;
     const mode = (v && v.currentView) || 'seg';
-    return { layout, phase, energy, speedMult, mode };
+    return { layout, phase, slip, energy, speedMult, mode };
   }
 
   draw(): void {
     const { ctx } = this;
-    const { layout, phase, energy, speedMult, mode } = this._readState();
+    const { layout, phase, slip, energy, speedMult, mode } = this._readState();
     const W = this.canvas.width, H = this.canvas.height;
     const dpr = this._dpr;
 
@@ -238,7 +241,7 @@ export class SEGDiagram2D {
 
     // Live rollers at the shared phase — the positions the GPU path draws.
     const positions = computeRollerPositionsXZ(phase, layout);
-    this._drawRollers(ctx, toX, toY, layout, positions, phase, px, dpr, energy);
+    this._drawRollers(ctx, toX, toY, layout, positions, phase, slip, px, dpr, energy);
 
     this._drawScaleBar(ctx, W, H, ws, px, dpr);
     this._drawHud(ctx, layout, energy, speedMult, mode, dpr);
@@ -341,7 +344,7 @@ export class SEGDiagram2D {
 
   private _drawRollers(
     ctx: CanvasRenderingContext2D, toX: (x: number) => number, toY: (z: number) => number,
-    layout: SegLayout, positions: Float32Array, phase: number, px: number, dpr: number, energy: number
+    layout: SegLayout, positions: Float32Array, phase: number, slip: readonly number[], px: number, dpr: number, energy: number
   ): void {
     let flat = 0;
     layout.rings.forEach((ring: SegLayoutRing, ri: number) => {
@@ -367,8 +370,8 @@ export class SEGDiagram2D {
 
         // Pole-band tick: a short diameter line whose orientation advances with
         // the roller's own spin, giving a readable sense of rotation.
-        // θ = orbit angle × R/r, the way it orbits: the 3D roller's quaternion.
-        const spin = rollerSpinAngle(ring, rollerBaseAngle(ring, i) + ringOrbitAngle(ring, phase));
+        // θ = orbit angle × R/r plus its slip: the 3D roller's quaternion.
+        const spin = rollerSpinAngle(ring, rollerBaseAngle(ring, i) + ringOrbitAngle(ring, phase)) + (slip[ring.index] ?? 0);
         ctx.beginPath();
         ctx.moveTo(x + Math.cos(spin) * rollerPx, y + Math.sin(spin) * rollerPx);
         ctx.lineTo(x - Math.cos(spin) * rollerPx, y - Math.sin(spin) * rollerPx);

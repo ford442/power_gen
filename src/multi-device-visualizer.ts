@@ -256,6 +256,7 @@ export class MultiDeviceVisualizer implements VisualizerLike {
   set segOmega(v: number) { this.session.segOmega = v; }
   /** SEG roller phase, rad (session plant state; seg-kinematics.ts). */
   get segPhase(): number { return this.session.segPhase; }
+  get segSlipPhase(): readonly number[] { return this.session.segSlipPhase; }
   get corona(): number { return this.session.corona; }
   set corona(v: number) { this.session.corona = v; }
   get prototypePreset(): PrototypePreset { return this.session.prototypePreset; }

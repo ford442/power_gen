@@ -85,31 +85,25 @@ void seg_particle_step(SimParticle& p, float omega, float corona, float dt) {
 // SEGSimulator — SEG-specific methods
 // ─────────────────────────────────────────────────────────────
 
-constexpr int   SEGSimulator::RING_COUNTS[3];
-constexpr float SEGSimulator::RING_RADII[3];
-
-void SEGSimulator::_initRollers() {
-    _numRollers = 0;
-    for (int ring = 0; ring < 3; ++ring) {
-        for (int i = 0; i < RING_COUNTS[ring]; ++i) {
-            SEGRollerState& r = _rollers[_numRollers++];
-            r.baseAngle = PhysicsConstants::TAU * static_cast<float>(i) / static_cast<float>(RING_COUNTS[ring]);
-            r.radius    = RING_RADII[ring];
-            r.height    = 0.f;
-        }
-    }
-    _placeRollers();
-}
-
-/// Roller angles and speeds follow the plant's one speed and drawn phase:
-/// rings share a tangential speed, so an orbit rate falls as 1/R.
+/// Roller angles and speeds follow the plant's one speed and drawn phase, in
+/// scene units: rings share a speed along the orbit, so a rate falls as 1/R.
+/// The angles are src/seg-kinematics.ts's.
 void SEGSimulator::_placeRollers() {
-    for (int i = 0; i < _numRollers; ++i) {
-        SEGRollerState& r = _rollers[i];
-        const float ratio = RING_RADII[0] / r.radius;
-        r.omega = getOmega() * ratio;
-        r.angle = std::remainder(r.baseAngle + 2.f * _seg.phase * ratio, PhysicsConstants::TAU);
-        if (r.angle < 0.f) r.angle += PhysicsConstants::TAU;
+    constexpr double TAU = 6.28318530717958647692;
+    constexpr double RING_STAGGER = 0.22;
+    const power_gen::SegForceLayout& layout = seg_layout(_seg);
+    _numRollers = 0;
+    for (int ring = 0; ring < layout.ringCount; ++ring) {
+        const power_gen::SegForceRing& row = layout.rings[ring];
+        const double ratio = layout.rings[0].orbitM / row.orbitM;
+        for (int i = 0; i < row.count && _numRollers < MAX_ROLLERS; ++i) {
+            SEGRollerState& r = _rollers[_numRollers++];
+            const double angle = std::fmod(TAU * i / row.count + RING_STAGGER * ring + 2.0 * _seg.phase * ratio, TAU);
+            r.angle  = static_cast<float>(angle < 0.0 ? angle + TAU : angle);
+            r.omega  = getOmega() * static_cast<float>(ratio);
+            r.radius = static_cast<float>((row.orbitM + _seg.outM[ring]) * layout.sceneUnitsPerM);
+            r.height = static_cast<float>(_seg.upM[ring] * layout.sceneUnitsPerM);
+        }
     }
     packRollerState();
 }
@@ -134,6 +128,16 @@ void SEGSimulator::setSegExcitation(float excitation) {
 
 void SEGSimulator::setSegLoadOhm(float ohm) {
     if (std::isfinite(ohm) && ohm > 0.f) _seg.loadOhm = ohm;
+}
+
+void SEGSimulator::setSegLayout(int index) {
+    if (index < 0 || index >= power_gen::SEG_FORCE_LAYOUT_COUNT) return;
+    _seg.layoutIndex = static_cast<float>(index);
+    _placeRollers();
+}
+
+void SEGSimulator::setSegPolarity(int polarity) {
+    _seg.polarity = polarity < 0 ? -1.f : 1.f;
 }
 
 uintptr_t SEGSimulator::getSegStatePtr() {

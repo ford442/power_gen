@@ -28,9 +28,8 @@ struct ParticleLayouts {
 };
 
 struct WasmSegDefaults {
-  static constexpr int RING_COUNTS[3]  = { 12, 22, 32 };
-  static constexpr float RING_RADII[3] = { 3.5f, 5.5f, 7.5f };
-  static constexpr int MAX_ROLLERS   = 66;
+  static constexpr float PARTICLE_RADII[3] = { 3.5f, 5.5f, 7.5f };
+  static constexpr int MAX_ROLLERS   = 72;
   static constexpr int MAX_PARTICLES = 50000;
 };
 
@@ -50,6 +49,16 @@ struct SegDriveConstants {
   static constexpr double CORONA_START = 0.6;
   static constexpr double CORONA_SPAN = 0.4;
   static constexpr double HEFT = 0.907073088482;
+};
+
+/// How the rollers are held to their rings (assumed; ADR-0024).
+struct SegHoldConstants {
+  static constexpr double GRIP_MU = 0.15;
+  static constexpr double ROLLING_C = 0.002;
+  static constexpr double BEARING_MU = 0.0015;
+  static constexpr double CAGE_CLEARANCE_GAPS = 0.5;
+  static constexpr double DAMPING_S = 0.02;
+  static constexpr double GRAVITY_MS2 = 9.80665;
 };
 
 struct KelvinConstants {

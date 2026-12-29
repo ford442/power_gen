@@ -240,6 +240,8 @@ export interface VisualizerLike {
   segOmega?: number;
   /** SEG roller phase, rad (seg-kinematics.ts). */
   segPhase?: number;
+  /** Per ring, how far the rollers' spin has run from no-slip, rad. */
+  segSlipPhase?: readonly number[];
   corona?: number;
   segLayout?: SegLayout | null;
   prototypePreset?: string;

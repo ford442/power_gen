@@ -63,7 +63,6 @@ struct SEGRollerState {
     float angle;     ///< drawn orbit angle, rad
     float radius;
     float height;
-    float baseAngle; ///< angle at phase 0, rad
 };
 
 // Packed roller export: 4 floats per roller for GPU instance upload
@@ -151,16 +150,7 @@ int chores_fft_db_scratch(int count, bool hann, float floorDb);
 // ─────────────────────────────────────────────────────────────
 class SEGSimulator {
 public:
-    static constexpr int RING_COUNTS[3]  = {
-        power_gen::WasmSegDefaults::RING_COUNTS[0],
-        power_gen::WasmSegDefaults::RING_COUNTS[1],
-        power_gen::WasmSegDefaults::RING_COUNTS[2]
-    };
-    static constexpr float RING_RADII[3] = {
-        power_gen::WasmSegDefaults::RING_RADII[0],
-        power_gen::WasmSegDefaults::RING_RADII[1],
-        power_gen::WasmSegDefaults::RING_RADII[2]
-    };
+    static constexpr const float (&PARTICLE_RADII)[3] = power_gen::WasmSegDefaults::PARTICLE_RADII;
     static constexpr int   MAX_ROLLERS   = power_gen::WasmSegDefaults::MAX_ROLLERS;
     static constexpr int   MAX_PARTICLES = power_gen::WasmSegDefaults::MAX_PARTICLES;
 
@@ -321,6 +311,10 @@ public:
     void setSegExcitation(float excitation);
     /// Pickup load resistor, ohm (> 0).
     void setSegLoadOhm(float ohm);
+    /// Which preset's rollers and magnets (row of SEG_FORCE_LAYOUTS), and the
+    /// ring poles: +1 alternating, -1 all the same way up.
+    void setSegLayout(int index);
+    void setSegPolarity(int polarity);
     /// Byte offset of the live SegState and its float count: the app writes its
     /// own SEG state there before a step and reads the result back.
     uintptr_t getSegStatePtr();
@@ -440,7 +434,6 @@ private:
         float segEfficiencyPct,
         const float* energyLevels, int levelCount,
         const float* enabledFlags, int flagCount);
-    void _initRollers();
     void _stepHeron(float dt);
     void _stepKelvin(float dt);
     void _stepSolar(float dt);
@@ -453,6 +446,7 @@ private:
     void _stepHall(float dt);
     void _stepLorentz(float dt);
     void _stepThomson(float dt);
+    /// Fill the roller export from `_seg`: the active layout's rollers.
     void _placeRollers();
     void _stepSeg(float dt);
 };

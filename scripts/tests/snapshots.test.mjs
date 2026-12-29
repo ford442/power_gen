@@ -134,7 +134,7 @@ const KNOBS = {
   'pulse-coil': { pulseCoilChargeSetpointV: 180 },
   'halbach-viz': { halbachSegmentSetpoint: 12, halbachLayout: 'linear' },
   'drop-tube': { dropTubeSigmaSetpointMSm: 21 },
-  seg: { magneticFieldStrength: 0.8, segLoadOhm: 40 },
+  seg: { magneticFieldStrength: 0.8, segLoadOhm: 40, segLayoutIndex: 1, segPolarity: -1 },
 };
 
 const sameBits = (a, b) => Object.is(a, b);
@@ -241,7 +241,7 @@ const bitsEqual = (x, y) =>
 
 function wasmKnobs(sim, id) {
   sim.setDrive(DRIVE);
-  if (id === 'seg') { sim.setRingLoadTorques(0.004, 0.009, 0.013); sim.setSegExcitation(0.8); sim.setSegLoadOhm(40); }
+  if (id === 'seg') { sim.setRingLoadTorques(0.004, 0.009, 0.013); sim.setSegExcitation(0.8); sim.setSegLoadOhm(40); sim.setSegLayout(1); sim.setSegPolarity(-1); }
   if (id === 'kelvin') { sim.setKelvinSeedV(9000); sim.setKelvinCollectionEfficiency(0.6); }
   if (id === 'transformer') sim.setTransformerLeakage(true);
   if (id === 'hall') { sim.setHallCarrierMetal(true); sim.setHallFieldCoupledT(0.27); }
@@ -351,7 +351,7 @@ describe('cross-load JS → C++ over the native golden schedules', () => {
         }
         const cpp = js.keysFromCppState(kase.device, save(sim, layout.wasmMode));
         // SEG's telemetry keys are gauges over its state: compare the state.
-        const compared = kase.device === 'seg' ? Object.keys(cpp) : entry.telemetryKeys;
+        const compared = kase.device === 'seg' ? Object.keys(cpp).filter((k) => k in state) : entry.telemetryKeys;
         for (const key of compared) {
           if (!(key in cpp)) continue;
           const mine = state[key];

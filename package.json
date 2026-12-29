@@ -19,6 +19,8 @@
     "lint": "node tools/lint/node_modules/eslint/bin/eslint.js",
     "codegen:constants": "node scripts/codegen-physics-constants.mjs",
     "check:constants": "node scripts/codegen-physics-constants.mjs --check",
+    "codegen:seg-forces": "node scripts/codegen-seg-forces.mjs",
+    "check:seg-forces": "node scripts/codegen-seg-forces.mjs --check",
     "codegen:catalog": "node scripts/codegen-device-catalog.mjs",
     "check:catalog": "node scripts/codegen-device-catalog.mjs --check",
     "codegen:lab-config": "node scripts/codegen-lab-config.mjs",

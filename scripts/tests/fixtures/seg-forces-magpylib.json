@@ -1,0 +1,769 @@
+{
+ "generator": "magpylib 6.3.0, getFT, 6000 cells per roller",
+ "geometry": {
+  "searl": [
+   {
+    "count": 10,
+    "orbitRadiusM": 0.5244725253174493,
+    "rollerRadiusM": 0.16057092340583667,
+    "stator": {
+     "innerM": 0.25966883299403853,
+     "outerM": 0.3060671854145933,
+     "heightM": 0.20790160191161255,
+     "remanenceT": 1.48
+    },
+    "roller": {
+     "innerM": 0.08349688017103507,
+     "outerM": 0.11882248332031914,
+     "heightM": 0.3693131238334243,
+     "remanenceT": 1.48
+    },
+    "rollerMassKg": 209.29549605895008,
+    "spinInertiaRatio": 0.5808163550684555,
+    "gapM": 0.003,
+    "statorSolid": [
+     0.15,
+     0.3609016019116126
+    ]
+   },
+   {
+    "count": 25,
+    "orbitRadiusM": 1.0260422426840625,
+    "rollerRadiusM": 0.12709719204916417,
+    "stator": {
+     "innerM": 0.7961522817173244,
+     "outerM": 0.8418906341378791,
+     "heightM": 0.20790160191161255,
+     "remanenceT": 1.48
+    },
+    "roller": {
+     "innerM": 0.06609053986556537,
+     "outerM": 0.09405192211638148,
+     "heightM": 0.29232354171307756,
+     "remanenceT": 1.48
+    },
+    "rollerMassKg": 103.79275396255514,
+    "spinInertiaRatio": 0.5808163550684555,
+    "gapM": 0.003,
+    "statorSolid": [
+     0.6880434487232859,
+     0.8959450506348984
+    ]
+   },
+   {
+    "count": 35,
+    "orbitRadiusM": 1.4999999999999885,
+    "rollerRadiusM": 0.1329589633551492,
+    "stator": {
+     "innerM": 1.2642482677272653,
+     "outerM": 1.30998662014782,
+     "heightM": 0.20790160191161255,
+     "remanenceT": 1.48
+    },
+    "roller": {
+     "innerM": 0.06913866094467759,
+     "outerM": 0.09838963288281041,
+     "heightM": 0.3058056157168431,
+     "remanenceT": 1.48
+    },
+    "rollerMassKg": 118.82615080762714,
+    "spinInertiaRatio": 0.5808163550684555,
+    "gapM": 0.003,
+    "statorSolid": [
+     1.1561394347332266,
+     1.3640410366448394
+    ]
+   }
+  ],
+  "roschin": [
+   {
+    "count": 12,
+    "orbitRadiusM": 0.500000000000001,
+    "rollerRadiusM": 0.12890952255126062,
+    "stator": {
+     "innerM": 0.1,
+     "outerM": 0.36929047744874033,
+     "heightM": 0.2690904774487404,
+     "remanenceT": 1
+    },
+    "roller": {
+     "innerM": 0,
+     "outerM": 0.12810952255126062,
+     "heightM": 0.2964919018678994,
+     "remanenceT": 1
+    },
+    "rollerMassKg": 117.89810881005029,
+    "spinInertiaRatio": 0.5010909702323896,
+    "gapM": 0.001,
+    "statorSolid": [
+     0.1,
+     0.37009047744874035
+    ]
+   }
+  ],
+  "legacy": [
+   {
+    "count": 8,
+    "orbitRadiusM": 1.6574486936587771,
+    "rollerRadiusM": 0.609278155058375,
+    "stator": {
+     "innerM": 0.9030486800722091,
+     "outerM": 0.9466461985642975,
+     "heightM": 0.14817053860040202,
+     "remanenceT": 1.48
+    },
+    "roller": {
+     "innerM": 0.31682464063035504,
+     "outerM": 0.4508658347431975,
+     "heightM": 4.264947085408625,
+     "remanenceT": 1.48
+    },
+    "rollerMassKg": 34799.75559161544,
+    "spinInertiaRatio": 0.5808163550684556,
+    "gapM": 0.05,
+    "statorSolid": [
+     0.8,
+     0.9981705386004021
+    ]
+   },
+   {
+    "count": 12,
+    "orbitRadiusM": 3.359365038814251,
+    "rollerRadiusM": 0.8444676514966969,
+    "stator": {
+     "innerM": 2.393775528789361,
+     "outerM": 2.4263730472814493,
+     "heightM": 0.14817053860040202,
+     "remanenceT": 1.48
+    },
+    "roller": {
+     "innerM": 0.4391231787782824,
+     "outerM": 0.6249060621075557,
+     "heightM": 5.911273560476879,
+     "remanenceT": 1.48
+    },
+    "rollerMassKg": 92657.04077010737,
+    "spinInertiaRatio": 0.5808163550684554,
+    "gapM": 0.05,
+    "statorSolid": [
+     2.3167268487171517,
+     2.464897387317554
+    ]
+   },
+   {
+    "count": 16,
+    "orbitRadiusM": 5.500000000000068,
+    "rollerRadiusM": 1.0479967710887188,
+    "stator": {
+     "innerM": 4.330881370383157,
+     "outerM": 4.363478888875245,
+     "heightM": 0.14817053860040202,
+     "remanenceT": 1.48
+    },
+    "roller": {
+     "innerM": 0.5449583209661338,
+     "outerM": 0.7755176106056519,
+     "heightM": 7.335977397621032,
+     "remanenceT": 1.48
+    },
+    "rollerMassKg": 177096.1849582535,
+    "spinInertiaRatio": 0.5808163550684556,
+    "gapM": 0.05,
+    "statorSolid": [
+     4.253832690310948,
+     4.40200322891135
+    ]
+   }
+  ]
+ },
+ "cases": [
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    1199.556,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0.002,
+   "upM": 0,
+   "forceN": [
+    1181.788,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0.007,
+   "upM": 0,
+   "forceN": [
+    1138.472,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0.003,
+   "forceN": [
+    1199.368,
+    -19.98
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 0,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    17403.802,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -934.563,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 0,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -19078.947,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -91.983,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 0,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -1752.421,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    32.974,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 1,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    487.529,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    1069.063,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0.002,
+   "upM": 0,
+   "forceN": [
+    1049.708,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0.007,
+   "upM": 0,
+   "forceN": [
+    1003.097,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0.003,
+   "forceN": [
+    1068.639,
+    -26.215
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 1,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    16358.535,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -720.54,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 1,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -17144.438,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    7.37,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 0,
+   "roller": 2,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    108.87,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    60.969,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 1,
+   "roller": 2,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    930.924,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    1125.219,
+    -0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0.002,
+   "upM": 0,
+   "forceN": [
+    1106.084,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0.007,
+   "upM": 0,
+   "forceN": [
+    1059.837,
+    0.0
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0.003,
+   "forceN": [
+    1124.83,
+    -26.727
+   ]
+  },
+  {
+   "layout": "searl",
+   "ring": 2,
+   "roller": 2,
+   "solid": true,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    17016.635,
+    -0.0
+   ]
+  },
+  {
+   "layout": "roschin",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    9520.681,
+    0.0
+   ]
+  },
+  {
+   "layout": "roschin",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0.0006666666666666666,
+   "upM": 0,
+   "forceN": [
+    9450.801,
+    0.0
+   ]
+  },
+  {
+   "layout": "roschin",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0.0023333333333333335,
+   "upM": 0,
+   "forceN": [
+    9279.053,
+    0.0
+   ]
+  },
+  {
+   "layout": "roschin",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0.001,
+   "forceN": [
+    9520.037,
+    -86.286
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    186.294,
+    -0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0.03333333333333333,
+   "upM": 0,
+   "forceN": [
+    185.631,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0.11666666666666668,
+   "upM": 0,
+   "forceN": [
+    183.275,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 0,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0.05,
+   "forceN": [
+    186.583,
+    4.751
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 1,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    0.758,
+    -0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 2,
+   "roller": 0,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -53.78,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 0,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    105.545,
+    -0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    149.71,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0.03333333333333333,
+   "upM": 0,
+   "forceN": [
+    149.911,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0.11666666666666668,
+   "upM": 0,
+   "forceN": [
+    150.068,
+    -0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 1,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0.05,
+   "forceN": [
+    149.814,
+    2.588
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 2,
+   "roller": 1,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    -23.116,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 0,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    49.117,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 1,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    101.707,
+    -0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0,
+   "forceN": [
+    140.395,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0.03333333333333333,
+   "upM": 0,
+   "forceN": [
+    141.023,
+    -0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0.11666666666666668,
+   "upM": 0,
+   "forceN": [
+    142.336,
+    0.0
+   ]
+  },
+  {
+   "layout": "legacy",
+   "ring": 2,
+   "roller": 2,
+   "solid": false,
+   "outwardM": 0,
+   "upM": 0.05,
+   "forceN": [
+    140.463,
+    2.262
+   ]
+  }
+ ]
+}

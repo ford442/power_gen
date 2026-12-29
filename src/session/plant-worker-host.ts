@@ -271,6 +271,7 @@ export class PlantWorkerHost {
         targetDrive: segOperator.targetDrive,
         magneticFieldStrength: segOperator.magneticFieldStrength,
         loadResistance: segOperator.loadResistance,
+        segPolarity: segOperator.segPolarity,
         physics: segOperator.physics
       },
       knobs: collectKnobs(frame.devices, frame.focus)
@@ -292,11 +293,10 @@ export class PlantWorkerHost {
     }
 
     segOperator.status = res.status;
-    // The roller phase is integrated on this thread (LabSession.stepPlants);
-    // the worker's copy is the one this batch was posted with.
-    const segPhase = segOperator.physics.segPhase;
-    Object.assign(segOperator.physics, res.physics);
-    segOperator.physics.segPhase = segPhase;
+    // The roller phases are integrated on this thread (LabSession.stepPlants);
+    // the worker's copies are the ones this batch was posted with.
+    const { segPhase, segSlipPhase } = segOperator.physics;
+    Object.assign(segOperator.physics, res.physics, { segPhase, segSlipPhase });
 
     // A core plant's ownership is this verdict, not `_wasmPlantActive`.
     reportFocusRefused(rec.focus, res.focusRefused);

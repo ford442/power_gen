@@ -13,7 +13,7 @@
 using namespace plant_common;
 
 SEGSimulator::SEGSimulator() {
-    _initRollers();
+    _placeRollers();
     lcg_state = static_cast<uint32_t>(std::time(nullptr));
     // Kelvin breakdown: E_BREAKDOWN ~ 3e6 V/m * 0.02 m gap
     _kelvin.vBreak = 3.0e6f * 0.02f;

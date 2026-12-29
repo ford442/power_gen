@@ -20,7 +20,7 @@ void SEGSimulator::seedParticles(int count) {
         p.phase = rnd(idx, 3.f);
         if (_mode == SIM_MODE_SEG) {
             int ring = i % 3;
-            float R = RING_RADII[ring];
+            float R = PARTICLE_RADII[ring];
             float a = rnd(idx, 1.f) * PhysicsConstants::TAU;
             float vT = _seg.omega * R * 1.2f;
             p.x = std::cos(a) * R; p.y = (rnd(idx, 2.f) - 0.5f) * 1.6f; p.z = std::sin(a) * R;
@@ -71,7 +71,7 @@ void SEGSimulator::stepParticles(float dt) {
                     if (rXZ < 1.f || rXZ > 11.f || std::abs(p.y) > 5.f) {
                         uint32_t idx = static_cast<uint32_t>(i);
                         int ring = i % 3;
-                        float R = RING_RADII[ring];
+                        float R = PARTICLE_RADII[ring];
                         float a = rnd(idx, _time + 1.f) * PhysicsConstants::TAU;
                         float vT = omega * R * 1.2f;
                         p.x = std::cos(a) * R; p.y = (rnd(idx, _time + 2.f) - 0.5f) * 1.6f; p.z = std::sin(a) * R;

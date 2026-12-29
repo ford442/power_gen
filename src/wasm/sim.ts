@@ -4,7 +4,7 @@
 
 import { loadSimCore, getSimCore } from './index';
 import type { SEGSimulatorInstance, SimCoreModule, Vec3, SimParticle } from './types';
-import { SEG_STATE_FLOATS, readSegState, stepSegPlant, writeSegState, type SegPlantState } from '../physics/seg-roller-plant';
+import { SEG_STATE_FLOATS, createSegPlantState, readSegState, stepSegPlant, writeSegState, type SegPlantState } from '../physics/seg-roller-plant';
 import { WASM_MODE_BY_ID, WASM_DEVICE_IDS } from '../../generated/device-catalog';
 
 export interface SEGNetworkSummary {
@@ -199,9 +199,7 @@ export class SEGSim {
    */
   async benchmarkJsVsWasm(steps = 2000): Promise<JsVsWasmBenchmark> {
     const dt = 1 / 60;
-    const js: SegPlantState = {
-      segOmega: 0, segPhase: 0, corona: 0, energyLevel: 0, magneticFieldStrength: 0.5, segLoadOhm: 100
-    };
+    const js = createSegPlantState();
     const tJs0 = performance.now();
     for (let i = 0; i < steps; i++) stepSegPlant(js, dt, 0.5);
     const jsMs = performance.now() - tJs0;

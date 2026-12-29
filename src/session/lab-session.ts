@@ -49,8 +49,8 @@ import {
 } from './apply-wasm-plant';
 import { PlantWorkerHost, type PlantStats } from './plant-worker-host';
 import { SEG_DRIVE } from '../../generated/physics-constants';
-import { segCorona } from '../physics/seg-roller-plant';
-import { advanceSegPhase } from '../seg-kinematics';
+import { segCorona, segLayoutIndex, segPolaritySign } from '../physics/seg-roller-plant';
+import { advanceSegPhase, advanceSegSlipPhase } from '../seg-kinematics';
 import { coerceLabField, labConfig, persistLabConfig, setLabUrlParam } from '../config/lab-config';
 
 export type { SessionDevice, SessionDeviceMap } from './apply-wasm-plant';
@@ -165,6 +165,8 @@ export class LabSession {
   segOmega = 0;
   /** SEG roller phase, rad — plant state (`segOperator.physics.segPhase`), read by every SEG view. */
   get segPhase(): number { return segOperator.physics.segPhase || 0; }
+  /** Per ring, how far its rollers' spin has run from no-slip, rad. */
+  get segSlipPhase(): readonly number[] { return segOperator.physics.segSlipPhase; }
   corona = 0;
   replayLocked = false;
 
@@ -229,6 +231,9 @@ export class LabSession {
    */
   private closedLoopHeldAt: number | null = null;
 
+  /** Force arrows on the SEG rollers (seg-hold-panel.ts draws them). */
+  segForces: boolean;
+
   constructor() {
     LabSession.active = this;
     this.hardwareBridge = new HardwareBridge({
@@ -239,6 +244,8 @@ export class LabSession {
     this.prototypePreset = parsePrototypePreset();
     this.anomalousEffectsEnabled = parseAnomalousEffects(this.prototypePreset);
     this.segLayoutPreset = parseSegLayoutPreset(undefined, this.prototypePreset);
+    segOperator.segPolarity = segPolaritySign(labConfig().segPolarity);
+    this.segForces = labConfig().segForces;
     this.heronLayoutPreset = parseHeronLayoutPreset();
     applyResolvedHeronLayout(this);
     publishHeronLayoutPreset(this.heronLayoutPreset);
@@ -286,6 +293,7 @@ export class LabSession {
     const simSteps = this.experimentClock?.beforeStep(frameSteps, replayLocked) ?? frameSteps;
     const useWasm = segWasm.enabled && !replayLocked && this.wasmPlantError === null;
     const drive = segOperator.getDrive();
+    segOperator.segLayoutIndex = segLayoutIndex(this.segLayoutPreset);
     const focus = this.plantFocus();
 
     // Charge then field coupling run *before* any plant steps, so the C++
@@ -340,6 +348,7 @@ export class LabSession {
     let simDt = 0;
     for (const subDt of simSteps) if (subDt > 0) simDt += subDt;
     segOperator.physics.segPhase = advanceSegPhase(segOperator.physics.segPhase, this.segOmega, simDt);
+    advanceSegSlipPhase(segOperator.physics.segSlipPhase, segOperator.physics, simDt);
     this.plantStats = {
       backend: fallbackReason === null ? 'worker' : 'in-loop',
       fallbackReason,

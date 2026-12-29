@@ -31,6 +31,8 @@ void move_knobs(SEGSimulator& sim, int mode) {
         sim.setRingLoadTorques(0.004f, 0.009f, 0.013f);
         sim.setSegExcitation(0.8f);
         sim.setSegLoadOhm(40.f);
+        sim.setSegLayout(1);
+        sim.setSegPolarity(-1);
     }
     if (mode == SIM_MODE_KELVIN) {
         sim.setKelvinSeedV(9000.f);

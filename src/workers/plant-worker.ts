@@ -68,6 +68,7 @@ function adoptOperator(msg: PlantWorkerStep): void {
   segOperator.targetDrive = op.targetDrive;
   segOperator.magneticFieldStrength = op.magneticFieldStrength;
   segOperator.loadResistance = op.loadResistance;
+  segOperator.segPolarity = op.segPolarity;
   segOperator.physics = op.physics;
 }
 

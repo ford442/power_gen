@@ -90,9 +90,8 @@ export const PARTICLE_LAYOUTS = {
 } as const;
 
 export const WASM_SEG_DEFAULTS = {
-  ringCounts: [12, 22, 32] as const,
-  ringRadiiScene: [3.5, 5.5, 7.5] as const,
-  maxRollers: 66,
+  particleRadiiScene: [3.5, 5.5, 7.5] as const,
+  maxRollers: 72,
   maxParticles: 50000,
 } as const;
 
@@ -112,6 +111,16 @@ export const SEG_DRIVE = {
   coronaStart: 0.6,
   coronaSpan: 0.4,
   heft: 0.907073088482,
+} as const;
+
+/** How the rollers are held to their rings (assumed; ADR-0024). */
+export const SEG_HOLD = {
+  gripMu: 0.15,
+  rollingC: 0.002,
+  bearingMu: 0.0015,
+  cageClearanceGaps: 0.5,
+  dampingS: 0.02,
+  gravityMs2: 9.80665,
 } as const;
 
 /** Simulated nameplate watts — order-of-magnitude lab bus estimates, not metrology. */

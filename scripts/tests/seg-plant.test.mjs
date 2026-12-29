@@ -1,10 +1,11 @@
 /**
- * One SEG rotor plant, in C++ and TypeScript (#306).
+ * One SEG rotor plant, in C++ and TypeScript (#306, #305, ADR-0024).
  *
- * The drive / drag law lives twice — src/physics/seg-roller-plant.ts and
+ * It lives twice — src/physics/seg-roller-plant.ts and
  * cpp/src/plant/seg_rotor.cpp — and `test:golden` compares the native build
- * after one second. Here: the shipped WASM, the whole spin-up, what a drive of
- * zero may do, and that the C++ plant holds no speed of its own.
+ * after one second. Here: the shipped WASM, whole runs, what a drive of zero
+ * may do, that the C++ plant holds nothing of its own, and the magnetic hold:
+ * grip, release and recapture, and where the energy goes.
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,12 +18,15 @@ const relDiff = (a, b) => Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), N
 const m = await bundleTs({
   contents: `
     export * from './src/physics/seg-roller-plant.ts';
+    export * from './src/physics/seg-hold.ts';
+    export { advanceSegSlipPhase } from './src/seg-kinematics.ts';
+    export { SEG_FORCE_LAYOUTS } from './generated/seg-forces.ts';
     export { createDevicePhysicsState } from './src/renderers/shared/device-physics.ts';
     export { SEGOperatorState } from './src/seg-operator-state.ts';
     export { SEGSim } from './src/wasm/sim.ts';
     export { savePlantState, loadPlantState } from './src/wasm/plant-state-io.ts';
     export { DEVICE_STATE_LAYOUT, PLANT_STATE_LAYOUT_HASH } from './generated/device-state.ts';
-    export { SEG_DRIVE } from './generated/physics-constants.ts';
+    export { SEG_DRIVE, SEG_HOLD } from './generated/physics-constants.ts';
   `,
   sourcefile: 'seg-plant-entry.ts'
 });
@@ -44,10 +48,11 @@ const plants = {
 };
 
 describe('the state that crosses to C++', () => {
-  it('SEG_STATE_KEYS is the catalog state block, in order', () => {
+  it('is the catalog state block, in order', () => {
     const fields = m.DEVICE_STATE_LAYOUT.seg.fields.filter((f) => f.cpp && !f.cpp.startsWith('@'));
-    assert.deepEqual(m.SEG_STATE_KEYS.slice(0, -1), fields.slice(0, -1).map((f) => f.key));
-    assert.equal(fields.length, m.SEG_STATE_KEYS.length, 'the last float is the C++ phase, which has no key');
+    assert.deepEqual([...m.SEG_STATE_SCALARS, ...m.SEG_STATE_RINGS, null], fields.map((f) => f.key), 'the C++ phase, last, has no key');
+    assert.equal(m.SEG_STATE_FLOATS, fields.reduce((n, f) => n + (f.count ?? 1), 0));
+    for (const f of fields) if (m.SEG_STATE_RINGS.includes(f.key)) assert.equal(f.count, m.SEG_RINGS, f.key);
   });
 });
 
@@ -173,6 +178,179 @@ describe('the operator', () => {
     for (let i = 0; i < 100; i++) op.step(DT);
     const bench = seg();
     op.mirrorTo(bench);
-    for (const key of m.SEG_STATE_KEYS) assert.equal(bench[key], op.physics[key], key);
+    for (const key of [...m.SEG_STATE_SCALARS, ...m.SEG_STATE_RINGS, 'segPhase', 'segSlipPhase']) {
+      assert.deepEqual(bench[key], op.physics[key], key);
+    }
+    op.physics.segSpin[0] = 9;
+    assert.notEqual(bench.segSpin[0], 9, 'the bench shares the operator\'s arrays');
+  });
+});
+
+/** Run a plant for `seconds`; `each` sees the state after every frame. */
+function run(step, s, seconds, drive, each) {
+  for (let i = 0; i < seconds * 60; i++) {
+    step(s, DT, drive);
+    each?.(s, i);
+  }
+  return s;
+}
+const layouts = () => m.SEG_FORCE_LAYOUTS.flatMap((l, segLayoutIndex) => [1, -1].map((segPolarity) => ({ segLayoutIndex, segPolarity, name: `${l.id} ${segPolarity > 0 ? 'alternating' : 'same'}` })));
+const statuses = (s) => m.segRingHolds(s).map((r) => r.status);
+
+for (const [name, step] of Object.entries(plants)) {
+  describe(`magnetic hold (${name})`, () => {
+    it('below the release speed the rollers stay on their spacers and roll without slip', () => {
+      const s = seg();
+      const target = 0.8 * m.segReleaseOmega(s);
+      run(step, s, 20, m.segDriveFor(target, s.magneticFieldStrength));
+      assert.ok(relDiff(s.segOmega, target) < 0.05, `settled at ${s.segOmega}, wanted ${target}`);
+      assert.deepEqual(statuses(s), ['held', 'held', 'held']);
+      for (const spin of s.segSpin) assert.ok(relDiff(spin, s.segOmega) < 1e-6, `spin ${spin} vs orbit ${s.segOmega}`);
+      assert.deepEqual([...s.segOutM, ...s.segUpM], [0, 0, 0, 0, 0, 0]);
+    });
+
+    it('each ring lets go at √(F / (m·R))', () => {
+      for (const { segLayoutIndex, segPolarity, name: what } of layouts()) {
+        m.SEG_FORCE_LAYOUTS[segLayoutIndex].rings.forEach((ring, i) => {
+          const pull = ring.even[0] - segPolarity * ring.odd[0];
+          const layout = m.segForceLayout(segLayoutIndex);
+          const rate = Math.sqrt(pull / (ring.massKg * ring.orbitM));
+          const w = rate * ring.orbitM / m.segRefSpeed(layout);
+          for (const [share, leaves] of [[0.999, false], [1.001, true]]) {
+            const s = seg({ segLayoutIndex, segPolarity, segOmega: w * share });
+            // Hold the speed: this asks what one speed does, not a run. Fine
+            // steps, because a whole undriven frame loses 0.7 % of it.
+            for (let k = 0; k < 400; k++) { step(s, 1e-4, 0); s.segOmega = w * share; }
+            assert.equal(s.segOutM[i] > 0, leaves, `${what} ring ${i} at ${share} × release: out ${s.segOutM[i]} m`);
+          }
+          const read = m.segRingHolds(seg({ segLayoutIndex, segPolarity }))[i];
+          assert.ok(relDiff(read.releaseRpm, rate * 30 / Math.PI) < 1e-9, `${what} ring ${i} readout`);
+        });
+      }
+    });
+
+    it('past it the cage keeps them, and they land and roll again on the way down', () => {
+      const s = run(step, seg(), 20, 0.5);
+      const clearance = m.segClearance(m.segForceLayout(0));
+      assert.deepEqual(statuses(s), ['released', 'released', 'released']);
+      for (const x of s.segOutM) assert.ok(relDiff(x, clearance) < 1e-5, `out ${x}, cage at ${clearance}`);
+      const seen = new Set();
+      run(step, s, 30, 0, (now) => {
+        for (const [i, x] of now.segOutM.entries()) assert.ok(x >= 0 && x <= clearance * (1 + 1e-6), `ring ${i} at ${x}`);
+        statuses(now).forEach((v) => seen.add(v));
+      });
+      assert.deepEqual([...seen].sort(), ['held', 'released', 'slipping']);
+      assert.equal(s.segOmega, 0, 'did not come to rest');
+      assert.deepEqual([...s.segSpin, ...s.segOutM], [0, 0, 0, 0, 0, 0]);
+    });
+
+    it('a hard start slips: friction gives no more than gripMu × contact force', () => {
+      const s = seg();
+      step(s, DT, 1);
+      assert.ok(statuses(s).some((v) => v !== 'held'));
+      const ring = m.SEG_FORCE_LAYOUTS[0].rings[2];
+      const pull = ring.even[0] - ring.odd[0];
+      const rim = s.segSpin[2] * m.segRefSpeed(m.segForceLayout(0));
+      const most = m.SEG_HOLD.gripMu * pull * DT / (ring.massKg * ring.spinInertiaRatio);
+      assert.ok(rim > 0 && rim <= most * 1.001, `rim ${rim} m/s, friction allows ${most}`);
+    });
+
+    it('equal ring poles weaken the inner and middle hold', () => {
+      const pulls = (segPolarity) => m.segRingHolds(seg({ segPolarity })).map((r) => r.pullN);
+      const [alternating, same] = [pulls(1), pulls(-1)];
+      assert.ok(same[0] < 0.15 * alternating[0] && same[1] < 0.3 * alternating[1], `${same} vs ${alternating}`);
+      assert.ok(same[2] > alternating[2], 'the outer ring gains');
+    });
+
+    it('a lifted roller falls back onto its thrust face', () => {
+      const s = seg({ segUpM: [0.0015, 0.001, 0.0005] });
+      run(step, s, 2, 0);
+      assert.deepEqual([...s.segUpM], [0, 0, 0]);
+    });
+
+    it('with the drive off the energy never rises, from any state', () => {
+      // A fixed sequence: a failure has to reproduce.
+      let seed = 7;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (const { segLayoutIndex, segPolarity, name: what } of layouts()) {
+        const clearance = m.segClearance(m.segForceLayout(segLayoutIndex));
+        for (let trial = 0; trial < 12; trial++) {
+          const three = (f) => [0, 1, 2].map(f);
+          const top = [0.01, 0.05, 1][trial % 3];
+          const s = seg({
+            segLayoutIndex, segPolarity, segOmega: rand() * top, magneticFieldStrength: rand(), segLoadOhm: 5 + 200 * rand(),
+            segOutM: three(() => rand() * clearance), segOutMs: three(() => rand() - 0.5),
+            segUpM: three(() => rand() * clearance), segUpMs: three(() => rand() - 0.5),
+            segSpin: three(() => rand() * top)
+          });
+          step(s, 1e-9, 0); // through float32 once, so the C++ run starts where it is measured
+          let last = m.segEnergy(s);
+          const scale = Math.abs(last) + 1;
+          run(step, s, 8, 0, (now, i) => {
+            const e = m.segEnergy(now);
+            // float32 state: a rounding of 1e-7 of the energy is not a gain.
+            assert.ok(e <= last + (name === 'js' ? 1e-12 : 3e-7) * scale, `${what} trial ${trial} frame ${i}: ${last} → ${e} J`);
+            last = e;
+          });
+        }
+      }
+    });
+  });
+}
+
+describe('energy balance', () => {
+  /** Trapezoid of segPowers over a run, against the energy the rotor gained. */
+  function balance(s, seconds, drive, dt = 1 / 240) {
+    const sums = { driveW: 0, electricalW: 0, dragW: 0, rollingW: 0, slipW: 0, storedW: 0 };
+    const start = m.segEnergy(s);
+    let a = m.segPowers(s, drive);
+    for (let i = 0; i < seconds / dt; i++) {
+      m.stepSegPlant(s, dt, drive);
+      const b = m.segPowers(s, drive);
+      for (const key of Object.keys(sums)) sums[key] += dt * (a[key] + b[key]) / 2;
+      a = b;
+    }
+    return { ...sums, gained: m.segEnergy(s) - start };
+  }
+
+  it('held: drive = energy gained + pickup + drag + rolling + slipping', () => {
+    const s = seg({ segLoadOhm: 5, magneticFieldStrength: 1 });
+    const b = balance(s, 10, m.segDriveFor(0.8 * m.segReleaseOmega(s), 1));
+    assert.ok(Math.abs(b.storedW - b.gained) < 0.01 * b.driveW, JSON.stringify(b));
+    assert.ok(b.rollingW > 0 && b.electricalW > 0 && b.dragW > b.rollingW);
+  });
+
+  it('through a release and back to rest', () => {
+    const s = seg();
+    const up = balance(s, 5, 0.5);
+    assert.ok(Math.abs(up.storedW - up.gained) < 0.01 * up.driveW, JSON.stringify(up));
+    const down = balance(s, 20, 0);
+    assert.equal(down.driveW, 0);
+    assert.ok(Math.abs(down.storedW - down.gained) < 0.01 * Math.abs(down.gained), JSON.stringify(down));
+  });
+
+  it('the pickup power is the operator gauge\'s, and it loads the rotor', () => {
+    const op = new m.SEGOperatorState();
+    op.magneticFieldStrength = 1;
+    op.loadResistance = 40;
+    op.physics.segOmega = 0.4;
+    op.step(1e-6);
+    const { power } = op.computeTelemetry(1e-6);
+    assert.ok(relDiff(m.segPowers(op.physics, 0).electricalW, power) < 1e-3, `${power} W`);
+    const [light, heavy] = [1e9, 1e-3].map((segLoadOhm) => run(plants.js, seg({ segOmega: 0.01, segLoadOhm, magneticFieldStrength: 1 }), 1, 0).segOmega);
+    assert.ok(heavy < light * 0.99, `${heavy} vs ${light}`);
+  });
+});
+
+describe('the drawn spin', () => {
+  it('stands still in space once a ring has let go', () => {
+    // At no-slip the spin runs at R/r of the orbit; a free roller keeps its own (here none).
+    const slip = [0, 0, 0];
+    const state = seg({ segOmega: 0.01, segSpin: [0, 0.01, 0] });
+    m.advanceSegSlipPhase(slip, state, 0.1);
+    const { rings } = m.SEG_FORCE_LAYOUTS[0];
+    const orbit = m.SEG_DRIVE.phaseRate * 2 * 0.01 * 0.1;
+    assert.ok(relDiff(slip[0], -orbit * rings[0].orbitM / rings[0].rollerM) < 1e-9, `${slip[0]}`);
+    assert.equal(slip[1], 0);
   });
 });

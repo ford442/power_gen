@@ -213,7 +213,7 @@ int main(int argc, char** argv) {
     printf("Zero-copy: particlePtr=%zu floats=%d  rollerPtr=%zu floats=%d\n",
            (size_t)sim.getParticleBufferPtr(), sim.getParticleFloatCount(),
            (size_t)sim.getRollerStatePtr(), sim.getRollerStateFloatCount());
-    if (sim.getRollerStateFloatCount() != 66 * 4) {
+    if (sim.getRollerStateFloatCount() != 70 * 4) {
         printf("FAIL: unexpected roller export size\n");
         return 1;
     }

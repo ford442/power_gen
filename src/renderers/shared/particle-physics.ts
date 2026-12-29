@@ -8,7 +8,7 @@
  */
 
 import { ValidatedConstants } from '../../ValidatedConstants';
-import { HERON_CONSTANTS, PHYSICAL_CONSTANTS } from '../../../generated/physics-constants';
+import { HERON_CONSTANTS, PHYSICAL_CONSTANTS, WASM_SEG_DEFAULTS } from '../../../generated/physics-constants';
 import { stepKelvinDrops, type KelvinDropTally } from '../../physics/kelvin-dropper';
 import { simRandom } from '../../telemetry/deterministic-rng.js';
 import { seedParticlePosition } from '../../devices/device-registry';
@@ -55,10 +55,7 @@ function rnd(idx: number, salt: number, simClock: number): number {
 }
 
 function segRingRadius(idx: number): number {
-  const z = idx % 3;
-  if (z === 0) return 3.5;
-  if (z === 1) return 5.5;
-  return 7.5;
+  return WASM_SEG_DEFAULTS.particleRadiiScene[idx % 3];
 }
 
 function fresnelReflectance(cosI: number, n2: number): number {

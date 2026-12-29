@@ -7,7 +7,7 @@
 import { createDevicePhysicsState, stepDevicePhysics } from './renderers/shared/device-physics';
 import type { DevicePhysicsState } from './renderers/shared/device-physics';
 import { SEG_DRIVE } from '../generated/physics-constants';
-import { SEG_STATE_KEYS, type SegPlantState } from './physics/seg-roller-plant';
+import { copySegState, seatSegRollers, type SegPlantState } from './physics/seg-roller-plant';
 import { ValidatedConstants } from './ValidatedConstants';
 import { SEG_DATA } from './scientific-data';
 import type { SegOperatorTelemetry } from './telemetry/types';
@@ -55,6 +55,10 @@ export class SEGOperatorState {
   targetDrive = 0.5;
   magneticFieldStrength = 0.5;
   loadResistance = 100;
+  /** Ring poles: +1 alternating, −1 every ring the same way up. */
+  segPolarity = 1;
+  /** The layout preset whose rollers the plant turns (row of SEG_FORCE_LAYOUTS). */
+  private _layoutIndex = 0;
   totalEnergy = 0;
   private _efficiency = 0;
   physics: DevicePhysicsState;
@@ -93,7 +97,17 @@ export class SEGOperatorState {
     this.isRunning = false;
     this.status = STATUS.ESTOP;
     this.physics.segOmega = 0;
+    this.physics.segSpin.fill(0);
     this.physics.corona = 0;
+  }
+
+  get segLayoutIndex(): number { return this._layoutIndex; }
+  /** Another preset is another machine: its rollers start on their spacers, rolling. */
+  set segLayoutIndex(index: number) {
+    if (index === this._layoutIndex && index === this.physics.segLayoutIndex) return;
+    this.epoch++; // a worker batch in flight still steps the old machine
+    this._layoutIndex = index;
+    seatSegRollers(this.physics, index);
   }
 
   reset(): void {
@@ -103,9 +117,10 @@ export class SEGOperatorState {
     this.totalEnergy = 0;
     this._efficiency = 0;
     // The rollers stop where they stand: a reset clears the plant, not the roller phase.
-    const segPhase = this.physics.segPhase;
-    this.physics = createDevicePhysicsState('seg');
-    this.physics.segPhase = segPhase;
+    const { segPhase, segSlipPhase } = this.physics;
+    this.physics = Object.assign(createDevicePhysicsState('seg'), {
+      segPhase, segSlipPhase, segLayoutIndex: this._layoutIndex, segPolarity: this.segPolarity
+    });
     this.physics.magneticFieldStrength = this.magneticFieldStrength;
     this._displayRpm = 0;
     this._displayField = 0;
@@ -181,7 +196,7 @@ export class SEGOperatorState {
    * plant: a bench shows it and never steps one of its own.
    */
   mirrorTo(state: SegPlantState): void {
-    for (const key of SEG_STATE_KEYS) state[key] = this.physics[key];
+    copySegState(this.physics, state);
   }
 
   /**
@@ -195,6 +210,7 @@ export class SEGOperatorState {
 
     this.physics.magneticFieldStrength = this.magneticFieldStrength;
     this.physics.segLoadOhm = this.loadResistance;
+    this.physics.segPolarity = this.segPolarity;
     stepPlant(this.physics, dt, this.getDrive());
 
     const w = this.physics.segOmega;

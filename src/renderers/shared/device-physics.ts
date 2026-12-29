@@ -11,7 +11,7 @@ import {
   getHeronLayout,
   HERON_LAYOUT_PRESETS
 } from '../../heron-layout';
-import { stepSegPlant } from '../../physics/seg-roller-plant';
+import { createSegPlantState, stepSegPlant, type SegPlantState } from '../../physics/seg-roller-plant';
 import type { HomeMobilityPhysicsExtension } from './home-mobility-state';
 
 /** Heron layout fields used by the hydraulic step. */
@@ -27,8 +27,8 @@ export interface HeronLayout {
   nozzleDiameterM?: number;
 }
 
-/** Core plant state shared by built-in devices. */
-export interface BaseDevicePhysicsState {
+/** Core plant state shared by built-in devices; the SEG's part is its plant's own. */
+export interface BaseDevicePhysicsState extends SegPlantState {
   deviceId: string;
   /**
    * Wired into the Circuit Lab (#256): the circuit host steps this device's
@@ -37,14 +37,6 @@ export interface BaseDevicePhysicsState {
   _circuitOwned?: boolean;
   /** Linked by a session bus (ADR-0023): the session steps it; a backend's own batch is ignored. */
   _busOwned?: boolean;
-  segOmega: number;
-  /**
-   * SEG roller phase, rad: ∫ segPhaseRate(segOmega) dt on the sim clock
-   * (LabSession.stepPlants; src/seg-kinematics.ts). Every roller position —
-   * mesh, plan view, field sources, coil pickup — is a function of it.
-   */
-  segPhase: number;
-  corona: number;
   heronHead: number;
   heronVExit: number;
   heronHeadMax: number;
@@ -82,10 +74,6 @@ export interface BaseDevicePhysicsState {
   kelvinLandedShare: number;
   batteryCharge: number;
   solarN2: number;
-  energyLevel: number;
-  magneticFieldStrength: number;
-  /** SEG pickup load resistor, ohm (the operator's load slider). */
-  segLoadOhm: number;
 }
 
 /** Quanta maglev plugin extension fields. */
@@ -478,9 +466,7 @@ export function createDevicePhysicsState(
 
   const base: BaseDevicePhysicsState = {
     deviceId,
-    segOmega: 0,
-    segPhase: 0,
-    corona: 0,
+    ...createSegPlantState(),
     heronHead: 0,
     heronVExit: 0,
     heronHeadMax: heronLayout?.headMaxM ?? 4.5,
@@ -498,10 +484,7 @@ export function createDevicePhysicsState(
     kelvinVoltageN: 0,
     kelvinLandedShare: 1,
     batteryCharge: deviceId === 'solar' ? 0.5 : 0.5,
-    solarN2: ValidatedConstants.SILICON_REFRACTIVE_INDEX,
-    energyLevel: 0,
-    magneticFieldStrength: 0.5,
-    segLoadOhm: 100
+    solarN2: ValidatedConstants.SILICON_REFRACTIVE_INDEX
   };
   return extendPhysicsState(deviceId, base) as DevicePhysicsState;
 }

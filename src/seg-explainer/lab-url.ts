@@ -16,6 +16,7 @@ import { currentChallengeId } from '../challenges/current';
 import { LAB_TOURS, type LabTourKey, type SEGTourPlayer } from './seg-tour-player';
 import { applySetpoint, readSetpoint, setpointById } from '../setpoint-sliders';
 import { DEVICE_SETPOINTS, MODE_BUTTON_CHROME } from '../../generated/device-catalog';
+import { segPolaritySign } from '../physics/seg-roller-plant';
 import { showLabNotice } from '../lab-notice';
 import { reportAppError } from '../app-error';
 import { labConfig, primeShareHash, sanitizeFields, type LabConfig } from '../config/lab-config';
@@ -89,6 +90,9 @@ export async function applyLabConfig(c: Partial<LabConfig>): Promise<void> {
       else if (typeof window.setSEGLayout === 'function') await window.setSEGLayout(c.layout);
     }
   }
+
+  if (c.segPolarity && window.segOperator) window.segOperator.segPolarity = segPolaritySign(c.segPolarity);
+  if (c.segForces != null && v?.session) v.session.segForces = c.segForces;
 
   if (c.heronLayout && v?.setHeronLayoutPreset && v.heronLayoutPreset !== c.heronLayout) {
     v.setHeronLayoutPreset(c.heronLayout);
@@ -246,6 +250,8 @@ export function captureShareConfig(): Partial<LabConfig> {
     labMode: window.getLabMode?.() ?? boot.labMode,
     mode: v?.currentView || 'seg',
     layout: v?.getSEGLayoutPreset?.() ?? v?.segLayoutPreset,
+    segPolarity: (op?.segPolarity ?? 1) < 0 ? 'same' : 'alternating',
+    segForces: v?.session?.segForces ?? boot.segForces,
     heronLayout: v?.heronLayoutPreset,
     look: v?.lightingLook ?? boot.look,
     frame: v?.segFrameLevel ?? boot.frame,

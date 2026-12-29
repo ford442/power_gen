@@ -11,6 +11,7 @@ import { workerLoadPlantState, workerSavePlantState } from '../session/plant-wor
 import { createDevicePhysicsState } from '../renderers/shared/device-physics';
 import { PLANT_STATE_LAYOUT_HASH, cppStateFromKeys, loadDeviceState, saveDeviceState } from '../session/plant-snapshot';
 import { loadPlantState, savePlantState } from '../wasm/plant-state-io';
+import { seatSegRollers } from '../physics/seg-roller-plant';
 import { segWasm } from '../wasm/seg-physics-bridge';
 import { History, replayFrame, type Keyframe, type Segment } from './history';
 
@@ -62,6 +63,9 @@ function restepSeg(segment: Segment, count: number): void {
     before = frame.operator;
     physics.magneticFieldStrength = before.magneticFieldStrength;
     physics.segLoadOhm = before.loadResistance;
+    const { segLayoutIndex, segPolarity } = before.physics;
+    physics.segPolarity = segPolarity;
+    if (segLayoutIndex !== physics.segLayoutIndex) seatSegRollers(physics, segLayoutIndex);
     for (const dt of frame.steps) {
       if (dt > 0) segWasm.stepSeg(physics, dt, frame.drive);
     }

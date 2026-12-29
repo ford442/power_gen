@@ -33,7 +33,7 @@
 // ============================================================================
 
 import type { SegLayout, SegLayoutRing } from './devices/types';
-import { ringOrbitAngle, rollerBaseAngle } from './seg-kinematics';
+import { SEG_INNER_RING_SPEED, ringOrbitAngle, rollerBaseAngle } from './seg-kinematics';
 
 export const MAX_RINGS = 3;
 export const MAX_ROLLERS = 72; // next multiple of 8 above 70 (10+25+35)
@@ -188,8 +188,7 @@ export function computeSEGLayout(presetName: string = SEG_LAYOUT_PRESETS.searl, 
 
     // Speed ratio: angular velocity falls with radius so tangential speeds are
     // roughly comparable, inner ring still fastest (matches documented behaviour).
-    const baseSpeed = 2.0;
-    const speed = baseSpeed * (fullRings[0].orbitRadiusM / r.orbitRadiusM);
+    const speed = SEG_INNER_RING_SPEED * (fullRings[0].orbitRadiusM / r.orbitRadiusM);
 
     return {
       index: i,

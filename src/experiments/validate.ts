@@ -20,6 +20,7 @@ import { FIELD_COUPLING_EDGES } from '../renderers/shared/field-network';
 import { canonicalKnobId, knobNumber, knobSpec } from './knobs';
 import { isRecordKey, recordKeyDevice } from './readers';
 import { hasBound } from './expect';
+import { SEG_LAYOUT_PRESETS } from '../seg-layout';
 import { parsePlantSnapshot, type PlantSnapshot } from '../session/plant-snapshot';
 import type {
   Condition,
@@ -89,7 +90,7 @@ export function benchDevices(focus: string, config: Record<string, unknown>): st
  * The LabConfig fields the headless bench builds its plants from, at the
  * experiment's value or else the default — what an offline run starts with.
  * A live run applies these before its own config, so it does not inherit a
- * coupling (or a Halbach / Heron layout) a previous run or the teacher left
+ * coupling (or a Halbach / Heron / SEG layout) a previous run or the teacher left
  * on: the same file gives the same plant live and offline. Layouts only count
  * when the run steps that bench, so an unrelated choice is left alone.
  */
@@ -100,6 +101,8 @@ export function benchConfigDefaults(v: { devices: readonly string[] }): Record<s
     // Linked, both benches run on another clock than the offline bench (ADR-0023).
     ...(v.devices.some((d) => d === 'home-solar' || d === 'e-scooter') ? { homeMobility: LAB_CONFIG_DEFAULTS.homeMobility } : {}),
     ...(v.devices.includes('halbach-viz') ? { halbachLinear: LAB_CONFIG_DEFAULTS.halbachLinear } : {}),
+    // The SEG plant turns the rollers of the layout on screen (ADR-0024).
+    ...(v.devices.includes('seg') ? { layout: SEG_LAYOUT_PRESETS.searl, segPolarity: LAB_CONFIG_DEFAULTS.segPolarity } : {}),
     ...(v.devices.includes('heron') ? { heronLayout: LAB_CONFIG_DEFAULTS.heronLayout } : {}),
     // A circuit wired to a bench this run steps would own its telemetry; the
     // offline bench has none unless the experiment brings one (#256).

@@ -972,6 +972,14 @@ EMSCRIPTEN_KEEPALIVE void seg_setSegLoadOhm(SEGSimulator* self, float ohm) {
     self->setSegLoadOhm(ohm);
 }
 
+EMSCRIPTEN_KEEPALIVE void seg_setSegLayout(SEGSimulator* self, int index) {
+    self->setSegLayout(index);
+}
+
+EMSCRIPTEN_KEEPALIVE void seg_setSegPolarity(SEGSimulator* self, int polarity) {
+    self->setSegPolarity(polarity);
+}
+
 EMSCRIPTEN_KEEPALIVE uintptr_t seg_getSegStatePtr(SEGSimulator* self) {
     return static_cast<uintptr_t>(self->getSegStatePtr());
 }

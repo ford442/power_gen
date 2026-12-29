@@ -274,6 +274,8 @@ export interface SimCoreExports {
   seg_getParticleFloatCount(self: number): number;
   seg_setSegExcitation(self: number, excitation: number): void;
   seg_setSegLoadOhm(self: number, ohm: number): void;
+  seg_setSegLayout(self: number, index: number): void;
+  seg_setSegPolarity(self: number, polarity: number): void;
   seg_getSegStatePtr(self: number): number;
   seg_getSegStateFloatCount(self: number): number;
   seg_getRollerStatePtr(self: number): number;
@@ -464,7 +466,9 @@ export const SIM_CORE_ABI_EXPORTS: readonly string[] = [
   'seg_setRingLoadTorque',
   'seg_setRingLoadTorques',
   'seg_setSegExcitation',
+  'seg_setSegLayout',
   'seg_setSegLoadOhm',
+  'seg_setSegPolarity',
   'seg_setTransformerLeakage',
   'seg_step',
   'seg_stepParticles',
@@ -779,6 +783,8 @@ export interface SEGSimulatorInstance {
   getParticleFloatCount(): number;
   setSegExcitation(excitation: number): void;
   setSegLoadOhm(ohm: number): void;
+  setSegLayout(index: number): void;
+  setSegPolarity(polarity: number): void;
   getSegStatePtr(): number;
   getSegStateFloatCount(): number;
   getRollerStatePtr(): number;
@@ -1538,6 +1544,12 @@ export function bindSimCore(ex: SimCoreExports): SimCoreModule {
     }
     setSegLoadOhm(ohm: number): void {
       ex.seg_setSegLoadOhm(this.ptr, ohm);
+    }
+    setSegLayout(index: number): void {
+      ex.seg_setSegLayout(this.ptr, index);
+    }
+    setSegPolarity(polarity: number): void {
+      ex.seg_setSegPolarity(this.ptr, polarity);
     }
     getSegStatePtr(): number {
       return ex.seg_getSegStatePtr(this.ptr) >>> 0;

@@ -362,11 +362,19 @@
     "coronaStart": 0.6,
     "coronaSpan": 0.4
   },
+  "segHold": {
+    "comment": "How a SEG roller is held to its ring (ADR-0024). The magnet force itself is computed (generated/seg-forces.*). ASSUMED, all of it: a plain non-magnetic spacer track fills the air gap and the rollers roll on it; a cage lets them move out by cageClearanceGaps of the gap and no further; a thrust face carries their weight. gripMu: friction of the roller on the spacer (greased steel on polymer or bronze is 0.1 - 0.2). rollingC: rolling resistance per newton of contact force (steel on a hard polymer, order 0.002). bearingMu: thrust bearing friction, taken at the roller's rim (rolling bearings are near 0.0015). dampingS: time in which a radial or vertical motion dies away.",
+    "gripMu": 0.15,
+    "rollingC": 0.002,
+    "bearingMu": 0.0015,
+    "cageClearanceGaps": 0.5,
+    "dampingS": 0.02,
+    "gravityMs2": 9.80665
+  },
   "wasmSegDefaults": {
-    "comment": "Default ring topology for WASM SEGSimulator only — not the visual layout presets.",
-    "ringCounts": [12, 22, 32],
-    "ringRadiiScene": [3.5, 5.5, 7.5],
-    "maxRollers": 66,
+    "comment": "Buffer sizes of the WASM SEGSimulator, and the radii its illustrative glow particles circle at (scene units, the CPU particle twin uses them too). The rollers themselves come from the active layout preset (generated/seg-forces.*).",
+    "particleRadiiScene": [3.5, 5.5, 7.5],
+    "maxRollers": 72,
     "maxParticles": 50000
   },
   "energyNetwork": {

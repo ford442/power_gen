@@ -151,8 +151,9 @@ Device **identity** (shader vs WASM mode numbers) is a separate catalog:
 | Every classroom plant's ODE defaults + drive shaping | Scene/render scales (e.g. halbach-viz `SCENE_SCALE`, `LORENTZ_SCENE`) — device-local render units, not physics |
 | Particle byte strides (16 / 32 B) | WGSL struct definitions → `src/shaders/common/*.wgsl` |
 
-WASM `SEGSimulator` default ring topology (12/22/32 at scene radii 3.5/5.5/7.5) lives in
-`wasmSegDefaults` — separate from visual presets (e.g. Searl 10/25/35).
+The SEG's rollers, in both plants, are the active layout preset's (`src/seg-layout.ts`);
+their masses and magnet forces are generated from it into `generated/seg-forces.{h,ts}`
+(`npm run codegen:seg-forces`).
 
 ## Particle layouts
 

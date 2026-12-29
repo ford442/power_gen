@@ -69,13 +69,19 @@ function peltierResolvedLeg(devices: DeviceValues, warnings: string[]): string[]
  * values always were that rotor's, so they carry over; the old C++ vector
  * describes another machine and is dropped by the caller.
  *
- * Made up: the pickup load, which the plant did not hold before (the
- * operator's own setting replaces it on the next step).
+ * Made up: what the plant did not hold before. The pickup load and the layout
+ * (the lab's own settings replace both on the next step), alternating ring
+ * poles, and every roller on its spacer, rolling.
  */
 function segOneRotor(devices: DeviceValues, warnings: string[]): string[] {
   const s = devices.seg;
   if (!s || 'segLoadOhm' in s) return [];
-  s.segLoadOhm = 100;
+  Object.assign(s, { segLoadOhm: 100, segLayoutIndex: 0, segPolarity: 1 });
+  for (let i = 0; i < 3; i++) {
+    for (const key of ['segOutM', 'segOutMs', 'segUpM', 'segUpMs', 'segSlipPhase']) s[`${key}[${i}]`] = 0;
+    // They were drawn rolling without slip.
+    s[`segSpin[${i}]`] = s.segOmega ?? 0;
+  }
   warnings.push('seg: snapshot predates the shared rotor plant (plant state version 2) — speed kept, C++ roller state dropped');
   return ['seg'];
 }

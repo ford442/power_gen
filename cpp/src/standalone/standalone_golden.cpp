@@ -62,6 +62,9 @@ static const GoldenCase GOLDEN_CASES[] = {
     // The SEG rotor, spinning up at the default throttle: still accelerating
     // after 1 s, so a plant with another time constant would not agree.
     { SIM_MODE_SEG,          "seg",          "seg",          0.50f,  60, 1.f / 60.f, -1.f, -1.f, -1.f },
+    // …and slowly enough for the magnets to hold the rollers: friction, rolling
+    // loss and the contact force all take part.
+    { SIM_MODE_SEG,          "seg-held",     "seg",          0.015f, 60, 1.f / 60.f, -1.f, -1.f, -1.f },
     // 15 s at 4 A: the block is tens of kelvin below ambient and still falling.
     { SIM_MODE_PELTIER,      "peltier",      "peltier",      0.50f, 900, 1.f / 60.f, -1.f, -1.f, -1.f },
     { SIM_MODE_MHD,          "mhd",          "mhd",          0.90f, 120, 1.f / 60.f, -1.f, -1.f, -1.f },
