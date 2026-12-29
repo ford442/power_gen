@@ -43,7 +43,9 @@ browser's own first start is not the app's):
 | `warm` | the same browser again, HTTP cache populated, no service worker |
 | `warm-sw` | a second visit once the service worker has installed and finished its precache |
 
-Per scenario it records **transfer** and **time to first frame**, plus the five heaviest responses.
+Per scenario it records **transfer** and **time to first frame**, plus the five heaviest responses
+(`PERF.md`) and every response (`perf.json` → `load.<scenario>.responses`). To see what a change added
+to the boot, diff that list between two builds.
 
 - **Transfer** is *gzip-equivalent kilobytes*: a text-like body (JS, CSS, HTML, JSON, WASM, SVG)
   counts as its gzip size whether or not the server compressed it, anything else as the bytes that
@@ -75,12 +77,12 @@ npm run test:perf -- --url http://localhost:4173/ --project webgpu --mode load -
 ```
 
 **What is gated in CI today, and what is not.** The `perf` job in `validate.yml` gates transfer for
-`webgl2` against the committed `local` baseline — that is a hard gate. First-frame time is gated
-only for a machine class with a baseline; the runner class of GitHub's `ubuntu-latest` has none
-until someone seeds it (run the command above in that job once and commit the result), and until
-then the report says `first-frame time not gated: no baseline for machine …` instead of passing
-silently. The same goes for the `deployed` profile: it needs one run against the preview URL after
-the first deploy of this change.
+`webgl2` against the committed `local` baseline — that is a hard gate. **First-frame time is
+report-only in CI.** GitHub's `ubuntu-latest` gives a job one of several CPU models, so the machine
+hash changes from run to run (`27cdd5e8a1`, `a6b7c91e47`, …), and a coarser hash would compare times
+from different CPUs. The report shows the times and says `first-frame time not gated: no baseline for
+machine …`. The gate applies on a machine that keeps its CPU, such as the one that seeded the
+baseline. The `deployed` profile has no baseline yet: it needs one run against the preview URL.
 
 ### Frame rate per view
 
@@ -117,6 +119,13 @@ without `destroy()` is not a leak, one that is kept is.
 |-------|-------|
 | heap after GC, cycle 5 vs cycle 2 | grows < 10 % |
 | live GPU buffers and textures, cycle 5 vs cycle 2 | the same number |
+
+**The rewind buffer is shortened to 5 s for these cycles.** The timeline keeps 300 s of history
+([`TIMELINE.md`](./TIMELINE.md)), so on a normal boot the heap grows for the first five minutes by
+design, which is longer than the cycles take. `capRewind` in `scripts/perf.mjs` sets
+`labTimeline.history.maxSeconds`, so the buffer is full before cycle 1 ends. It still records and evicts,
+so history it fails to drop still counts as growth, and the check fails if the cap did not take. The
+soak runs with the full buffer: its 20 % warm-up covers the filling only from about 25 minutes up.
 
 Cycle 1 is allowed to be larger: lazy chunks, pipelines and caches fill once. On a heap this small the
 engine's own tier-up can also add more than 10 % between cycles 2 and 5 (see the WebGPU row under
@@ -168,7 +177,8 @@ chunk is above 95 %. Moves that bought it, none of which changes what a visitor 
 | The performance panel (`debug-panel*`, ~20 kB) is built on first **Ctrl+Shift+D** / `window.openDebugPanel()` | WebGPU chunk | one small fetch on first open |
 | Hardware links (Web Serial, Bluetooth, WebUSB, mock board) load when someone connects | entry | the first connect fetches one chunk; a failed fetch is a failed connect, reported like any other |
 | Lab sonification (`src/audio/`, ~30 kB of source) loads only under `?audio=1` | entry | nothing without the flag |
-| Each bench's drawing (`devices/**/*-draw.ts`: mesh, effects, CPU particle path) loads on its first draw ([Add a bench](./AGENTS.md#add-a-bench)) | entry + WebGL2 chunk | one 1–5 kB fetch per bench on show; a plain pad for the frame or two until it lands |
+| Each bench's drawing (`devices/**/*-draw.ts`: mesh, effects, CPU particle path) loads on its first draw ([Add a bench](./AGENTS.md#add-a-bench)). The overview fetches the benches in view; a `?mode=` / `#lab2=` link fetches only its own | entry + WebGL2 chunk | one 1–5 kB fetch per bench on show; a plain pad for the frame or two until it lands |
+| The WebGL2 wave heatmap (`fdtd-heatmap-overlay.ts`) loads on the first pulse-coil focus, not at boot | WebGL2 boot | one 3 kB fetch on that focus |
 | The KTX2 parser and upload (`ktx2-gpu.ts`, `ktx-parse`) load with the first GLB that carries textures; only the format choice stays | entry | nothing without a textured GLB |
 | The home ↔ scooter link (`src/mobility/`: bus, controls, Sankey panel, its CSS) loads when it is switched on | never in the entry | one fetch when first switched on; nothing without it |
 | `//` comments inside the WebGL2 GLSL strings are dropped by the production build (`scripts/vite-plugin-glsl-strip.mjs`; line numbers stay) | WebGL2 chunk | nothing |
@@ -348,5 +358,5 @@ Owner actions, in the order the release gate (`docs/RELEASE.md`) wants them:
    against the preview URL, live screenshots (overview, a focused bench, the debug panel with FPS
    via `?gpuTiming=1`, each error-boundary state), and the State of the App comment with the GO /
    NO-GO verdict.
-4. **Seed first-frame baselines** for the CI runner class and for the `deployed` profile, as
-   described under [Load](#load).
+4. **Seed the `deployed` profile's baseline** with one run against the preview URL, as described under
+   [Load](#load).

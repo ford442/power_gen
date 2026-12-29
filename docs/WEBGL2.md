@@ -107,7 +107,7 @@ Agent / e2e hooks on `window.fdtdHeatmapOverlay`:
 | `driveTarget` | Force the drive without running the plant, then watch it propagate |
 | `step()` | Advance one frame by hand |
 
-Host: `src/fdtd-heatmap-overlay.ts` (a lazy chunk, fetched on this renderer only). Covered by two e2e tests (hidden outside
+Host: `src/fdtd-heatmap-overlay.ts` (a lazy chunk, fetched on this renderer only, on the first pulse-coil focus — the hook does not exist before that). Covered by two e2e tests (hidden outside
 focus / visible and clear of the tachometer in it; `?fdtd=0` mounts nothing).
 
 ### Temporal AA

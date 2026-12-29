@@ -2100,20 +2100,18 @@ test.describe('FDTD micro-grid heatmap (WebGL2 stand-in)', () => {
   test('hidden outside pulse-coil focus, visible in it, and clear of the tachometer', async ({ page }) => {
     const { pageErrors } = trackPageErrors(page);
     await gotoWebGL2(page);
-    await waitForEval(page, () => !!window.fdtdHeatmapOverlay, { timeout: 30_000 });
 
-    // Overview: armed but inert — no stepping, nothing on screen.
+    // Overview: its chunk is not even fetched until the pulse coil is focused.
+    await waitForEval(page, () => !!window.labTimeline, { timeout: 30_000 });
     const atBoot = await page.evaluate(() => ({
-      enabled: window.fdtdHeatmapOverlay.enabled,
-      active: window.fdtdHeatmapOverlay.active,
+      loaded: !!window.fdtdHeatmapOverlay,
+      fetched: performance.getEntriesByType('resource').some((r) => /fdtd-heatmap-overlay/.test(r.name)),
       visible: !!document.querySelector('#fdtd-heatmap-overlay:not([hidden])')
     }));
-    expect(atBoot.enabled).toBe(true);
-    expect(atBoot.active).toBe(false);
-    expect(atBoot.visible).toBe(false);
+    expect(atBoot).toEqual({ loaded: false, fetched: false, visible: false });
 
     await page.evaluate(() => window.setMode?.('pulse-coil'));
-    await waitForEval(page, () => window.fdtdHeatmapOverlay.active === true, { timeout: 30_000 });
+    await waitForEval(page, () => window.fdtdHeatmapOverlay?.active === true, { timeout: 30_000 });
 
     const focused = await page.evaluate(() => {
       const el = document.getElementById('fdtd-heatmap-overlay');
@@ -2166,9 +2164,9 @@ test.describe('FDTD micro-grid heatmap (WebGL2 stand-in)', () => {
   test('?wasmPhysics=1 steps the micro-grid on the C++ kernel (#254 §5)', async ({ page }) => {
     const { pageErrors } = trackPageErrors(page);
     await gotoWebGL2(page, 'wasmPhysics=1');
-    await waitForEval(page, () => !!window.fdtdHeatmapOverlay && window.segWasm?.enabled === true, { timeout: 60_000 });
+    await waitForEval(page, () => window.segWasm?.enabled === true, { timeout: 60_000 });
     await page.evaluate(() => window.setMode?.('pulse-coil'));
-    await waitForEval(page, () => window.fdtdHeatmapOverlay.active === true, { timeout: 30_000 });
+    await waitForEval(page, () => window.fdtdHeatmapOverlay?.active === true, { timeout: 30_000 });
     const s = await page.evaluate(() => {
       const o = window.fdtdHeatmapOverlay;
       o.driveTarget = 1.2;
@@ -2184,8 +2182,8 @@ test.describe('FDTD micro-grid heatmap (WebGL2 stand-in)', () => {
 
   test('?fdtd=0 keeps the readout off entirely', async ({ page }) => {
     await gotoWebGL2(page, 'fdtd=0');
-    await waitForEval(page, () => !!window.fdtdHeatmapOverlay, { timeout: 30_000 });
     await page.evaluate(() => window.setMode?.('pulse-coil'));
+    await waitForEval(page, () => !!window.fdtdHeatmapOverlay, { timeout: 30_000 });
     const state = await page.evaluate(() => ({
       enabled: window.fdtdHeatmapOverlay.enabled,
       active: window.fdtdHeatmapOverlay.active,

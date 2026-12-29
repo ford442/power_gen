@@ -26,6 +26,22 @@ function request(load: LoadDraw): { module: DeviceDrawModule | null; ready: Prom
   return entry;
 }
 
+/** While a deep link is being applied: the one bench whose drawing may be fetched. */
+let onlyBench: string | null = null;
+
+/**
+ * A `?mode=` / `#lab2=` link boots into the overview and focuses its bench a few
+ * frames later. Until {@link releaseDeviceDraws}, no other bench starts a fetch,
+ * so the link does not download the drawing of every bench the overview shows.
+ */
+export function holdDeviceDrawsExcept(id: string): void {
+  onlyBench = id;
+}
+
+export function releaseDeviceDraws(): void {
+  onlyBench = null;
+}
+
 /**
  * The bench's draw module, or null while it is on its way (or when it has
  * none). Synchronous — call it every frame; the first call starts the fetch.
@@ -34,6 +50,7 @@ export function deviceDraw(plugin: DevicePlugin | undefined): DeviceDrawModule |
   const load = plugin?.loadDraw;
   if (!load) return null;
   const known = requests.has(load);
+  if (!known && onlyBench !== null && plugin.id !== onlyBench) return null;
   const entry = request(load);
   // Reported once: a failed chunk stays failed, the bench keeps its pad and its plant.
   if (!known) entry.ready.catch((err: unknown) => reportAppError(`${plugin.id} drawing`, err));

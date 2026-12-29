@@ -167,8 +167,8 @@ jobs:
   # locally and measured by `npm run test:perf` — cold / warm transfer and first frame gated at
   # baseline + 10 %, then 5 cycles through every bench with heap and live GPU objects checked.
   # Transfer is the same on any server (gzip-equivalent), so the committed baseline holds here.
-  # First-frame time is gated only for a machine class that has a baseline
-  # (config/perf-baseline.json); the report says when this runner has none yet.
+  # First-frame time is report-only here: the runner's CPU model changes from run to run
+  # (docs/PERFORMANCE.md → Load).
   perf:
     name: Performance (WebGL2, production build)
     runs-on: ubuntu-latest

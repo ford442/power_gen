@@ -155,7 +155,9 @@ async function goView(page, view, settle) {
 const kB = (b) => Math.round(b / 100) / 10;
 const sum = (rs) => rs.reduce((s, r) => s + r.bytes, 0);
 /** The five responses that cost the most — where a regression in transfer will be. */
-const heaviest = (rs, base) => [...rs].sort((a, b) => b.bytes - a.bytes).slice(0, 5).map((r) => ({ url: r.url.replace(base, ''), status: r.status, kB: kB(r.bytes) }));
+const heaviest = (rs, base) => allResponses(rs, base).slice(0, 5);
+/** Every response, heaviest first (perf.json only): diff two runs' lists to see what a change added to the boot. */
+const allResponses = (rs, base) => [...rs].sort((a, b) => b.bytes - a.bytes).map((r) => ({ url: r.url.replace(base, ''), status: r.status, kB: kB(r.bytes) }));
 
 async function loadOnce(browser, o, scenario) {
   const ctx = await newContext(browser, o, scenario === 'warm-sw');
@@ -184,14 +186,14 @@ async function loadOnce(browser, o, scenario) {
       await boot(page, o);
       await sleep(2000);
       await col.settle();
-      return { transferKB: kB(sum(col.responses)), heaviest: heaviest(col.responses, o.url), ttffMs: await page.evaluate(() => window.__perf.firstFrame), requests: col.responses.length, firstVisitSettledKB: settledKB, duplicateDownloads: dups, errors: [...col.errors] };
+      return { transferKB: kB(sum(col.responses)), heaviest: heaviest(col.responses, o.url), responses: allResponses(col.responses, o.url), ttffMs: await page.evaluate(() => window.__perf.firstFrame), requests: col.responses.length, firstVisitSettledKB: settledKB, duplicateDownloads: dups, errors: [...col.errors] };
     }
     if (scenario === 'warm') { await boot(first, o); await sleep(5000); await col.settle(); await first.close(); col.clear(); } // long enough for every boot-time request to have landed in the cache
     const page = scenario === 'warm' ? await ctx.newPage() : first;
     await boot(page, o);
     await sleep(2000);
     await col.settle();
-    return { transferKB: kB(sum(col.responses)), heaviest: heaviest(col.responses, o.url), ttffMs: await page.evaluate(() => window.__perf.firstFrame), requests: col.responses.length, errors: [...col.errors] };
+    return { transferKB: kB(sum(col.responses)), heaviest: heaviest(col.responses, o.url), responses: allResponses(col.responses, o.url), ttffMs: await page.evaluate(() => window.__perf.firstFrame), requests: col.responses.length, errors: [...col.errors] };
   } finally { await ctx.close(); }
 }
 
@@ -207,7 +209,7 @@ async function modeLoad(browser, o) {
       if (i > 0) runs.push(run);
     }
     out[scenario] = {
-      transferKB: median(runs.map((r) => r.transferKB)), heaviest: runs[0].heaviest, ttffMs: Math.round(median(runs.map((r) => r.ttffMs))), requests: runs[0].requests,
+      transferKB: median(runs.map((r) => r.transferKB)), heaviest: runs[0].heaviest, ttffMs: Math.round(median(runs.map((r) => r.ttffMs))), requests: runs[0].requests, responses: runs[0].responses,
       ttffRunsMs: runs.map((r) => Math.round(r.ttffMs)), errors: runs.flatMap((r) => r.errors),
       ...(runs[0].duplicateDownloads ? { firstVisitSettledKB: median(runs.map((r) => r.firstVisitSettledKB)), duplicateDownloads: runs[0].duplicateDownloads } : {})
     };
@@ -228,7 +230,21 @@ async function modeViews(page, o, col) {
   return { views, errors: [...col.errors] };
 }
 
+/** The rewind buffer's length during the memory cycles, s: shorter than one cycle, so it is full before cycle 1 ends. */
+const MEMORY_REWIND_S = 5;
+
+/**
+ * The timeline keeps 300 s of history (docs/TIMELINE.md), so its heap grows for the first five
+ * minutes by design — longer than the cycles take. Shorten the window; the ring still records and
+ * evicts, so a segment it fails to drop still shows as growth.
+ */
+async function capRewind(page) {
+  await until(page, () => !!window.labTimeline, null, 30_000, 'the rewind timeline');
+  await page.evaluate((s) => { window.labTimeline.history.maxSeconds = s; }, MEMORY_REWIND_S);
+}
+
 async function modeMemory(page, o, session, col) {
+  await capRewind(page);
   const ids = (await viewIds(page)).filter((v) => v !== 'overview');
   const cycles = [];
   for (let c = 1; c <= o.cycles; c++) {
@@ -237,7 +253,14 @@ async function modeMemory(page, o, session, col) {
     cycles.push(await memorySample(page, session));
     log(`cycle ${c}/${o.cycles}: heap ${(cycles.at(-1).heapBytes / 1e6).toFixed(1)} MB, GPU ${JSON.stringify(cycles.at(-1).gpu)}`);
   }
-  return { views: ids.length + 1, cycles, verdict: memoryVerdict(cycles), errors: [...col.errors] };
+  const verdict = memoryVerdict(cycles);
+  // The cap reaches into the app: if it stops working, say that instead of reporting a leak.
+  const rewindS = await page.evaluate(() => { const h = window.labTimeline.history; return h.end - h.start; });
+  if (!(rewindS > 0 && rewindS <= MEMORY_REWIND_S + 2)) {
+    verdict.ok = false;
+    verdict.problems.push(`the rewind buffer holds ${rewindS.toFixed(1)} s, expected about ${MEMORY_REWIND_S}: the memory check could not cap it (capRewind)`);
+  }
+  return { views: ids.length + 1, cycles, rewindS, verdict, errors: [...col.errors] };
 }
 
 async function modeSoak(page, o, session, col) {

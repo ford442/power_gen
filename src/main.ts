@@ -14,6 +14,7 @@ import { getSimCoreStatus } from './wasm/index';
 import type { MultiDeviceVisualizer } from './multi-device-visualizer.js';
 import { LabSession } from './session/lab-session';
 import { onFrame } from './frame-clock';
+import { holdDeviceDrawsExcept, releaseDeviceDraws } from './devices/device-draw';
 import {
   resolveRenderer,
   exposeRenderer,
@@ -288,6 +289,10 @@ function bootApp(): void {
     console.warn('[main] scientific-ui init skipped:', e);
   }
 
+  // A link to one bench: do not fetch the drawing of the others on the way there.
+  const linkedMode = labConfig().mode;
+  if (linkedMode && linkedMode !== 'overview') holdDeviceDrawsExcept(linkedMode);
+
   bootstrapVisualizer().then(async () => {
     // Hard-fail page (no renderer): nothing to wire, and no rAF loop to leak.
     if (!window.currentRenderer) return;
@@ -302,6 +307,7 @@ function bootApp(): void {
     wireSetpointRepaint();
     const explainer = initExplainerUI();
     await explainer.applyLabFromHash();
+    releaseDeviceDraws();
 
     const hzSlider = document.getElementById('telemetrySampleHz') as HTMLInputElement | null;
     const hzVal = document.getElementById('telemetryHzVal');
@@ -315,12 +321,16 @@ function bootApp(): void {
       console.warn('[main] SEG 2D diagram init failed:', e);
     }
 
-    // WebGL2's stand-in for the WebGPU wave slice (ADR-0012): a lazy chunk, so
-    // WebGPU visitors do not download it.
+    // WebGL2's stand-in for the WebGPU wave slice (ADR-0012): shown on the pulse
+    // coil only, so its chunk is fetched on that bench's first focus.
     if (window.currentRenderer === RENDERER_WEBGL2) {
-      import('./fdtd-heatmap-overlay')
-        .then((m) => m.initFdtdHeatmapOverlay())
-        .catch((e: unknown) => console.warn('[main] FDTD micro-grid heatmap init skipped:', e));
+      const off = telemetryHub.subscribe((snap) => {
+        if (snap.view !== 'pulse-coil') return;
+        off();
+        import('./fdtd-heatmap-overlay')
+          .then((m) => m.initFdtdHeatmapOverlay())
+          .catch((e: unknown) => console.warn('[main] FDTD micro-grid heatmap init skipped:', e));
+      }, { immediate: false }); // `off` must exist before the first call
     }
 
     try {
@@ -438,6 +448,7 @@ function bootApp(): void {
     import('./config/lab-post-boot').then((m) => m.startLabPostBoot())
       .catch((e: unknown) => console.warn('[main] lab extras skipped:', e));
   }).catch((e) => {
+    releaseDeviceDraws(); // a link that failed to apply still shows the overview
     // Renderer failures hard-fail inside bootstrapVisualizer; this is the UI
     // wiring after it (bad #lab= link, panel init throw) — report, don't swallow.
     if (!window.currentRenderer) {
