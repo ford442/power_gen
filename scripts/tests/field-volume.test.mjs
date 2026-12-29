@@ -211,10 +211,29 @@ describe('1. kernels vs independent physics', () => {
     }
   });
 
-  it('cel(1, 1, 1, 1) = π/2 and cel(kc, 1, 1, 1) = K(k)', () => {
-    assert.ok(Math.abs(m.cel(1, 1, 1, 1) - Math.PI / 2) < 1e-9);
-    // K(k = 0.6) = 1.750753802…, kc = 0.8
-    assert.ok(Math.abs(m.cel(0.8, 1, 1, 1) - 1.7507538029157526) < 1e-7);
+  it('a cylinder with a bore is the solid one less its core, near and far', () => {
+    const [a, c, b, K] = [0.045, 0.036, 0.05, 1e6];
+    const R = Math.hypot(a, b);
+    const parts = new m.FieldSourceList().cylinder([0, 0, 0], [0, 1, 0], a, b, K).cylinder([0, 0, 0], [0, 1, 0], c, b, -K);
+    const one = new m.FieldSourceList().cylinder([0, 0, 0], [0, 1, 0], a, b, K, 3 * R, c);
+    assert.equal(one.count, 1);
+    for (const p of [[0, 0, 0], [0.04, 0.01, 0], [0.02, 0.06, 0.03], [0, 0.18, 0.05], [2.9 * R, 0, 0]]) {
+      assert.ok(relErr(evalOne(one, p), evalOne(parts, p)) < 1e-6, `at ${p}`);
+    }
+    for (const p of [[3.01 * R, 0, 0], [0, 3.01 * R, 0], [2 * R, 2.3 * R, R], [9 * R, R, 0]]) {
+      const e = relErr(evalOne(one, p), evalOne(parts, p));
+      assert.ok(e < 5e-3, `series at ${p}: ${e}`);
+    }
+  });
+
+  it('celPair: circular limit, and the K and E of modulus 0.6', () => {
+    const out = [0, 0];
+    m.celPair(1, 1, out); // both integrands are elementary: ∫cos 2φ = 0, ∫1 = π/2
+    assert.ok(Math.abs(out[0]) < 1e-9 && Math.abs(out[1] - Math.PI / 2) < 1e-9, String(out));
+    const K = 1.7507538029157526, E = 1.4180833944487243;
+    m.celPair(0.8, 1, out);
+    assert.ok(Math.abs(out[0] - (2 * E - (1 + 0.64) * K) / 0.36) < 1e-7, String(out[0]));
+    assert.ok(Math.abs(out[1] - K) < 1e-7, String(out[1]));
   });
 });
 
@@ -302,7 +321,7 @@ describe('3. catalog benches', () => {
         const per = layout.rings.map(() => ({ stator: 0, roller: 0 }));
         for (let i = 0; i < bench.sources.count; i++) {
           const s = bench.sources.data.subarray(i * 16, i * 16 + 16);
-          const moment = s[9] * Math.PI * s[7] ** 2 * 2 * s[8] * s[5]; // K·πa²·2b along +y
+          const moment = s[9] * Math.PI * (s[7] ** 2 - s[11] ** 2) * 2 * s[8] * s[5]; // K·π(a² − c²)·2b along +y
           const r = Math.hypot(s[0], s[2]);
           const ring = r > 0 ? layout.rings.findIndex((x) => Math.abs(x.orbitRadiusM - r) < 1e-4)
             : layout.rings.findIndex((x) => s[7] <= x.statorOuterM + 1e-6);

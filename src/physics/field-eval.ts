@@ -25,13 +25,14 @@ import {
   FIELD_KIND_CYLINDER,
   FIELD_KIND_DIPOLE,
   FIELD_KIND_SEGMENT,
+  FIELD_MU0,
   FIELD_SOURCE_FLOATS,
   quatRotate,
   quatRotateInv
 } from './field-sources';
 
-/** μ0 (T·m/A). Same literal as ValidatedConstants.MU_0 / generated/constants.wgsl. */
-export const FIELD_MU0 = 1.25663706212e-6;
+export { FIELD_MU0 };
+
 const MU0_4PI = FIELD_MU0 / (4 * Math.PI);
 const HALF_PI = Math.PI / 2;
 
@@ -138,106 +139,100 @@ function box(px: number, py: number, pz: number, s: Float32Array, o: number, out
 }
 
 /**
- * Bulirsch's generalised complete elliptic integral
- * cel(kc, p, c, s) = ∫₀^{π/2} (c cos²φ + s sin²φ) / ((cos²φ + p sin²φ) √(cos²φ + kc² sin²φ)) dφ.
- * Fixed iteration cap so the WGSL twin has the same loop.
+ * Bulirsch's complete elliptic integral
+ * cel(kc, p, c, s) = ∫₀^{π/2} (c cos²φ + s sin²φ) / ((cos²φ + p sin²φ) √(cos²φ + kc² sin²φ)) dφ,
+ * twice: cel(kc, 1, 1, −1) into out[0] and cel(kc, γ², 1, γ) into out[1]. The
+ * two share their modulus and so one iteration, with a fixed cap so the WGSL
+ * twin has the same loop.
  */
-export function cel(kcIn: number, p: number, c: number, s: number): number {
+export function celPair(kcIn: number, gamma: number, out: number[]): void {
   const errtol = 1e-7;
   let k = Math.max(Math.abs(kcIn), 1e-7);
-  let pp = p, cc = c, ss = s;
-  let em = 1;
-  if (pp > 0) {
-    pp = Math.sqrt(pp);
-    ss = ss / pp;
-  } else {
-    let f = k * k;
-    let q = 1 - f;
-    const g = 1 - pp;
-    f = f - pp;
-    q = q * (ss - c * pp);
-    pp = Math.sqrt(f / g);
-    cc = (c - ss) / pp;
-    ss = -q / (g * g * pp) + cc * pp;
-  }
-  let f = cc;
-  cc = cc + ss / pp;
-  let g = k / pp;
-  ss = 2 * (ss + f * g);
-  pp = g + pp;
-  g = em;
-  em = k + em;
+  let p0 = 1, p1 = Math.max(Math.abs(gamma), 1e-7);
+  let s0 = -1, s1 = gamma < 0 ? -1 : 1;
+  let c0 = 1 + s0 / p0, c1 = 1 + s1 / p1;
+  let g0 = k / p0, g1 = k / p1;
+  s0 = 2 * (s0 + g0); s1 = 2 * (s1 + g1);
+  p0 = g0 + p0; p1 = g1 + p1;
+  let last = 1;
+  let em = k + 1;
   let kk = k;
   for (let it = 0; it < 24; it++) {
-    if (!(Math.abs(g - k) > g * errtol)) break;
+    if (!(Math.abs(last - k) > last * errtol)) break;
     k = 2 * Math.sqrt(kk);
     kk = k * em;
-    f = cc;
-    cc = cc + ss / pp;
-    g = kk / pp;
-    ss = 2 * (ss + f * g);
-    pp = g + pp;
-    g = em;
+    const f0 = c0, f1 = c1;
+    c0 = c0 + s0 / p0; c1 = c1 + s1 / p1;
+    g0 = kk / p0; g1 = kk / p1;
+    s0 = 2 * (s0 + f0 * g0); s1 = 2 * (s1 + f1 * g1);
+    p0 = g0 + p0; p1 = g1 + p1;
+    last = em;
     em = k + em;
   }
-  return HALF_PI * (ss + cc * em) / (em * (em + pp));
+  out[0] = HALF_PI * (s0 + c0 * em) / (em * (em + p0));
+  out[1] = HALF_PI * (s1 + c1 * em) / (em * (em + p1));
 }
 
 /**
- * The first three terms (l = 1, 3, 5) of a cylinder's axial multipole series.
- * From three times √(a² + b²) out they are within 0.4 % of the closed form for
- * any shape, 0.1 % for one as long as it is wide, at a tenth of its cost.
+ * The first three terms (l = 1, 3, 5) of a cylinder's axial multipole series,
+ * bore included: its coefficients are packed with the source. From three times
+ * √(a² + b²) out they are within 0.5 % of the closed form for any shape, 0.1 %
+ * for one as long as it is wide, at the cost of a dipole.
  */
-function cylinderFar(
-  dx: number, dy: number, dz: number, ax: number, ay: number, az: number,
-  a: number, b: number, K: number, z: number, r2: number, out: Vec3Out
-): void {
+function cylinderFar(dx: number, dy: number, dz: number, s: Float32Array, o: number, z: number, r2: number, out: Vec3Out): void {
   const c2 = z * z / r2;
-  const a2 = a * a / r2, b2 = b * b / r2;
-  const q3 = b2 - 0.75 * a2;
-  const q5 = b2 * b2 - 2.5 * a2 * b2 + 0.625 * a2 * a2;
+  const q3 = s[o + 13] / r2;
+  const q5 = s[o + 14] / (r2 * r2);
   // B = k [Σ q ((l + 1) P/c + P′) c r̂ − Σ q P′ axis], P the Legendre polynomials of c = cos θ.
   const d3 = 7.5 * c2 - 1.5;
   const d5 = (39.375 * c2 - 26.25) * c2 + 1.875;
   const radial = 3 + q3 * (4 * (2.5 * c2 - 1.5) + d3) + q5 * (6 * ((7.875 * c2 - 8.75) * c2 + 1.875) + d5);
   const axial = 1 + q3 * d3 + q5 * d5;
-  const k = FIELD_MU0 * K * a * a * b / (2 * r2 * Math.sqrt(r2));
+  const k = s[o + 12] / (r2 * Math.sqrt(r2));
   const kr = k * radial * z / r2;
-  out[0] += kr * dx - k * axial * ax;
-  out[1] += kr * dy - k * axial * ay;
-  out[2] += kr * dz - k * axial * az;
+  out[0] += kr * dx - k * axial * s[o + 4];
+  out[1] += kr * dy - k * axial * s[o + 5];
+  out[2] += kr * dz - k * axial * s[o + 6];
 }
 
-function cylinder(px: number, py: number, pz: number, s: Float32Array, o: number, out: Vec3Out): void {
-  const dx = px - s[o], dy = py - s[o + 1], dz = pz - s[o + 2];
-  const ax = s[o + 4], ay = s[o + 5], az = s[o + 6];
-  const a = s[o + 7];
-  const b = s[o + 8];
-  const K = s[o + 9];
-  const z = dx * ax + dy * ay + dz * az;
-  const far2 = s[o + 10];
-  if (far2 > 0) {
-    const r2 = dx * dx + dy * dy + dz * dz;
-    if (r2 > far2) return cylinderFar(dx, dy, dz, ax, ay, az, a, b, K, z, r2, out);
-  }
-  const rxv = dx - z * ax, ryv = dy - z * ay, rzv = dz - z * az;
-  const rho = Math.sqrt(rxv * rxv + ryv * ryv + rzv * rzv);
-  const B0 = (FIELD_MU0 * K) / Math.PI;
+const celP = [0, 0], celM = [0, 0];
+
+/** Adds `sign` × (Bρ, Bz) / (μ0 K / π) of a solid cylinder of radius a, half-length b. */
+function cylinderSolid(rho: number, z: number, a: number, b: number, sign: number, out: number[]): void {
   const zp = z + b, zm = z - b;
   const apr = a + rho, amr = a - rho;
   const dp = Math.sqrt(zp * zp + apr * apr);
   const dm = Math.sqrt(zm * zm + apr * apr);
-  const alphaP = a / dp, alphaM = a / dm;
-  const betaP = zp / dp, betaM = zm / dm;
   const gamma = amr / apr;
-  const kp = Math.sqrt((zp * zp + amr * amr) / (dp * dp));
-  const km = Math.sqrt((zm * zm + amr * amr) / (dm * dm));
-  const Brho = B0 * (alphaP * cel(kp, 1, 1, -1) - alphaM * cel(km, 1, 1, -1));
-  const g2 = gamma * gamma;
-  const Bz = ((B0 * a) / apr) * (betaP * cel(kp, g2, 1, gamma) - betaM * cel(km, g2, 1, gamma));
+  celPair(Math.sqrt(zp * zp + amr * amr) / dp, gamma, celP);
+  celPair(Math.sqrt(zm * zm + amr * amr) / dm, gamma, celM);
+  out[0] += sign * a * (celP[0] / dp - celM[0] / dm);
+  out[1] += sign * a * (zp * celP[1] / dp - zm * celM[1] / dm) / apr;
+}
+
+const cylScratch = [0, 0];
+
+function cylinder(px: number, py: number, pz: number, s: Float32Array, o: number, out: Vec3Out): void {
+  const dx = px - s[o], dy = py - s[o + 1], dz = pz - s[o + 2];
+  const ax = s[o + 4], ay = s[o + 5], az = s[o + 6];
+  const b = s[o + 8];
+  const z = dx * ax + dy * ay + dz * az;
+  const far2 = s[o + 10];
+  if (far2 > 0) {
+    const r2 = dx * dx + dy * dy + dz * dz;
+    if (r2 > far2) return cylinderFar(dx, dy, dz, s, o, z, r2, out);
+  }
+  const rxv = dx - z * ax, ryv = dy - z * ay, rzv = dz - z * az;
+  const rho = Math.sqrt(rxv * rxv + ryv * ryv + rzv * rzv);
+  const f = cylScratch;
+  f[0] = 0; f[1] = 0;
+  cylinderSolid(rho, z, s[o + 7], b, 1, f);
+  if (s[o + 11] > 0) cylinderSolid(rho, z, s[o + 11], b, -1, f);
+  const B0 = FIELD_MU0 * s[o + 9] / Math.PI;
+  const Bz = B0 * f[1];
   out[0] += Bz * ax; out[1] += Bz * ay; out[2] += Bz * az;
   if (rho > 1e-9) {
-    const inv = Brho / rho;
+    const inv = B0 * f[0] / rho;
     out[0] += rxv * inv; out[1] += ryv * inv; out[2] += rzv * inv;
   }
 }

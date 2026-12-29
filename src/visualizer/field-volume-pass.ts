@@ -13,7 +13,7 @@
  *
  * A refresh ("sweep") snapshots the bench's sources, uploads them with the
  * line seeds, and recomputes the volume in z-slabs (fieldSweepPlan: one
- * frame at 64³, four at 128³); the lines are re-traced when a sweep
+ * frame at 64³, four at 128³, twice that for the SEG); the lines are re-traced when a sweep
  * completes. Particles push every frame. Nothing is read back except on an
  * explicit {@link probeGpu} (debug / golden).
  *
@@ -292,7 +292,7 @@ export class FieldVolumePass {
     }
     const b = this.buffers;
     const bench = f.bench;
-    const plan = fieldSweepPlan(this.n);
+    const plan = fieldSweepPlan(this.n, bench.sources.cylinders);
     const benchChanged = bench.deviceId !== this.benchId;
 
     // Start a sweep when the sources moved (rate-capped) or the bench changed.

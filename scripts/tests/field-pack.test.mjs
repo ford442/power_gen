@@ -115,6 +115,12 @@ describe('2. gate and sweep plan', () => {
     assert.equal(p128.framesPerSweep, 4);
     assert.equal(p128.bricksPerFrame * p128.framesPerSweep, p128.zBricks);
     assert.ok(p128.minIntervalS >= p64.minIntervalS);
+    // Many cylinders: twice the frames, still every brick once.
+    for (const n of [64, 128]) {
+      const heavy = m.fieldSweepPlan(n, 69);
+      assert.equal(heavy.framesPerSweep, 2 * m.fieldSweepPlan(n).framesPerSweep);
+      assert.ok(heavy.bricksPerFrame * heavy.framesPerSweep >= heavy.zBricks);
+    }
   });
 });
 

@@ -80,9 +80,11 @@ ones the inner hold drops to 8 %.
   rollers where the saved speed has them: on the spacer, or against the cage.
 - The preset now matters to the C++ plant: `setSegLayout`, `setSegPolarity`.
   Experiments that step the SEG pin both, so a result does not depend on the screen.
-- The field volume of the SEG has 146 cylinder sources instead of 70 dipoles. Beyond
-  three roller sizes a cylinder is a multipole series (`farM`), which keeps the pass
-  at about three times its old cost; exact kernels throughout would be six times.
+- The field volume of the SEG has one hollow cylinder per magnet instead of a dipole
+  per roller. Beyond three roller sizes a cylinder is a multipole series (`farM`) at
+  the price of a dipole, which keeps the pass at about twice its old cost. Its refresh
+  is spread over twice as many frames, so no frame costs more than before: on a
+  software GPU, one frame of the first version took long enough to lose the device.
 - The vertical force centres a roller on its own ring. With alternating rings the
   neighbour's push slightly outweighs that at the inner ring. Either way it is tens
   of newtons, far below the roller's weight, which is why a thrust face is assumed.
