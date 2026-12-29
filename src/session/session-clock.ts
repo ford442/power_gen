@@ -24,6 +24,7 @@ export class SessionClock {
   private _queuedSteps = 0;
   private _stepping = false;
   private _elapsed = 0;
+  private _fixedStep: number | null = null;
   private listeners = new Set<() => void>();
 
   get paused(): boolean { return this._paused; }
@@ -73,11 +74,19 @@ export class SessionClock {
     if (next !== undefined) this.setRate(next);
   }
 
+  /** Lab seconds every running frame advances whatever it took, or null (wall time × rate). */
+  get fixedStep(): number | null { return this._fixedStep; }
+
+  /** The benchmark's clock: frame n is the same simulated moment on every machine. */
+  setFixedStep(seconds: number | null): void {
+    this._fixedStep = seconds;
+  }
+
   /** Call once per frame with the (clamped) wall delta; returns the lab delta. */
   frame(wallDt: number): number {
     this._stepping = this._paused && this._queuedSteps > 0;
     if (this._stepping) this._queuedSteps--;
-    const dt = !this._paused ? wallDt * this._rate : this._stepping ? CLOCK_STEP_S : 0;
+    const dt = !this._paused ? this._fixedStep ?? wallDt * this._rate : this._stepping ? CLOCK_STEP_S : 0;
     this._elapsed += dt;
     return dt;
   }

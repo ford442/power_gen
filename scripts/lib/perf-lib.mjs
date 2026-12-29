@@ -3,7 +3,7 @@
  * out of scripts/perf.mjs so scripts/tests/perf.test.mjs can test them without a browser (#281).
  *
  *   probes         one init script: an animation-frame recorder + live GPU-object counters
- *   statistics     percentile / frame stats / median
+ *   statistics     re-exported from src/benchmark/benchmark-report.js, shared with the app's benchmark
  *   transfer       what a response costs on the wire, the same on any server (gzip-equivalent)
  *   verdicts       gates: transfer + first frame vs the baseline, memory cycles, soak
  *
@@ -13,43 +13,10 @@ import { createHash } from 'node:crypto';
 import { cpus, platform } from 'node:os';
 import { gzipSync } from 'node:zlib';
 
-// ───────────────────────────── statistics ─────────────────────────────
-
-/** @param {number[]} xs @param {number} p 0…100, linear interpolation (the "type 7" quantile) */
-export function percentile(xs, p) {
-  if (!xs.length) return NaN;
-  const s = [...xs].sort((a, b) => a - b);
-  const h = ((s.length - 1) * p) / 100;
-  const lo = Math.floor(h);
-  const hi = Math.ceil(h);
-  return s[lo] + (s[hi] - s[lo]) * (h - lo);
-}
-
-export const median = (/** @type {number[]} */ xs) => percentile(xs, 50);
-
-const round = (/** @type {number} */ x, d = 1) => (Number.isFinite(x) ? Math.round(x * 10 ** d) / 10 ** d : null);
-
-/**
- * Frame statistics from animation-frame timestamps (ms, DOMHighResTimeStamp).
- * `fps` is frames over wall time, which is what a person sees; `p95Ms` / `p99Ms` are the frame
- * times the slowest 5 % / 1 % of frames took; `longFrames` is how many exceeded 50 ms.
- * @param {number[]} stamps
- */
-export function frameStats(stamps) {
-  const dts = [];
-  for (let i = 1; i < stamps.length; i++) dts.push(stamps[i] - stamps[i - 1]);
-  if (dts.length < 2) return { frames: stamps.length, fps: null, medianMs: null, p95Ms: null, p99Ms: null, maxMs: null, longFrames: 0 };
-  const wall = stamps[stamps.length - 1] - stamps[0];
-  return {
-    frames: stamps.length,
-    fps: round((dts.length * 1000) / wall),
-    medianMs: round(median(dts)),
-    p95Ms: round(percentile(dts, 95)),
-    p99Ms: round(percentile(dts, 99)),
-    maxMs: round(Math.max(...dts)),
-    longFrames: dts.filter((d) => d > 50).length
-  };
-}
+// Statistics and floors are the in-app benchmark's (src/benchmark/), so both measure the same thing.
+export {
+  adapterKey, benchmarkProblems, floorsFromReport, frameStats, median, percentile, proposeFloors, topPasses
+} from '../../src/benchmark/benchmark-report.js';
 
 // ───────────────────────────── transfer ─────────────────────────────
 
@@ -254,15 +221,6 @@ export function fpsVerdict(views, floors, opts = {}) {
   }
   if (!floors) v.notes.push('no per-bench floors stated for this adapter — run --write-floors to propose them');
   return v;
-}
-
-/** Floors to commit: 80 % of what was measured, rounded down, never above 60. */
-export function proposeFloors(/** @type {Record<string, { fps: number | null }>} */ views) {
-  /** @type {Record<string, number>} */
-  const out = {};
-  for (const [view, s] of Object.entries(views)) if (s.fps != null) out[view] = Math.min(60, Math.floor(s.fps * 0.8));
-  if (out.overview != null) out.overview = Math.max(45, out.overview);
-  return out;
 }
 
 // ───────────────────────────── in the page ─────────────────────────────

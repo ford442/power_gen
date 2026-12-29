@@ -581,6 +581,7 @@ switch; `#device-readout` is named `"<bench> readout"`.
 | `src/app-error.ts`, `<script id="error-boundary">` in `src/index.html` | The error boundary: uncaught errors / rejections / failed lazy chunks show a message with Reload; `reportAppError()` for handled-but-visible failures — [`PERFORMANCE.md`](./PERFORMANCE.md#error-boundary) |
 | `src/debug-panel-entry.ts` | Opens the WebGPU performance panel on **Ctrl+Shift+D** / `window.openDebugPanel()`; the panel itself is a lazy chunk |
 | `scripts/perf.mjs`, `scripts/lib/perf-lib.mjs` | `npm run test:perf`: load / per-view FPS / memory / soak against a served production build — [`PERFORMANCE.md`](./PERFORMANCE.md) |
+| `src/benchmark/*` | **Run benchmark** in Graphics settings / `window.runBenchmark()` (lazy chunk): every view at each fixed tier, table, JSON — [`PERFORMANCE.md`](./PERFORMANCE.md#run-benchmark) |
 | `scripts/vite-plugin-precache.mjs` | Build step: writes `dist/sw.js` (precache list + content-hash version) from `src/classroom/sw-template.js` — [`CLASSROOM.md`](./CLASSROOM.md) |
 | `src/camera-controller.ts` + `camera-touch.ts` / `camera-gestures.ts` | Camera input: mouse inline; touch / pen (orbit, pan, pinch, double-tap focus) in a lazy chunk — [`CLASSROOM.md`](./CLASSROOM.md#touch-camera) |
 | `src/wasm/seg-physics-bridge.ts` | Optional WASM step + zero-copy views |

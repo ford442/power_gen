@@ -32,6 +32,9 @@ uses the returned **lab** delta for everything simulated: plant, particles,
 shader time, liquids, energy pipes and the telemetry clock. It is 0 while
 paused. The camera and the frame-cost profiler keep the wall delta.
 
+`setFixedStep(1/60)` makes every running frame advance the same lab time,
+whatever it took; the benchmark uses it (docs/PERFORMANCE.md).
+
 A live experiment counts plant substeps, so pausing, stepping or slowing it
 down does not change what it records.
 

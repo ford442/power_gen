@@ -84,24 +84,48 @@ the first deploy of this change.
 
 ### Frame rate per view
 
-`--mode views` visits the overview and every registered bench (17), lets each settle for 1.5 s and
-samples animation frames for `--views-seconds` (3): **FPS** (frames over wall time), median / p95 /
-p99 / max frame time, and the number of frames over 50 ms.
+`--mode views` runs the app's own benchmark (`window.runBenchmark()`, [below](#run-benchmark)) over the
+overview and every registered bench, at the fixed `high` tier on WebGPU, with `--views-seconds` (3) of
+samples each: **FPS** (frames over wall time), median / p95 / p99 / max ms and frames over 50 ms.
 
-Software rasterisers (the CI runner, any machine without a GPU) say nothing about the frame rate a
-person gets, so FPS is **reported but not gated** there. On `--real-gpu` (1920×1080, the machine's
-adapter recorded in the report) two limits apply:
+With `--real-gpu` (1920×1080) two things are gated:
 
-- the **overview holds ≥ 45 FPS**, always;
+- the overview holds **45 FPS**;
 - every bench holds the **floor stated for that adapter** in `config/perf-baseline.json` →
-  `floors.<adapter>`. `--write-floors` proposes them: 80 % of what was measured, rounded down, never
-  above 60 — commit them with the adapter's name in the PR description.
+  `floors.<adapter>`, keyed by vendor and architecture (`intel xe-lpg`). A floor is 80 % of what was
+  measured, rounded down, never above 60. `floorSources.<adapter>` keeps the build, date and render
+  resolution it came from; a run at another resolution says so.
 
-**Owner action (cannot be produced in CI or in a cloud session):** run
-`npm run test:perf -- --url <preview URL> --project webgpu --real-gpu --mode views --write-floors`
-on a named real GPU, paste `PERF.md` into the State of the App comment, and commit the floors. The
-debug panel (Ctrl+Shift+D, or `window.openDebugPanel()`, with `?gpuTiming=1`) shows the same numbers
-live, with GPU time per pass, for the screenshot the release gate asks for.
+On a software rasteriser the numbers are printed and nothing is gated. Two ways to state floors, both
+on a named real GPU at 1920×1080:
+
+```bash
+npm run test:perf -- --write-floors seg-benchmark-….json    # the file from the button; no browser needed
+npm run test:perf -- --url <preview URL> --project webgpu --real-gpu --mode views --write-floors
+```
+
+Commit the floors and paste the table into the State of the App comment.
+
+### Run benchmark
+
+**Graphics settings → Run benchmark** (both renderers), or `window.runBenchmark({ views, tiers, seconds,
+settleSeconds })`. It is a lazy chunk, `src/benchmark/`. It visits the overview and each bench in focus at
+`low`, `high` and `ultra`; the quick choice is the overview and the current bench. WebGL2 has no tiers and
+measures its one quality.
+
+- **Same work everywhere.** Each view starts from boot plants, seed 1, the bench's own camera and an SEG
+  spinning up, and every drawn frame advances the session clock by 1/60 s. Only frame times are wall time.
+  A slower machine therefore covers less simulated time in the same seconds.
+- **Per view:** median, p95 and p99 frame time (the table's "1% low"), render resolution, CPU ms and, with
+  `timestamp-query` (`?gpuTiming=1`; the result offers the reload), GPU ms and the profiler's per-pass split.
+- **Recommended tier:** the highest one where every view is within 10 % of 60 FPS (or of the display's own
+  interval when that is longer) and the GPU, if timed, fills at most 80 % of it. **Use this tier** saves it.
+- **The JSON** holds the adapter's vendor and architecture and nothing else about the machine, the build SHA,
+  canvas size, settings and results. It is downloaded, never sent anywhere.
+- The lab is put back afterwards, also after **Cancel**. It does not start while a hardware twin, experiment,
+  circuit, replay or recording is active, and stops if the tab is hidden.
+
+`npm run test:benchmark` covers the statistics and the format, `e2e/benchmark.spec.js` a two-view run.
 
 ### Memory and the soak
 
@@ -339,8 +363,10 @@ end. One machine, a software rasteriser — a real GPU's soak is still the owner
 
 Owner actions, in the order the release gate (`docs/RELEASE.md`) wants them:
 
-1. **A named real GPU at 1920×1080**: overview ≥ 45 FPS and a stated floor per bench —
-   `test:perf --project webgpu --real-gpu --mode views --write-floors`.
+1. **A named real GPU at 1920×1080**: overview ≥ 45 FPS and a stated floor per bench — run the
+   [benchmark](#run-benchmark) with `?gpuTiming=1` on one integrated and one discrete GPU, then
+   `test:perf -- --write-floors <file>` for each. The import prints the three costliest passes per tier;
+   list them here, and change an auto-quality threshold or default only with those numbers in the PR.
 2. **The 30-minute soak on that GPU** (`--mode soak`), and the 12-cycle memory run
    (`--mode memory --cycles 12`). The 30-minute soak on the headless WebGL2 path is in
    the Measured section above; it describes one machine and a software rasteriser.
